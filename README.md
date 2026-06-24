@@ -1,36 +1,16 @@
-# ⚽ Dynasty Academy Manager
+# React + Vite
 
-Long-term football management game with a focus on youth development, talent progression, and club building.
+This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 
-## Game Modes
+Currently, two official plugins are available:
 
-- **Coach Mode** — Tactics, squad, matchday
-- **Manager Mode** — Coach Mode + academy, scouting, contracts, staff
-- **Dynasty Mode** — Manager Mode + finances, stadium, sponsors, club DNA, infrastructure
-- **Founder Mode** — Build from League Two with a 2,500-seat stadium and no history
+- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
+- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
 
-## Core Pillars
+## React Compiler
 
-- Youth Academy as the Core
-- Dynamic Potential
-- Academy DNA
-- Wonderkid Story Engine
-- Golden Generations
-- 100+ Season Dynasty
-- No Sacking
+The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
 
-## New Systems
+## Expanding the Oxlint configuration
 
-- **Economy** — Weekly income from matchday, broadcast and sponsors; wage bills, stadium expansion, staff hires.
-- **Careers & Transfers** — Players have career goals that drive transfer desire; senior transfer market with bids.
-- **Injuries** — Fatigue and injury susceptibility cause layoffs; sports scientists speed recovery.
-- **Staff** — Hire Head of Youth, Coaches, Sports Scientists and Psychologists.
-- **Player Detail Modal** — Click any player card or squad row to see full attributes, story and contract.
-
-## Quick Start
-
-Open `index.html` in any modern browser, or serve the folder with any static file server.
-
-## Architecture
-
-See `ARCHITECTURE.md`.
+If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.

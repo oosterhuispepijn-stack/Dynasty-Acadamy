@@ -1,43 +1,13 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dynasty Academy Manager</title>
-    <link rel="stylesheet" href="css/style.css">
-</head>
-<body>
-    <div id="app">
-        <aside id="sidebar">
-            <h1>Dynasty Academy</h1>
-            <nav>
-                <ul>
-                    <li onclick="game.ui.showView('dashboard')">Dashboard</li>
-                    <li onclick="game.ui.showView('squad')">Squad</li>
-                    <li onclick="game.ui.showView('academy')">Academy</li>
-                    <li onclick="game.ui.showView('schedule')">Schedule</li>
-                    <li onclick="game.ui.showView('finances')">Finances</li>
-                </ul>
-            </nav>
-            <div id="game-info">
-                <p id="current-date"></p>
-                <p id="balance"></p>
-                <button onclick="game.nextWeek()">Next Week</button>
-            </div>
-        </aside>
-        <main id="main-content">
-            <!-- Content will be injected here -->
-        </main>
-    </div>
-
-    <!-- Modals -->
-    <div id="player-modal" class="modal">
-        <!-- Modal content will be injected here -->
-    </div>
-
-    <script src="js/player.js"></script>
-    <script src="js/match.js"></script>
-    <script src="js/ui.js"></script>
-    <script src="js/game.js"></script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>tmp-react</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
 </html>
