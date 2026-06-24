@@ -1,4 +1,4 @@
-class Player {
+export class Player {
     constructor(id, name, age, position, skill, potential) {
         this.id = id;
         this.name = name;
@@ -6,14 +6,14 @@ class Player {
         this.position = position;
         this.skill = skill;
         this.potential = potential;
-        this.dynamicPotential = potential; // Can change based on performance
-        this.form = 50; // 0-100
+        this.dynamicPotential = potential;
+        this.form = 50;
         this.fitness = 100;
         this.happiness = 75;
         this.contract = {
             wage: Math.floor(skill * 100),
             years: 3,
-            goal: 'Stay at club' // Career goal
+            goal: 'Stay at club'
         };
         this.stats = {
             appearances: 0,
@@ -39,9 +39,9 @@ class Player {
     }
 }
 
-const positions = ['GK', 'DEF', 'MID', 'FWD'];
+export const positions = ['GK', 'DEF', 'MID', 'FWD'];
 
-function generateRandomPlayer(id, minAge = 16, maxAge = 35, isAcademy = false) {
+export function generateRandomPlayer(id, minAge = 16, maxAge = 35, isAcademy = false) {
     const firstNames = ['John', 'James', 'Robert', 'Michael', 'William', 'David', 'Richard', 'Joseph', 'Thomas', 'Charles', 'Daniel', 'Matthew', 'Anthony', 'Mark', 'Donald', 'Steven', 'Paul', 'Andrew', 'Joshua', 'Kenneth'];
     const lastNames = ['Smith', 'Johnson', 'Williams', 'Brown', 'Jones', 'Garcia', 'Miller', 'Davis', 'Rodriguez', 'Martinez', 'Hernandez', 'Lopez', 'Gonzalez', 'Wilson', 'Anderson', 'Thomas', 'Taylor', 'Moore', 'Jackson', 'Martin'];
 
@@ -51,18 +51,17 @@ function generateRandomPlayer(id, minAge = 16, maxAge = 35, isAcademy = false) {
 
     let skill, potential;
     if (isAcademy) {
-        // Academy players are younger and have more variance in potential
-        skill = Math.floor(Math.random() * 20) + 25; // 25-45
-        potential = Math.floor(Math.random() * 50) + 50; // 50-100
+        skill = Math.floor(Math.random() * 20) + 25;
+        potential = Math.floor(Math.random() * 50) + 50;
     } else {
-        skill = Math.floor(Math.random() * 40) + 40; // 40-80
+        skill = Math.floor(Math.random() * 40) + 40;
         potential = Math.min(100, skill + Math.floor(Math.random() * 20));
     }
 
     return new Player(id, name, age, position, skill, potential);
 }
 
-function generateAcademyIntake(startIndex, count = 3) {
+export function generateAcademyIntake(startIndex, count = 3) {
     const intake = [];
     for (let i = 0; i < count; i++) {
         intake.push(generateRandomPlayer(startIndex + i, 14, 16, true));

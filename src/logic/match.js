@@ -1,4 +1,4 @@
-const MatchEngine = {
+export const MatchEngine = {
     simulate(homeTeam, awayTeam) {
         const homeSquad = this.getBestEleven(homeTeam.squad);
         const awaySquad = this.getBestEleven(awayTeam.squad);
@@ -6,27 +6,22 @@ const MatchEngine = {
         const homeStrength = this.calculateStrength(homeSquad);
         const awayStrength = this.calculateStrength(awaySquad);
 
-        // Match DNA factors
         const homeAttackBias = (homeTeam.dna ? homeTeam.dna.attackingStyle : 50) / 100;
         const awayAttackBias = (awayTeam.dna ? awayTeam.dna.attackingStyle : 50) / 100;
 
         let homeGoals = 0;
         let awayGoals = 0;
 
-        // 10 "chances" per match
         for (let i = 0; i < 10; i++) {
-            // Who gets the chance?
             const totalStrength = homeStrength + awayStrength;
             const homeChanceProb = homeStrength / totalStrength;
 
             if (Math.random() < homeChanceProb) {
-                // Home chance
                 if (Math.random() < (homeStrength / 100) * (0.3 + homeAttackBias * 0.2)) {
                     homeGoals++;
                     this.recordGoal(homeSquad);
                 }
             } else {
-                // Away chance
                 if (Math.random() < (awayStrength / 100) * (0.3 + awayAttackBias * 0.2)) {
                     awayGoals++;
                     this.recordGoal(awaySquad);
@@ -45,7 +40,6 @@ const MatchEngine = {
 
     getBestEleven(squad) {
         if (!squad || squad.length === 0) return [];
-        // Simple sort by skill and take top 11
         return [...squad].sort((a, b) => b.skill - a.skill).slice(0, 11);
     },
 
@@ -57,7 +51,6 @@ const MatchEngine = {
 
     recordGoal(eleven) {
         if (eleven.length === 0) return;
-        // FWDs and MIDs more likely to score
         const weightedPlayers = [];
         eleven.forEach(p => {
             let weight = 1;
