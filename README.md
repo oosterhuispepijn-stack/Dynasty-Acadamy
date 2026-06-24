@@ -1,16 +1,63 @@
-# React + Vite
+# ⚽ Dynasty Academy Manager
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Long-term football management game with a focus on youth development, talent progression, and club building.
 
-Currently, two official plugins are available:
+## Current Project Status: **MVP v1.1**
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+The project has achieved MVP status with the core game loop fully implemented in a React + Vite architecture.
 
-## React Compiler
+### Key Features Implemented:
+- **Core Game Loop**: Advance week with integrated match simulation and economic processing.
+- **Player Engine**: Probabilistic generation of players with unique attributes, positions, and backstories.
+- **Match Engine**: Side-effect-free simulation logic based on team strength and randomness.
+- **Academy System**: Youth intake, player development (Dynamic Potential), and promotion mechanics.
+- **Finance System**: Weekly wage bills, ticket income, and balance tracking.
+- **UI/UX**: Premium 3-column "Dynasty Navy" dashboard (Navy/Cyan/Turquoise theme) with full navigation.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Game Modes
 
-## Expanding the Oxlint configuration
+- **Coach Mode** — Tactics, squad, matchday
+- **Manager Mode** — Coach Mode + academy, scouting, contracts, staff
+- **Dynasty Mode** — Manager Mode + finances, stadium, sponsors, club DNA, infrastructure
+- **Founder Mode** — Build from League Two with a 2,500-seat stadium and no history
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+## Core Pillars
+
+- Youth Academy as the Core
+- Dynamic Potential
+- Academy DNA
+- Wonderkid Story Engine
+- Golden Generations
+- 100+ Season Dynasty
+- No Sacking
+
+## Technical Stack
+
+This project is built with **React** and **Vite**.
+
+### Prerequisites
+
+- Node.js (v18+)
+- npm
+
+### Installation
+
+```bash
+npm install
+```
+
+### Development
+
+```bash
+npm run dev
+```
+
+### Build
+
+```bash
+npm run build
+```
+
+## UI Design
+
+The interface features a **"Dynasty Navy"** theme: a premium, dark-mode dashboard with cyan and turquoise accents, optimized for deep management immersion and clarity.
