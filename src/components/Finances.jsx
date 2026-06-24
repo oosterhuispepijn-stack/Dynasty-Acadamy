@@ -8,13 +8,26 @@ const Finances = ({ club, weeklyWageBill }) => {
     return (
         <div>
             <h2>Finances</h2>
-            <div className="card">
-                <h3>Weekly Balance Sheet</h3>
-                <p>Ticket Income: +${ticketIncome.toLocaleString()}</p>
-                <p>Sponsorship: +${sponsors.toLocaleString()}</p>
-                <p>Wage Bill: -${weeklyWageBill.toLocaleString()}</p>
-                <hr />
-                <p><strong>Weekly Net: ${net.toLocaleString()}</strong></p>
+            <div className="grid-container">
+                <div className="card">
+                    <h3>Revenue</h3>
+                    <p style={{ color: 'var(--success-color)' }}>+${ticketIncome.toLocaleString()}</p>
+                    <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>TICKET SALES</p>
+                    <p style={{ color: 'var(--success-color)', marginTop: '16px' }}>+${sponsors.toLocaleString()}</p>
+                    <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>SPONSORSHIP</p>
+                </div>
+                <div className="card">
+                    <h3>Expenses</h3>
+                    <p style={{ color: 'var(--danger-color)' }}>-${weeklyWageBill.toLocaleString()}</p>
+                    <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>WEEKLY WAGE BILL</p>
+                </div>
+                <div className="card" style={{ border: '2px solid var(--accent-color)' }}>
+                    <h3>Net Weekly Profit</h3>
+                    <p style={{ color: net >= 0 ? 'var(--success-color)' : 'var(--danger-color)', fontSize: '2rem' }}>
+                        {net >= 0 ? '+' : ''}${net.toLocaleString()}
+                    </p>
+                    <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>PROJECTED</p>
+                </div>
             </div>
         </div>
     );

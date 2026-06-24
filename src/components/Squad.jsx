@@ -11,17 +11,31 @@ const Squad = ({ squad, onPlayerClick }) => {
                         <th>Pos</th>
                         <th>Age</th>
                         <th>Skill</th>
-                        <th>Pot</th>
+                        <th>Potential</th>
                     </tr>
                 </thead>
                 <tbody>
                     {squad.map(p => (
                         <tr key={p.id} onClick={() => onPlayerClick(p)}>
                             <td>{p.name}</td>
-                            <td>{p.position}</td>
+                            <td><span className="stat-badge">{p.position}</span></td>
                             <td>{p.age}</td>
-                            <td>{p.skill}</td>
-                            <td>{p.potential}</td>
+                            <td>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                    <span style={{ minWidth: '20px' }}>{p.skill}</span>
+                                    <div className="skill-bar">
+                                        <div className="skill-progress" style={{ width: `${p.skill}%` }}></div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                    <span style={{ minWidth: '20px' }}>{p.potential}</span>
+                                    <div className="skill-bar">
+                                        <div className="skill-progress" style={{ width: `${p.potential}%`, background: 'var(--secondary-color)' }}></div>
+                                    </div>
+                                </div>
+                            </td>
                         </tr>
                     ))}
                 </tbody>

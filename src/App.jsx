@@ -155,6 +155,7 @@ function App() {
         week={week}
         season={season}
         balance={club.balance}
+        activeView={view}
         onNavigate={setView}
         onNextWeek={nextWeek}
       />

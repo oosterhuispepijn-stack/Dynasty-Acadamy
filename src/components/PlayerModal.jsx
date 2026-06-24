@@ -4,27 +4,82 @@ const PlayerModal = ({ player, onClose }) => {
     if (!player) return null;
 
     return (
-        <div id="player-modal" className="modal" style={{ display: 'block' }}>
-            <div className="modal-content">
-                <span className="close" onClick={onClose} style={{ float: 'right', cursor: 'pointer', fontSize: '28px' }}>&times;</span>
-                <h2>{player.name}</h2>
-                <div className="grid-container">
-                    <div>
-                        <p><strong>Position:</strong> {player.position}</p>
-                        <p><strong>Age:</strong> {player.age}</p>
-                        <p><strong>Skill:</strong> {player.skill}</p>
-                        <p><strong>Potential:</strong> {player.potential}</p>
+        <div className="modal" onClick={onClose}>
+            <div className="modal-content" onClick={e => e.stopPropagation()}>
+                <button
+                    onClick={onClose}
+                    style={{
+                        position: 'absolute',
+                        right: '24px',
+                        top: '24px',
+                        background: 'rgba(0,0,0,0.05)',
+                        color: 'var(--text-color)',
+                        borderRadius: '50%',
+                        width: '32px',
+                        height: '32px',
+                        padding: 0,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: '20px'
+                    }}
+                >
+                    &times;
+                </button>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '20px', marginBottom: '32px' }}>
+                    <div style={{
+                        width: '64px',
+                        height: '64px',
+                        borderRadius: '16px',
+                        background: 'var(--accent-color)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        color: 'white',
+                        fontSize: '1.5rem',
+                        fontWeight: 'bold'
+                    }}>
+                        {player.position}
                     </div>
                     <div>
-                        <p><strong>Wage:</strong> ${player.contract.wage.toLocaleString()}</p>
-                        <p><strong>Contract:</strong> {player.contract.years} years</p>
-                        <p><strong>Goal:</strong> {player.contract.goal}</p>
+                        <h2 style={{ margin: 0, fontSize: '1.8rem' }}>{player.name}</h2>
+                        <p style={{ margin: 0, color: 'var(--text-secondary)', fontWeight: 500 }}>
+                            {player.age} years old • {player.contract.goal}
+                        </p>
                     </div>
                 </div>
-                <h3>Player Story</h3>
-                <p>{player.story}</p>
-                <h3>Stats</h3>
-                <p>Appearances: {player.stats.appearances}, Goals: {player.stats.goals}, Assists: {player.stats.assists}</p>
+
+                <div className="grid-container" style={{ gridTemplateColumns: '1fr 1fr', gap: '40px' }}>
+                    <div>
+                        <h3 style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '16px' }}>Attributes</h3>
+                        <p style={{ fontSize: '0.9rem', marginBottom: '4px', display: 'flex', justifyContent: 'space-between' }}>
+                            <span>Skill</span>
+                            <span style={{ fontWeight: 700 }}>{player.skill}</span>
+                        </p>
+                        <div className="skill-bar" style={{ marginBottom: '16px' }}>
+                            <div className="skill-progress" style={{ width: `${player.skill}%` }}></div>
+                        </div>
+
+                        <p style={{ fontSize: '0.9rem', marginBottom: '4px', display: 'flex', justifyContent: 'space-between' }}>
+                            <span>Potential</span>
+                            <span style={{ fontWeight: 700 }}>{player.potential}</span>
+                        </p>
+                        <div className="skill-bar">
+                            <div className="skill-progress" style={{ width: `${player.potential}%`, background: 'var(--secondary-color)' }}></div>
+                        </div>
+                    </div>
+                    <div>
+                        <h3 style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '16px' }}>Contract</h3>
+                        <p style={{ margin: '8px 0', fontSize: '1.1rem', fontWeight: 600 }}>${player.contract.wage.toLocaleString()} <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>/ WEEK</span></p>
+                        <p style={{ margin: '8px 0', fontSize: '1rem' }}>{player.contract.years} <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>YEARS REMAINING</span></p>
+                    </div>
+                </div>
+
+                <div style={{ marginTop: '40px', padding: '24px', background: 'rgba(0,0,0,0.02)', borderRadius: '16px' }}>
+                    <h3 style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '12px' }}>Personal Story</h3>
+                    <p style={{ margin: 0, fontStyle: 'italic', color: 'var(--text-color)', lineHeight: 1.5 }}>"{player.story}"</p>
+                </div>
             </div>
         </div>
     );
