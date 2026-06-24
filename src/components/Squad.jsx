@@ -3,25 +3,43 @@ import React from 'react';
 const Squad = ({ squad, onPlayerClick }) => {
     return (
         <div>
-            <h2>Squad</h2>
+            <h2>First Team Squad</h2>
             <table>
                 <thead>
                     <tr>
-                        <th>Name</th>
+                        <th>Player</th>
                         <th>Pos</th>
                         <th>Age</th>
                         <th>Skill</th>
-                        <th>Pot</th>
+                        <th>Potential</th>
+                        <th>Status</th>
                     </tr>
                 </thead>
                 <tbody>
                     {squad.map(p => (
                         <tr key={p.id} onClick={() => onPlayerClick(p)}>
-                            <td>{p.name}</td>
-                            <td>{p.position}</td>
+                            <td>
+                                <div style={{ fontWeight: 700 }}>{p.name}</div>
+                            </td>
+                            <td><span className="stat-badge">{p.position}</span></td>
                             <td>{p.age}</td>
-                            <td>{p.skill}</td>
-                            <td>{p.potential}</td>
+                            <td>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                    <span style={{ minWidth: '24px', fontWeight: 800 }}>{p.skill}</span>
+                                    <div className="progress-bar" style={{ flexGrow: 1, height: '6px' }}>
+                                        <div className="progress-fill" style={{ width: `${p.skill}%` }}></div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                    <span style={{ minWidth: '24px', fontWeight: 800, color: 'var(--text-secondary)' }}>{p.potential}</span>
+                                    <div className="progress-bar" style={{ flexGrow: 1, height: '6px', background: 'rgba(255,255,255,0.02)' }}>
+                                        <div className="progress-fill" style={{ width: `${p.potential}%`, background: 'var(--text-secondary)' }}></div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td><span style={{ fontSize: '0.75rem', color: 'var(--success-color)', fontWeight: 700 }}>MATCH READY</span></td>
                         </tr>
                     ))}
                 </tbody>

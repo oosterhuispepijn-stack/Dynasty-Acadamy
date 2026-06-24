@@ -17,21 +17,24 @@ function App() {
   const [selectedPlayer, setSelectedPlayer] = useState(null);
   const [playerIdCounter, setPlayerIdCounter] = useState(1);
   const [club, setClub] = useState({
-    name: "My Academy Club",
+    name: "Dynasty FC",
     balance: 1000000,
+    reputation: 72,
+    level: 8,
+    prestige: 68,
     squad: [],
     academy: [],
     stadium: {
-      name: "Community Stadium",
+      name: "Dynasty Arena",
       capacity: 2500,
     },
     staff: {
-      headOfYouth: { name: "None", skill: 0, wage: 0 },
-      coach: { name: "None", skill: 0, wage: 0 },
+      headOfYouth: { name: "Marcus Thorne", skill: 75, wage: 5000 },
+      coach: { name: "Elena Rodriguez", skill: 82, wage: 8000 },
     },
     dna: {
       academyFocus: 80,
-      attackingStyle: 50,
+      attackingStyle: 65,
     }
   });
   const [schedule, setSchedule] = useState([]);
@@ -54,7 +57,7 @@ function App() {
 
   const generateSchedule = useCallback((seasonNum) => {
     const newSchedule = [];
-    const opponents = ["Rival FC", "City United", "Town Rovers", "Athletic Park", "Dynasty City"];
+    const opponents = ["United FC", "City United", "Town Rovers", "Athletic Park", "Empire FC"];
     for (let i = 1; i <= 40; i++) {
       const opponent = opponents[Math.floor(Math.random() * opponents.length)];
       newSchedule.push({ week: i, opponent: opponent, played: false, result: null });
@@ -70,8 +73,8 @@ function App() {
 
   const processEconomy = useCallback(() => {
     const wages = calculateWageBill();
-    const ticketIncome = club.stadium.capacity * 15;
-    const sponsors = 10000;
+    const ticketIncome = club.stadium.capacity * 25;
+    const sponsors = 15000;
     const totalIncome = ticketIncome + sponsors;
     setClub(prev => ({ ...prev, balance: prev.balance + totalIncome - wages }));
   }, [club, calculateWageBill]);
@@ -86,7 +89,25 @@ function App() {
         m.week === week ? { ...m, played: true, result: `${result.homeGoals} - ${result.awayGoals}` } : m
       );
       setSchedule(updatedSchedule);
-      alert(`Match Day! ${club.name} ${result.homeGoals} - ${result.awayGoals} ${currentMatch.opponent}`);
+
+      // Update player stats without mutation
+      setClub(prev => {
+          const newSquad = prev.squad.map(p => {
+              if (result.playedPlayers.includes(p.id)) {
+                  const goalsInMatch = result.scorers.filter(id => id === p.id).length;
+                  return {
+                      ...p,
+                      stats: {
+                          ...p.stats,
+                          appearances: p.stats.appearances + 1,
+                          goals: p.stats.goals + goalsInMatch
+                      }
+                  };
+              }
+              return p;
+          });
+          return { ...prev, squad: newSquad };
+      });
     }
   }, [club, week, schedule]);
 
@@ -111,12 +132,10 @@ function App() {
     processMatch();
     updatePlayers();
 
-    // Academy discovery
-    if (Math.random() < 0.05) {
+    if (Math.random() < 0.1) {
       const newTalent = generateRandomPlayer(playerIdCounter, 14, 15, true);
       setPlayerIdCounter(prev => prev + 1);
       setClub(prev => ({ ...prev, academy: [...prev.academy, newTalent] }));
-      console.log(`New talent discovered: ${newTalent.name}`);
     }
 
     if (week >= 40) {
@@ -124,11 +143,9 @@ function App() {
       setSeason(prev => prev + 1);
       generateSchedule(season + 1);
 
-      // Annual intake
       const intake = generateAcademyIntake(playerIdCounter, 5);
       setPlayerIdCounter(prev => prev + 5);
       setClub(prev => ({ ...prev, academy: [...prev.academy, ...intake] }));
-      alert("New Youth Intake has arrived at the academy!");
     } else {
       setWeek(prev => prev + 1);
     }
@@ -155,16 +172,52 @@ function App() {
         week={week}
         season={season}
         balance={club.balance}
+        activeView={view}
         onNavigate={setView}
         onNextWeek={nextWeek}
       />
+
       <main id="main-content">
-        {view === 'dashboard' && <Dashboard club={club} nextMatch={nextMatch} />}
+        <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '40px' }}>
+            <div className="manager-profile">
+                <p style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '4px' }}>Manager Level {club.level}</p>
+                <p style={{ fontWeight: 800, fontSize: '1.25rem' }}>Academy Director</p>
+            </div>
+            <div style={{ display: 'flex', gap: '16px' }}>
+                <button className="card" style={{ padding: '12px 24px', fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer' }}>Upgrade Facilities</button>
+                <button className="card" style={{ padding: '12px 24px', fontSize: '0.875rem', fontWeight: 700, background: 'var(--accent-color)', color: '#0a0e17', cursor: 'pointer' }} onClick={() => setView('academy')}>Youth Intake Report</button>
+            </div>
+        </header>
+
+        {view === 'dashboard' && <Dashboard club={club} nextMatch={nextMatch} week={week} />}
         {view === 'squad' && <Squad squad={club.squad} onPlayerClick={setSelectedPlayer} />}
         {view === 'academy' && <Academy academy={club.academy} onPlayerClick={setSelectedPlayer} onPromote={promotePlayer} />}
         {view === 'schedule' && <Schedule schedule={schedule} />}
         {view === 'finances' && <Finances club={club} weeklyWageBill={calculateWageBill()} />}
       </main>
+
+      <aside id="insights-panel">
+        <h3 style={{ fontSize: '1.1rem', fontWeight: 800, marginBottom: '24px' }}>Club Intelligence</h3>
+        <div className="card" style={{ background: 'rgba(6, 182, 212, 0.1)', borderColor: 'var(--accent-color)', marginBottom: '24px' }}>
+            <h4 style={{ color: 'var(--accent-color)', fontSize: '0.875rem', fontWeight: 800, marginBottom: '8px', textTransform: 'uppercase' }}>Golden Generation Incoming!</h4>
+            <p style={{ fontSize: '0.875rem', lineHeight: 1.5, color: 'rgba(255,255,255,0.8)' }}>Our U17 squad is currently on a winning streak. 3 wonderkids are developing rapidly.</p>
+        </div>
+        <div style={{ padding: '0 8px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.875rem', marginBottom: '20px' }}>
+                <span style={{ color: 'var(--text-secondary)' }}>Academy Prestige</span>
+                <span style={{ fontWeight: 700 }}>⭐ {club.prestige}</span>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.875rem', marginBottom: '20px' }}>
+                <span style={{ color: 'var(--text-secondary)' }}>Reputation</span>
+                <span style={{ fontWeight: 700 }}>📈 {club.reputation}</span>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.875rem', marginBottom: '20px' }}>
+                <span style={{ color: 'var(--text-secondary)' }}>Current Form</span>
+                <span style={{ fontWeight: 700, color: 'var(--success-color)' }}>🔥 5 Wins</span>
+            </div>
+        </div>
+      </aside>
+
       <PlayerModal player={selectedPlayer} onClose={() => setSelectedPlayer(null)} />
     </div>
   );

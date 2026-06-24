@@ -11,6 +11,7 @@ export const MatchEngine = {
 
         let homeGoals = 0;
         let awayGoals = 0;
+        const scorers = []; // To keep track without mutation
 
         for (let i = 0; i < 10; i++) {
             const totalStrength = homeStrength + awayStrength;
@@ -19,21 +20,21 @@ export const MatchEngine = {
             if (Math.random() < homeChanceProb) {
                 if (Math.random() < (homeStrength / 100) * (0.3 + homeAttackBias * 0.2)) {
                     homeGoals++;
-                    this.recordGoal(homeSquad);
+                    scorers.push(this.pickScorer(homeSquad));
                 }
             } else {
                 if (Math.random() < (awayStrength / 100) * (0.3 + awayAttackBias * 0.2)) {
                     awayGoals++;
-                    this.recordGoal(awaySquad);
+                    scorers.push(this.pickScorer(awaySquad));
                 }
             }
         }
 
-        this.recordAppearances([...homeSquad, ...awaySquad]);
-
         return {
             homeGoals,
             awayGoals,
+            scorers,
+            playedPlayers: [...homeSquad, ...awaySquad].map(p => p.id),
             result: homeGoals > awayGoals ? 'H' : (homeGoals < awayGoals ? 'A' : 'D')
         };
     },
@@ -49,8 +50,8 @@ export const MatchEngine = {
         return totalSkill / eleven.length;
     },
 
-    recordGoal(eleven) {
-        if (eleven.length === 0) return;
+    pickScorer(eleven) {
+        if (eleven.length === 0) return null;
         const weightedPlayers = [];
         eleven.forEach(p => {
             let weight = 1;
@@ -60,10 +61,6 @@ export const MatchEngine = {
             for (let i = 0; i < weight; i++) weightedPlayers.push(p);
         });
         const scorer = weightedPlayers[Math.floor(Math.random() * weightedPlayers.length)];
-        scorer.stats.goals++;
-    },
-
-    recordAppearances(players) {
-        players.forEach(p => p.stats.appearances++);
+        return scorer.id;
     }
 };
