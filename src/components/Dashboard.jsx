@@ -1,6 +1,6 @@
 import React from 'react';
 
-const Dashboard = ({ club, nextMatch, week }) => {
+const Dashboard = ({ club, nextMatch, week, onNavigate }) => {
     const prospects = club.academy.slice(0, 3);
     const mockTasks = [
         { id: 1, title: 'U17 Development Session', description: 'Improve finishing for striker Lucas Moreira.', time: 'Wednesday • 60m', type: 'Individual Training' }
@@ -20,8 +20,18 @@ const Dashboard = ({ club, nextMatch, week }) => {
                 </div>
                 <div className="countdown-box">3d</div>
                 <div style={{ display: 'flex', gap: '16px', marginTop: '32px' }}>
-                    <button style={{ padding: '12px 24px', borderRadius: '14px', border: 'none', background: '#0a0e17', color: 'white', fontWeight: 800, cursor: 'pointer' }}>Manage Squad</button>
-                    <button style={{ padding: '12px 24px', borderRadius: '14px', border: '1px solid #0a0e17', background: 'transparent', color: '#0a0e17', fontWeight: 800, cursor: 'pointer' }}>Start Match Prep</button>
+                    <button
+                        style={{ padding: '12px 24px', borderRadius: '14px', border: 'none', background: '#0a0e17', color: 'white', fontWeight: 800, cursor: 'pointer' }}
+                        onClick={() => onNavigate('squad')}
+                    >
+                        Manage Squad
+                    </button>
+                    <button
+                        style={{ padding: '12px 24px', borderRadius: '14px', border: '1px solid #0a0e17', background: 'transparent', color: '#0a0e17', fontWeight: 800, cursor: 'pointer' }}
+                        onClick={() => onNavigate('tactics')}
+                    >
+                        Start Match Prep
+                    </button>
                 </div>
             </div>
 
@@ -58,7 +68,13 @@ const Dashboard = ({ club, nextMatch, week }) => {
                                 <p style={{ margin: '4px 0', fontSize: '0.875rem', color: 'var(--text-secondary)' }}>{task.description}</p>
                                 <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--accent-color)', fontWeight: 700, textTransform: 'uppercase' }}>{task.time}</p>
                             </div>
-                            <button className="stat-badge" style={{ border: 'none', cursor: 'pointer', padding: '8px 16px' }}>Complete Session</button>
+                            <button
+                                className="stat-badge"
+                                style={{ border: 'none', cursor: 'pointer', padding: '8px 16px' }}
+                                onClick={() => onNavigate('academy')}
+                            >
+                                Complete Session
+                            </button>
                         </div>
                     ))}
                 </div>

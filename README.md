@@ -2,6 +2,18 @@
 
 Long-term football management game with a focus on youth development, talent progression, and club building.
 
+## Current Project Status: **MVP v1.1**
+
+The project has achieved MVP status with the core game loop fully implemented in a React + Vite architecture.
+
+### Key Features Implemented:
+- **Core Game Loop**: Advance week with integrated match simulation and economic processing.
+- **Player Engine**: Probabilistic generation of players with unique attributes, positions, and backstories.
+- **Match Engine**: Side-effect-free simulation logic based on team strength and randomness.
+- **Academy System**: Youth intake, player development (Dynamic Potential), and promotion mechanics.
+- **Finance System**: Weekly wage bills, ticket income, and balance tracking.
+- **UI/UX**: Premium 3-column "Dynasty Navy" dashboard (Navy/Cyan/Turquoise theme) with full navigation.
+
 ## Game Modes
 
 - **Coach Mode** — Tactics, squad, matchday
@@ -48,4 +60,4 @@ npm run build
 
 ## UI Design
 
-The interface is inspired by Apple's design language: clean, light, and focused on clarity and typography.
+The interface features a **"Dynasty Navy"** theme: a premium, dark-mode dashboard with cyan and turquoise accents, optimized for deep management immersion and clarity.
