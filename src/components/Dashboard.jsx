@@ -1,35 +1,83 @@
 import React from 'react';
 
-const Dashboard = ({ club, nextMatch }) => {
+const Dashboard = ({ club, nextMatch, week }) => {
+    const prospects = club.academy.slice(0, 3);
+    const mockTasks = [
+        { id: 1, title: 'U17 Development Session', description: 'Improve finishing for striker Lucas Moreira.', time: 'Wednesday • 60m', type: 'Individual Training' }
+    ];
+
     return (
         <div>
-            <h2>Dashboard</h2>
-            <div className="grid-container">
+            <div className="hero-card">
+                <h3>League Match</h3>
+                <h2 className="hero-match-teams">
+                    {club.name} <span style={{ opacity: 0.5, fontSize: '1.5rem', margin: '0 20px' }}>vs</span> {nextMatch ? nextMatch.opponent : 'United FC'}
+                </h2>
+                <div style={{ display: 'flex', gap: '40px', fontSize: '0.875rem', fontWeight: 700 }}>
+                    <p>📅 30 JUNE 2026</p>
+                    <p>🕒 15:00</p>
+                    <p>🏟️ {club.stadium.name}</p>
+                </div>
+                <div className="countdown-box">3d</div>
+                <div style={{ display: 'flex', gap: '16px', marginTop: '32px' }}>
+                    <button style={{ padding: '12px 24px', borderRadius: '14px', border: 'none', background: '#0a0e17', color: 'white', fontWeight: 800, cursor: 'pointer' }}>Manage Squad</button>
+                    <button style={{ padding: '12px 24px', borderRadius: '14px', border: '1px solid #0a0e17', background: 'transparent', color: '#0a0e17', fontWeight: 800, cursor: 'pointer' }}>Start Match Prep</button>
+                </div>
+            </div>
+
+            <div className="grid-container" style={{ marginBottom: '40px' }}>
                 <div className="card">
-                    <h3>Club DNA</h3>
-                    <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>Academy Focus</p>
-                    <div className="skill-bar" style={{ marginBottom: '12px' }}>
-                        <div className="skill-progress" style={{ width: `${club.dna.academyFocus}%` }}></div>
-                    </div>
-                    <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>Attacking Style</p>
-                    <div className="skill-bar">
-                        <div className="skill-progress" style={{ width: `${club.dna.attackingStyle}%`, background: 'var(--secondary-color)' }}></div>
-                    </div>
+                    <h3>Academy Prestige</h3>
+                    <p className="stat-value">⭐ {club.prestige}</p>
+                    <p style={{ fontSize: '0.75rem', color: 'var(--success-color)' }}>+4 this month</p>
                 </div>
                 <div className="card">
-                    <h3>Stadium</h3>
-                    <p>{club.stadium.name}</p>
-                    <p style={{ fontSize: '1.5rem', marginTop: '8px' }}>{club.stadium.capacity.toLocaleString()} <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>SEATS</span></p>
+                    <h3>Current Form</h3>
+                    <p className="stat-value">🔥 5 Wins</p>
+                    <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Recent First Team Form</p>
                 </div>
                 <div className="card">
-                    <h3>Staff</h3>
-                    <p style={{ fontSize: '0.9rem' }}><span className="stat-badge">HY</span> {club.staff.headOfYouth.name}</p>
-                    <p style={{ fontSize: '0.9rem', marginTop: '8px' }}><span className="stat-badge" style={{ background: 'rgba(90, 200, 250, 0.1)', color: 'var(--secondary-color)' }}>HC</span> {club.staff.coach.name}</p>
+                    <h3>Next Match</h3>
+                    <p className="stat-value">📅 3 Days</p>
+                    <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Time Remaining</p>
                 </div>
-                <div className="card" style={{ background: 'var(--accent-color)', color: 'white' }}>
-                    <h3 style={{ color: 'rgba(255,255,255,0.8)' }}>Next Match</h3>
-                    <p style={{ fontSize: '1.4rem' }}>{nextMatch ? `vs ${nextMatch.opponent}` : "No matches"}</p>
-                    <p style={{ fontSize: '0.9rem', opacity: 0.8 }}>{nextMatch ? `Week ${nextMatch.week}` : "End of Season"}</p>
+                <div className="card">
+                    <h3>Scout Reports</h3>
+                    <p className="stat-value">📋 7</p>
+                    <p style={{ fontSize: '0.75rem', color: 'var(--accent-color)' }}>Waiting for review</p>
+                </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '40px' }}>
+                <div className="task-list">
+                    <h3 style={{ fontSize: '1rem', fontWeight: 800, marginBottom: '20px' }}>Weekly Tasks</h3>
+                    {mockTasks.map(task => (
+                        <div key={task.id} className="task-item">
+                            <div>
+                                <h4 style={{ margin: 0, fontSize: '1rem' }}>{task.title}</h4>
+                                <p style={{ margin: '4px 0', fontSize: '0.875rem', color: 'var(--text-secondary)' }}>{task.description}</p>
+                                <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--accent-color)', fontWeight: 700, textTransform: 'uppercase' }}>{task.time}</p>
+                            </div>
+                            <button className="stat-badge" style={{ border: 'none', cursor: 'pointer', padding: '8px 16px' }}>Complete Session</button>
+                        </div>
+                    ))}
+                </div>
+
+                <div className="progress-container">
+                    <h3 style={{ fontSize: '1rem', fontWeight: 800, marginBottom: '20px' }}>Player Development Progress</h3>
+                    {prospects.length > 0 ? prospects.map(p => (
+                        <div key={p.id} className="progress-item">
+                            <div className="progress-label">
+                                <span>{p.name}</span>
+                                <span style={{ color: 'var(--accent-color)', fontWeight: 800 }}>{Math.floor(p.skill * 1.2)}%</span>
+                            </div>
+                            <div className="progress-bar">
+                                <div className="progress-fill" style={{ width: `${p.skill * 1.2}%` }}></div>
+                            </div>
+                        </div>
+                    )) : (
+                        <p style={{ color: 'var(--text-secondary)', fontStyle: 'italic' }}>No prospects in academy</p>
+                    )}
                 </div>
             </div>
         </div>

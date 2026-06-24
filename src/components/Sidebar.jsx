@@ -2,35 +2,51 @@ import React from 'react';
 
 const Sidebar = ({ week, season, balance, activeView, onNavigate, onNextWeek }) => {
     const navItems = [
-        { id: 'dashboard', label: 'Dashboard' },
-        { id: 'squad', label: 'Squad' },
-        { id: 'academy', label: 'Academy' },
-        { id: 'schedule', label: 'Schedule' },
-        { id: 'finances', label: 'Finances' }
+        { id: 'dashboard', label: 'Dashboard', icon: '📊' },
+        { id: 'squad', label: 'Squad', icon: '👥' },
+        { id: 'academy', label: 'Academy', icon: '🎓' },
+        { id: 'scouting', label: 'Scouting', icon: '🔍' },
+        { id: 'tactics', label: 'Tactics', icon: '📋' },
+        { id: 'matchday', label: 'Matchday', icon: '⚽' },
+        { id: 'transfers', label: 'Transfers', icon: '💸' },
+        { id: 'analytics', label: 'Analytics', icon: '📈' },
+        { id: 'facilities', label: 'Club Facilities', icon: '🏢' },
+        { id: 'settings', label: 'Settings', icon: '⚙️' }
     ];
 
     return (
         <aside id="sidebar">
-            <h1>Dynasty Academy</h1>
-            <nav>
+            <h1 style={{ color: 'var(--accent-color)' }}>Dynasty Academy</h1>
+            <p className="sidebar-tagline">"Build Generations. Create Legends."</p>
+            <nav style={{ flexGrow: 1 }}>
                 <ul>
                     {navItems.map(item => (
                         <li
                             key={item.id}
                             className={activeView === item.id ? 'active' : ''}
                             onClick={() => onNavigate(item.id)}
+                            style={{ position: 'relative' }}
                         >
+                            <span style={{ fontSize: '1.2rem' }}>{item.icon}</span>
                             {item.label}
+                            {activeView === item.id && (
+                                <div style={{
+                                    position: 'absolute',
+                                    left: '-24px',
+                                    width: '4px',
+                                    height: '24px',
+                                    background: '#0a0e17',
+                                    borderRadius: '0 4px 4px 0'
+                                }}></div>
+                            )}
                         </li>
                     ))}
                 </ul>
             </nav>
             <div id="game-info">
-                <p style={{ color: 'var(--text-secondary)', marginBottom: '4px' }}>CURRENT PERIOD</p>
-                <p>Season {season}, Week {week}</p>
-                <p style={{ marginTop: '12px', color: 'var(--text-secondary)', marginBottom: '4px' }}>BALANCE</p>
-                <p style={{ color: 'var(--accent-color)', fontSize: '1.1rem' }}>${balance.toLocaleString()}</p>
-                <button onClick={onNextWeek}>Next Week</button>
+                <p style={{ color: 'var(--text-secondary)', marginBottom: '4px', fontSize: '0.7rem', fontWeight: 800 }}>FINANCES</p>
+                <p style={{ color: 'var(--success-color)', fontSize: '1.1rem', fontWeight: 800, marginBottom: '16px' }}>${balance.toLocaleString()}</p>
+                <button onClick={onNextWeek}>Advance Week</button>
             </div>
         </aside>
     );
