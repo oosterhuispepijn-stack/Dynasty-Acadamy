@@ -23,24 +23,18 @@ const Sidebar = ({ week, season, balance, activeView, onNavigate, onNextWeek }) 
             <nav style={{ flexGrow: 1 }}>
                 <ul>
                     {navItems.map(item => (
-                        <li
-                            key={item.id}
-                            className={activeView === item.id ? 'active' : ''}
-                            onClick={() => onNavigate(item.id)}
-                            style={{ position: 'relative' }}
-                        >
-                            <span style={{ fontSize: '1.2rem' }}>{item.icon}</span>
-                            {item.label}
-                            {activeView === item.id && (
-                                <div style={{
-                                    position: 'absolute',
-                                    left: '-24px',
-                                    width: '4px',
-                                    height: '24px',
-                                    background: '#0a0e17',
-                                    borderRadius: '0 4px 4px 0'
-                                }}></div>
-                            )}
+                        <li key={item.id}>
+                            <button
+                                className={`sidebar-nav-btn ${activeView === item.id ? 'active' : ''}`}
+                                onClick={() => onNavigate(item.id)}
+                                style={{ position: 'relative' }}
+                            >
+                                <span style={{ fontSize: '1.2rem' }}>{item.icon}</span>
+                                {item.label}
+                                {activeView === item.id && (
+                                    <div className="active-indicator"></div>
+                                )}
+                            </button>
                         </li>
                     ))}
                 </ul>

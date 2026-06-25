@@ -195,13 +195,13 @@ function App() {
         {view === 'academy' && <Academy academy={club.academy} onPlayerClick={setSelectedPlayer} onPromote={promotePlayer} />}
         {view === 'schedule' && <Schedule schedule={schedule} />}
         {view === 'finances' && <Finances club={club} weeklyWageBill={calculateWageBill()} />}
-        {view === 'scouting' && <PlaceholderView title="Scouting" icon="🔍" />}
-        {view === 'tactics' && <PlaceholderView title="Tactics" icon="📋" />}
-        {view === 'matchday' && <PlaceholderView title="Matchday" icon="⚽" />}
-        {view === 'transfers' && <PlaceholderView title="Transfers" icon="💸" />}
-        {view === 'analytics' && <PlaceholderView title="Analytics" icon="📈" />}
-        {view === 'facilities' && <PlaceholderView title="Club Facilities" icon="🏢" />}
-        {view === 'settings' && <PlaceholderView title="Settings" icon="⚙️" />}
+        {view === 'scouting' && <PlaceholderView title="Scouting" icon="🔍" onNavigate={setView} />}
+        {view === 'tactics' && <PlaceholderView title="Tactics" icon="📋" onNavigate={setView} />}
+        {view === 'matchday' && <PlaceholderView title="Matchday" icon="⚽" onNavigate={setView} />}
+        {view === 'transfers' && <PlaceholderView title="Transfers" icon="💸" onNavigate={setView} />}
+        {view === 'analytics' && <PlaceholderView title="Analytics" icon="📈" onNavigate={setView} />}
+        {view === 'facilities' && <PlaceholderView title="Club Facilities" icon="🏢" onNavigate={setView} />}
+        {view === 'settings' && <PlaceholderView title="Settings" icon="⚙️" onNavigate={setView} />}
       </main>
 
       <aside id="insights-panel">
