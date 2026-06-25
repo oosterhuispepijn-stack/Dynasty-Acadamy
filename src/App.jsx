@@ -5,8 +5,14 @@ import Squad from './components/Squad';
 import Academy from './components/Academy';
 import Schedule from './components/Schedule';
 import Finances from './components/Finances';
+import Scouting from './components/Scouting';
+import Tactics from './components/Tactics';
+import Matchday from './components/Matchday';
+import Transfers from './components/Transfers';
+import Analytics from './components/Analytics';
+import Facilities from './components/Facilities';
+import Settings from './components/Settings';
 import PlayerModal from './components/PlayerModal';
-import PlaceholderView from './components/PlaceholderView';
 import { generateRandomPlayer, generateAcademyIntake } from './logic/player';
 import { MatchEngine } from './logic/match';
 import './App.css';
@@ -195,13 +201,13 @@ function App() {
         {view === 'academy' && <Academy academy={club.academy} onPlayerClick={setSelectedPlayer} onPromote={promotePlayer} />}
         {view === 'schedule' && <Schedule schedule={schedule} />}
         {view === 'finances' && <Finances club={club} weeklyWageBill={calculateWageBill()} />}
-        {view === 'scouting' && <PlaceholderView title="Scouting" icon="🔍" onNavigate={setView} />}
-        {view === 'tactics' && <PlaceholderView title="Tactics" icon="📋" onNavigate={setView} />}
-        {view === 'matchday' && <PlaceholderView title="Matchday" icon="⚽" onNavigate={setView} />}
-        {view === 'transfers' && <PlaceholderView title="Transfers" icon="💸" onNavigate={setView} />}
-        {view === 'analytics' && <PlaceholderView title="Analytics" icon="📈" onNavigate={setView} />}
-        {view === 'facilities' && <PlaceholderView title="Club Facilities" icon="🏢" onNavigate={setView} />}
-        {view === 'settings' && <PlaceholderView title="Settings" icon="⚙️" onNavigate={setView} />}
+        {view === 'scouting' && <Scouting onNavigate={setView} />}
+        {view === 'tactics' && <Tactics onNavigate={setView} />}
+        {view === 'matchday' && <Matchday onNavigate={setView} />}
+        {view === 'transfers' && <Transfers onNavigate={setView} />}
+        {view === 'analytics' && <Analytics onNavigate={setView} />}
+        {view === 'facilities' && <Facilities onNavigate={setView} />}
+        {view === 'settings' && <Settings onNavigate={setView} />}
       </main>
 
       <aside id="insights-panel">
