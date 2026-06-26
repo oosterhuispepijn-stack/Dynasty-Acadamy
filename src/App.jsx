@@ -3,7 +3,7 @@ import Sidebar from './components/Sidebar';
 import Dashboard from './components/Dashboard';
 import Squad from './components/Squad';
 import Academy from './components/Academy';
-import Schedule from './components/Schedule';
+import League from './components/League';
 import Finances from './components/Finances';
 import PlayerModal from './components/PlayerModal';
 import Scouting from './components/Scouting';
@@ -13,7 +13,6 @@ import Transfers from './components/Transfers';
 import Analytics from './components/Analytics';
 import Facilities from './components/Facilities';
 import Settings from './components/Settings';
-import CalendarSidebar from './components/CalendarSidebar';
 import { generateRandomPlayer, generateAcademyIntake, developPlayerAttributes } from './logic/player';
 import { MatchEngine } from './logic/match';
 import './App.css';
@@ -78,11 +77,49 @@ function App() {
   }, []);
 
   const generateSchedule = useCallback((seasonNum) => {
+    const teamsList = [
+      "Dynasty FC",
+      "United FC",
+      "City United",
+      "Town Rovers",
+      "Athletic Park",
+      "Empire FC"
+    ];
+    const numTeams = teamsList.length;
+    const legs = 8; // 8 legs of 5 matches = 40 weeks
     const newSchedule = [];
-    const opponents = ["United FC", "City United", "Town Rovers", "Athletic Park", "Empire FC"];
-    for (let i = 1; i <= 40; i++) {
-      const opponent = opponents[Math.floor(Math.random() * opponents.length)];
-      newSchedule.push({ week: i, opponent: opponent, played: false, result: null });
+    
+    let weekIndex = 1;
+    for (let leg = 0; leg < legs; leg++) {
+      const roundTeams = [...teamsList];
+      for (let round = 0; round < numTeams - 1; round++) {
+        const weekMatches = [];
+        for (let i = 0; i < numTeams / 2; i++) {
+          const homeIdx = i;
+          const awayIdx = numTeams - 1 - i;
+          const home = roundTeams[homeIdx];
+          const away = roundTeams[awayIdx];
+          
+          // Alternate home/away based on leg
+          const isHome = leg % 2 === 0;
+          
+          weekMatches.push({
+            home: isHome ? home : away,
+            away: isHome ? away : home,
+            played: false,
+            homeGoals: null,
+            awayGoals: null
+          });
+        }
+        newSchedule.push({
+          week: weekIndex++,
+          matches: weekMatches
+        });
+        
+        // Rotate roundTeams: keep index 0 fixed, rotate others to the right
+        const last = roundTeams.pop();
+        roundTeams.splice(1, 0, last);
+      }
     }
     setSchedule(newSchedule);
   }, []);
@@ -159,28 +196,62 @@ function App() {
   };
 
   const playMatchday = () => {
-    const currentMatch = schedule.find(m => m.week === week);
-    if (!currentMatch) {
+    const currentWeekSchedule = schedule.find(m => m.week === week);
+    if (!currentWeekSchedule) {
       return { ok: false, message: 'No match scheduled this week.' };
     }
-    if (currentMatch.played) {
+    const playerMatch = currentWeekSchedule.matches.find(
+      m => m.home === club.name || m.away === club.name
+    );
+    if (!playerMatch) {
+      return { ok: false, message: 'No fixture for your club this week.' };
+    }
+    if (playerMatch.played) {
       return { ok: false, message: 'This match has already been played.' };
     }
 
+    const opponentName = playerMatch.home === club.name ? playerMatch.away : playerMatch.home;
     const rivalSquad = Array(11).fill(null).map(() => generateRandomPlayer(0, 20, 30));
-    const result = MatchEngine.simulate(club, { squad: rivalSquad });
 
-    setSchedule(prev => prev.map(m =>
-      m.week === week ? { ...m, played: true, result: `${result.homeGoals} - ${result.awayGoals}` } : m
+    const isPlayerHome = playerMatch.home === club.name;
+    const homeTeamObj = isPlayerHome ? club : { name: opponentName, squad: rivalSquad };
+    const awayTeamObj = isPlayerHome ? { name: opponentName, squad: rivalSquad } : club;
+
+    const result = MatchEngine.simulate(homeTeamObj, awayTeamObj);
+
+    const simulatedMatches = currentWeekSchedule.matches.map(m => {
+      if (m.home === club.name || m.away === club.name) {
+        return {
+          ...m,
+          played: true,
+          homeGoals: result.homeGoals,
+          awayGoals: result.awayGoals
+        };
+      } else {
+        const homeGoalsComp = Math.floor(Math.random() * 4);
+        const awayGoalsComp = Math.floor(Math.random() * 3);
+        return {
+          ...m,
+          played: true,
+          homeGoals: homeGoalsComp,
+          awayGoals: awayGoalsComp
+        };
+      }
+    });
+
+    setSchedule(prev => prev.map(w =>
+      w.week === week ? { ...w, matches: simulatedMatches } : w
     ));
 
     setClub(prev => {
       const newSquad = prev.squad.map(p => {
         if (result.playedPlayers.includes(p.id)) {
           const goalsInMatch = result.scorers.filter(id => id === p.id).length;
+          const isWinner = (isPlayerHome && result.result === 'H') || (!isPlayerHome && result.result === 'A');
+          const isDraw = result.result === 'D';
           return {
             ...p,
-            form: Math.max(1, Math.min(100, p.form + (result.result === 'H' ? 5 : result.result === 'D' ? 1 : -3))),
+            form: Math.max(1, Math.min(100, p.form + (isWinner ? 5 : isDraw ? 1 : -3))),
             stats: {
               ...p.stats,
               appearances: p.stats.appearances + 1,
@@ -191,10 +262,13 @@ function App() {
         return p;
       });
 
+      const isWinner = (isPlayerHome && result.result === 'H') || (!isPlayerHome && result.result === 'A');
+      const isDraw = result.result === 'D';
+
       return {
         ...prev,
         squad: newSquad,
-        reputation: Math.max(1, Math.min(100, prev.reputation + (result.result === 'H' ? 1 : result.result === 'A' ? -1 : 0)))
+        reputation: Math.max(1, Math.min(100, prev.reputation + (isWinner ? 1 : isDraw ? 0 : -1)))
       };
     });
 
@@ -204,7 +278,7 @@ function App() {
 
     return {
       ok: true,
-      message: `${club.name} ${result.homeGoals} - ${result.awayGoals} ${currentMatch.opponent}`
+      message: `${playerMatch.home} ${result.homeGoals} - ${result.awayGoals} ${playerMatch.away}`
     };
   };
 
@@ -269,10 +343,35 @@ function App() {
     setClub(prev => ({ ...prev, name: name.trim() || prev.name }));
   };
 
-  const currentWeekMatch = schedule.find(m => m.week === week);
-  const nextMatch = currentWeekMatch && !currentWeekMatch.played
-    ? currentWeekMatch
-    : schedule.find(m => m.week > week && !m.played);
+  const getPlayerMatchForWeek = (weekNum) => {
+    const weekSchedule = schedule.find(m => m.week === weekNum);
+    if (!weekSchedule || !weekSchedule.matches) return null;
+    const match = weekSchedule.matches.find(m => m.home === club.name || m.away === club.name);
+    if (!match) return null;
+    const opponent = match.home === club.name ? match.away : match.home;
+    const resultString = match.played ? `${match.homeGoals} - ${match.awayGoals}` : null;
+    return {
+      ...match,
+      opponent,
+      result: resultString
+    };
+  };
+
+  const currentWeekMatch = getPlayerMatchForWeek(week);
+
+  const playerSchedule = schedule.map(w => {
+    if (!w.matches) return { week: w.week, opponent: null, played: false, result: null };
+    const match = w.matches.find(m => m.home === club.name || m.away === club.name);
+    return {
+      week: w.week,
+      opponent: match ? (match.home === club.name ? match.away : match.home) : null,
+      played: match ? match.played : false,
+      result: match && match.played ? `${match.homeGoals} - ${match.awayGoals}` : null,
+      isHome: match ? match.home === club.name : true,
+      homeGoals: match ? match.homeGoals : null,
+      awayGoals: match ? match.awayGoals : null
+    };
+  });
 
   return (
     <div id="app">
@@ -284,6 +383,7 @@ function App() {
         activeView={view}
         onNavigate={setView}
         onNextWeek={advanceDay}
+        currentMatch={currentWeekMatch}
       />
 
       <main id="main-content" className={settings.compactTables ? 'compact-tables' : ''}>
@@ -301,27 +401,18 @@ function App() {
         {view === 'dashboard' && <Dashboard club={club} nextMatch={currentWeekMatch} week={week} day={day} onNavigate={setView} />}
         {view === 'squad' && <Squad squad={club.squad} onPlayerClick={setSelectedPlayer} />}
         {view === 'academy' && <Academy academy={club.academy} onPlayerClick={setSelectedPlayer} onPromote={promotePlayer} />}
-        {view === 'schedule' && <Schedule schedule={schedule} />}
+        {view === 'league' && <League schedule={schedule} clubName={club.name} currentWeek={week} />}
         {view === 'finances' && <Finances club={club} weeklyWageBill={calculateWageBill()} />}
         {view === 'scouting' && <Scouting reports={scoutReports} onGenerateReports={generateScoutReports} onShortlist={addScoutTarget} transferTargets={transferTargets} />}
         {view === 'tactics' && <Tactics dna={club.dna} squad={club.squad} onChange={updateTactics} />}
-        {view === 'matchday' && <Matchday club={club} nextMatch={currentWeekMatch} week={week} schedule={schedule} onPlayMatch={playMatchday} autoAdvance={settings.autoAdvanceAfterMatch} />}
+        {view === 'matchday' && <Matchday club={club} nextMatch={currentWeekMatch} week={week} schedule={playerSchedule} onPlayMatch={playMatchday} autoAdvance={settings.autoAdvanceAfterMatch} />}
         {view === 'transfers' && <Transfers targets={transferTargets} balance={club.balance} onSign={signTransferTarget} onScout={generateScoutReports} />}
-        {view === 'analytics' && <Analytics club={club} schedule={schedule} weeklyWageBill={calculateWageBill()} />}
+        {view === 'analytics' && <Analytics club={club} schedule={playerSchedule} weeklyWageBill={calculateWageBill()} />}
         {view === 'facilities' && <Facilities facilities={club.facilities} balance={club.balance} onUpgrade={upgradeFacility} />}
         {view === 'settings' && <Settings clubName={club.name} settings={settings} onClubNameChange={updateClubName} onSettingsChange={setSettings} />}
       </main>
 
       <aside id="insights-panel">
-        <CalendarSidebar
-          season={season}
-          week={week}
-          day={day}
-          currentMatch={currentWeekMatch}
-          nextMatch={nextMatch}
-          onNavigate={setView}
-          onAdvanceDay={advanceDay}
-        />
         <h3 style={{ fontSize: '1.1rem', fontWeight: 800, marginBottom: '24px' }}>Club Intelligence</h3>
         <div className="card" style={{ background: 'rgba(6, 182, 212, 0.1)', borderColor: 'var(--accent-color)', marginBottom: '24px' }}>
             <h4 style={{ color: 'var(--accent-color)', fontSize: '0.875rem', fontWeight: 800, marginBottom: '8px', textTransform: 'uppercase' }}>Golden Generation Incoming!</h4>
