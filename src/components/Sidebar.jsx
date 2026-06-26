@@ -1,48 +1,7 @@
 import React from 'react';
+import { getDateForWeekAndDay } from '../logic/dateUtils';
 
-const days = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-
-const SidebarCalendar = ({ week, day, currentMatch, onNavigate }) => {
-    const matchDay = 6;
-    const opponent = currentMatch ? currentMatch.opponent : 'No fixture';
-    const played = currentMatch?.played;
-
-    return (
-        <div className="sidebar-calendar">
-            <div className="sidebar-calendar-grid">
-                {days.map((label, index) => {
-                    const dayNumber = index + 1;
-                    const isToday = dayNumber === day;
-                    const hasMatch = dayNumber === matchDay;
-
-                    return (
-                        <div
-                            key={index}
-                            className={`sidebar-calendar-day ${isToday ? 'current' : ''} ${hasMatch ? 'match' : ''}`}
-                            onClick={() => hasMatch && onNavigate('matchday')}
-                            title={hasMatch ? `Matchday: ${opponent}` : label}
-                        >
-                            <span className="day-label">{label}</span>
-                            <span className="day-number">{dayNumber}</span>
-                        </div>
-                    );
-                })}
-            </div>
-            <div 
-                className="sidebar-calendar-info" 
-                onClick={() => onNavigate('matchday')}
-                style={{ cursor: 'pointer' }}
-            >
-                <span className="info-title">Matchday Schedule</span>
-                <span className="info-opponent" title={opponent}>
-                    {played ? `FT: ${currentMatch.result}` : `vs ${opponent}`}
-                </span>
-            </div>
-        </div>
-    );
-};
-
-const Sidebar = ({ week, season, day, balance, activeView, onNavigate, onNextWeek, currentMatch }) => {
+const Sidebar = ({ week, season, day, balance, activeView, onNavigate, onNextWeek, onOpenCalendar }) => {
     const navItems = [
         { id: 'dashboard', label: 'Dashboard', icon: '📊' },
         { id: 'squad', label: 'Squad', icon: '👥' },
@@ -57,6 +16,12 @@ const Sidebar = ({ week, season, day, balance, activeView, onNavigate, onNextWee
         { id: 'facilities', label: 'Club Facilities', icon: '🏢' },
         { id: 'settings', label: 'Settings', icon: '⚙️' }
     ];
+
+    const formattedDate = getDateForWeekAndDay(week, day).toLocaleDateString('en-US', {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric'
+    });
 
     return (
         <aside id="sidebar">
@@ -85,12 +50,24 @@ const Sidebar = ({ week, season, day, balance, activeView, onNavigate, onNextWee
                                 )}
                             </li>
                             {item.id === 'league' && (
-                                <SidebarCalendar 
-                                    week={week}
-                                    day={day}
-                                    currentMatch={currentMatch}
-                                    onNavigate={onNavigate}
-                                />
+                                <div style={{ padding: '4px 16px 8px 44px' }}>
+                                    <button 
+                                        className="table-action" 
+                                        style={{ 
+                                            width: '100%', 
+                                            padding: '8px', 
+                                            fontSize: '0.75rem', 
+                                            display: 'flex', 
+                                            alignItems: 'center', 
+                                            justifyContent: 'center', 
+                                            gap: '6px',
+                                            borderRadius: '8px'
+                                        }}
+                                        onClick={onOpenCalendar}
+                                    >
+                                        📅 View Calendar
+                                    </button>
+                                </div>
                             )}
                         </React.Fragment>
                     ))}
@@ -109,8 +86,11 @@ const Sidebar = ({ week, season, day, balance, activeView, onNavigate, onNextWee
                 >
                     ${balance.toLocaleString()}
                 </p>
-                <p style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', fontWeight: 700 }}>
-                    Season {season}, Week {week}, Day {day}
+                <p style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', fontWeight: 700, marginBottom: '4px' }}>
+                    Season {season}, Matchweek {week}
+                </p>
+                <p style={{ color: 'var(--text-color)', fontSize: '0.85rem', fontWeight: 800, marginBottom: '16px' }}>
+                    📅 {formattedDate}
                 </p>
                 <button onClick={onNextWeek}>Advance Day</button>
             </div>

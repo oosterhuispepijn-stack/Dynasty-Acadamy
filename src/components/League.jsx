@@ -6,7 +6,19 @@ const teams = [
     "City United",
     "Town Rovers",
     "Athletic Park",
-    "Empire FC"
+    "Empire FC",
+    "Westside FC",
+    "North End",
+    "Southside Albion",
+    "Eastgate United",
+    "Forest Green",
+    "Coastal FC",
+    "Riverside Ath",
+    "Valley Rovers",
+    "Summit City",
+    "Metro FC",
+    "Crown Rovers",
+    "Apex United"
 ];
 
 const League = ({ schedule, clubName, currentWeek }) => {
@@ -87,12 +99,12 @@ const League = ({ schedule, clubName, currentWeek }) => {
                         ◀
                     </button>
                     <span style={{ fontWeight: 800, minWidth: '100px', textAlign: 'center' }}>
-                        Week {selectedWeek} / 40
+                        Week {selectedWeek} / 34
                     </span>
                     <button 
                         className="table-action" 
-                        onClick={() => setSelectedWeek(w => Math.min(40, w + 1))}
-                        disabled={selectedWeek === 40}
+                        onClick={() => setSelectedWeek(w => Math.min(34, w + 1))}
+                        disabled={selectedWeek === 34}
                     >
                         ▶
                     </button>
@@ -209,10 +221,10 @@ const League = ({ schedule, clubName, currentWeek }) => {
                     <div className="card" style={{ background: 'rgba(255,255,255,0.01)' }}>
                         <h3>League Info</h3>
                         <p style={{ margin: '0 0 12px', fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                            The League Championship consists of 6 clubs playing in a 40-week tournament (8 round-robin iterations).
+                            The League Championship consists of 18 clubs playing in a 34-week tournament (double round-robin).
                         </p>
                         <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                            The top club at the end of Week 40 will be crowned champion, while the bottom club will face relegation pressure.
+                            The season runs from September to June with winter and international breaks. The top club at the end of Week 34 will be crowned champion.
                         </p>
                     </div>
                 </div>

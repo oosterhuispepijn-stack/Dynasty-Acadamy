@@ -1,25 +1,42 @@
 import React from 'react';
+import { getDateForWeekAndDay } from '../logic/dateUtils';
 
 const Dashboard = ({ club, nextMatch, week, day, onNavigate }) => {
     const prospects = club.academy.slice(0, 3);
-    const daysToMatch = Math.max(0, 6 - day);
+    const matchDay = nextMatch ? nextMatch.matchDay : 6;
+    const daysToMatch = Math.max(0, matchDay - day);
     const mockTasks = [
         { id: 1, title: 'U17 Development Session', description: 'Improve finishing for striker Lucas Moreira.', time: 'Wednesday - 60m' }
     ];
 
+    const matchDate = getDateForWeekAndDay(week, matchDay);
+    const matchDateStr = matchDate.toLocaleDateString('en-US', {
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric'
+    });
+
+    const getKickoffTime = (dayNum) => {
+        if (dayNum === 5) return '20:30'; // Friday Night
+        if (dayNum === 6) return '15:30'; // Saturday Afternoon
+        if (dayNum === 7) return '17:30'; // Sunday Evening
+        return '20:15'; // Monday Night
+    };
+    const kickoffTime = getKickoffTime(matchDay);
+
     return (
         <div className="dashboard-view">
             <div className="hero-card">
-                <h3>League Match - Week {week}, Day {day}</h3>
+                <h3>League Match - Matchweek {week}</h3>
                 <h2 className="hero-match-teams">
                     {club.name} <span style={{ opacity: 0.5, fontSize: '1.5rem', margin: '0 20px' }}>vs</span> {nextMatch ? nextMatch.opponent : 'No Fixture'}
                 </h2>
                 <div style={{ display: 'flex', gap: '40px', fontSize: '0.875rem', fontWeight: 700 }}>
-                    <p>Week {week}, Saturday</p>
-                    <p>15:00</p>
+                    <p>{matchDateStr}</p>
+                    <p>{kickoffTime}</p>
                     <p>{club.stadium.name}</p>
                 </div>
-                <div className="countdown-box">{nextMatch?.played ? 'OK' : `${daysToMatch}d`}</div>
+                <div className="countdown-box">{nextMatch?.played ? 'OK' : daysToMatch === 0 ? 'TODAY' : `${daysToMatch}d`}</div>
                 <div style={{ display: 'flex', gap: '16px', marginTop: '32px' }}>
                     <button
                         style={{ padding: '12px 24px', borderRadius: '14px', border: 'none', background: '#0a0e17', color: 'white', fontWeight: 800, cursor: 'pointer' }}

@@ -15,6 +15,8 @@ import Facilities from './components/Facilities';
 import Settings from './components/Settings';
 import { generateRandomPlayer, generateAcademyIntake, developPlayerAttributes } from './logic/player';
 import { MatchEngine } from './logic/match';
+import CalendarModal from './components/CalendarModal';
+import { getDateForWeekAndDay } from './logic/dateUtils';
 import './App.css';
 
 function App() {
@@ -24,6 +26,7 @@ function App() {
   const [view, setView] = useState('dashboard');
   const [selectedPlayer, setSelectedPlayer] = useState(null);
   const [playerIdCounter, setPlayerIdCounter] = useState(1);
+  const [showCalendarModal, setShowCalendarModal] = useState(false);
   const [scoutReports, setScoutReports] = useState([]);
   const [transferTargets, setTransferTargets] = useState([]);
   const [settings, setSettings] = useState({
@@ -83,44 +86,93 @@ function App() {
       "City United",
       "Town Rovers",
       "Athletic Park",
-      "Empire FC"
+      "Empire FC",
+      "Westside FC",
+      "North End",
+      "Southside Albion",
+      "Eastgate United",
+      "Forest Green",
+      "Coastal FC",
+      "Riverside Ath",
+      "Valley Rovers",
+      "Summit City",
+      "Metro FC",
+      "Crown Rovers",
+      "Apex United"
     ];
     const numTeams = teamsList.length;
-    const legs = 8; // 8 legs of 5 matches = 40 weeks
     const newSchedule = [];
     
     let weekIndex = 1;
-    for (let leg = 0; leg < legs; leg++) {
-      const roundTeams = [...teamsList];
-      for (let round = 0; round < numTeams - 1; round++) {
-        const weekMatches = [];
-        for (let i = 0; i < numTeams / 2; i++) {
-          const homeIdx = i;
-          const awayIdx = numTeams - 1 - i;
-          const home = roundTeams[homeIdx];
-          const away = roundTeams[awayIdx];
-          
-          // Alternate home/away based on leg
-          const isHome = leg % 2 === 0;
-          
-          weekMatches.push({
-            home: isHome ? home : away,
-            away: isHome ? away : home,
-            played: false,
-            homeGoals: null,
-            awayGoals: null
-          });
-        }
-        newSchedule.push({
-          week: weekIndex++,
-          matches: weekMatches
+    const roundTeams = [...teamsList];
+    const roundsFixtures = [];
+    
+    // Circle algorithm to generate 17 rounds
+    for (let round = 0; round < numTeams - 1; round++) {
+      const roundMatches = [];
+      for (let i = 0; i < numTeams / 2; i++) {
+        const homeIdx = i;
+        const awayIdx = numTeams - 1 - i;
+        roundMatches.push({
+          home: roundTeams[homeIdx],
+          away: roundTeams[awayIdx]
         });
-        
-        // Rotate roundTeams: keep index 0 fixed, rotate others to the right
-        const last = roundTeams.pop();
-        roundTeams.splice(1, 0, last);
       }
+      roundsFixtures.push(roundMatches);
+      
+      const last = roundTeams.pop();
+      roundTeams.splice(1, 0, last);
     }
+    
+    const allRounds = [];
+    // Leg 1: Alternate home/away based on round and match index
+    roundsFixtures.forEach((roundMatches, rIdx) => {
+      allRounds.push(
+        roundMatches.map((m, mIdx) => {
+          const swap = (rIdx + mIdx) % 2 === 0;
+          return {
+            home: swap ? m.away : m.home,
+            away: swap ? m.home : m.away
+          };
+        })
+      );
+    });
+    // Leg 2: Swap home/away from Leg 1
+    roundsFixtures.forEach((roundMatches, rIdx) => {
+      allRounds.push(
+        roundMatches.map((m, mIdx) => {
+          const swap = (rIdx + mIdx) % 2 === 0;
+          return {
+            home: swap ? m.home : m.away,
+            away: swap ? m.away : m.home
+          };
+        })
+      );
+    });
+    
+    // Convert to schedule weeks, assigning random kickoff days [5, 6, 6, 6, 6, 6, 7, 7, 1]
+    allRounds.forEach((roundMatches) => {
+      const days = [5, 6, 6, 6, 6, 6, 7, 7, 1];
+      for (let k = days.length - 1; k > 0; k--) {
+        const j = Math.floor(Math.random() * (k + 1));
+        [days[k], days[j]] = [days[j], days[k]];
+      }
+
+      const weekMatches = roundMatches.map((m, mIdx) => ({
+        ...m,
+        played: false,
+        homeGoals: null,
+        awayGoals: null,
+        matchDay: days[mIdx]
+      }));
+      
+      newSchedule.push({
+        week: weekIndex++,
+        season: seasonNum,
+        matches: weekMatches
+      });
+    });
+    
     setSchedule(newSchedule);
   }, []);
 
@@ -154,10 +206,11 @@ function App() {
       setClub(prev => ({ ...prev, academy: [...prev.academy, newTalent] }));
     }
 
-    if (week >= 40) {
+    if (week >= 34) {
       setWeek(1);
-      setSeason(prev => prev + 1);
-      generateSchedule(season + 1);
+      const nextSeason = season + 1;
+      setSeason(nextSeason);
+      generateSchedule(nextSeason);
 
       const intake = generateAcademyIntake(playerIdCounter, 5);
       setPlayerIdCounter(prev => prev + 5);
@@ -208,6 +261,12 @@ function App() {
     }
     if (playerMatch.played) {
       return { ok: false, message: 'This match has already been played.' };
+    }
+    if (day < playerMatch.matchDay) {
+      return { 
+        ok: false, 
+        message: `The match is scheduled for ${getDateForWeekAndDay(week, playerMatch.matchDay)}. Please advance the day first.` 
+      };
     }
 
     const opponentName = playerMatch.home === club.name ? playerMatch.away : playerMatch.home;
@@ -383,7 +442,7 @@ function App() {
         activeView={view}
         onNavigate={setView}
         onNextWeek={advanceDay}
-        currentMatch={currentWeekMatch}
+        onOpenCalendar={() => setShowCalendarModal(true)}
       />
 
       <main id="main-content" className={settings.compactTables ? 'compact-tables' : ''}>
@@ -405,7 +464,7 @@ function App() {
         {view === 'finances' && <Finances club={club} weeklyWageBill={calculateWageBill()} />}
         {view === 'scouting' && <Scouting reports={scoutReports} onGenerateReports={generateScoutReports} onShortlist={addScoutTarget} transferTargets={transferTargets} />}
         {view === 'tactics' && <Tactics dna={club.dna} squad={club.squad} onChange={updateTactics} />}
-        {view === 'matchday' && <Matchday club={club} nextMatch={currentWeekMatch} week={week} schedule={playerSchedule} onPlayMatch={playMatchday} autoAdvance={settings.autoAdvanceAfterMatch} />}
+        {view === 'matchday' && <Matchday club={club} nextMatch={currentWeekMatch} week={week} day={day} schedule={playerSchedule} onPlayMatch={playMatchday} autoAdvance={settings.autoAdvanceAfterMatch} />}
         {view === 'transfers' && <Transfers targets={transferTargets} balance={club.balance} onSign={signTransferTarget} onScout={generateScoutReports} />}
         {view === 'analytics' && <Analytics club={club} schedule={playerSchedule} weeklyWageBill={calculateWageBill()} />}
         {view === 'facilities' && <Facilities facilities={club.facilities} balance={club.balance} onUpgrade={upgradeFacility} />}
@@ -435,6 +494,14 @@ function App() {
       </aside>
 
       <PlayerModal player={selectedPlayer} onClose={() => setSelectedPlayer(null)} />
+      <CalendarModal 
+        show={showCalendarModal} 
+        onClose={() => setShowCalendarModal(false)} 
+        schedule={schedule} 
+        clubName={club.name} 
+        currentWeek={week} 
+        currentDay={day} 
+      />
     </div>
   );
 }
