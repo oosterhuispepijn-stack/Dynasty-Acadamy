@@ -1,24 +1,25 @@
 import React from 'react';
 
-const Dashboard = ({ club, nextMatch, week, onNavigate }) => {
+const Dashboard = ({ club, nextMatch, week, day, onNavigate }) => {
     const prospects = club.academy.slice(0, 3);
+    const daysToMatch = Math.max(0, 6 - day);
     const mockTasks = [
-        { id: 1, title: 'U17 Development Session', description: 'Improve finishing for striker Lucas Moreira.', time: 'Wednesday • 60m', type: 'Individual Training' }
+        { id: 1, title: 'U17 Development Session', description: 'Improve finishing for striker Lucas Moreira.', time: 'Wednesday - 60m' }
     ];
 
     return (
-        <div>
+        <div className="dashboard-view">
             <div className="hero-card">
-                <h3>League Match</h3>
+                <h3>League Match - Week {week}, Day {day}</h3>
                 <h2 className="hero-match-teams">
-                    {club.name} <span style={{ opacity: 0.5, fontSize: '1.5rem', margin: '0 20px' }}>vs</span> {nextMatch ? nextMatch.opponent : 'United FC'}
+                    {club.name} <span style={{ opacity: 0.5, fontSize: '1.5rem', margin: '0 20px' }}>vs</span> {nextMatch ? nextMatch.opponent : 'No Fixture'}
                 </h2>
                 <div style={{ display: 'flex', gap: '40px', fontSize: '0.875rem', fontWeight: 700 }}>
-                    <p>📅 30 JUNE 2026</p>
-                    <p>🕒 15:00</p>
-                    <p>🏟️ {club.stadium.name}</p>
+                    <p>Week {week}, Saturday</p>
+                    <p>15:00</p>
+                    <p>{club.stadium.name}</p>
                 </div>
-                <div className="countdown-box">3d</div>
+                <div className="countdown-box">{nextMatch?.played ? 'OK' : `${daysToMatch}d`}</div>
                 <div style={{ display: 'flex', gap: '16px', marginTop: '32px' }}>
                     <button
                         style={{ padding: '12px 24px', borderRadius: '14px', border: 'none', background: '#0a0e17', color: 'white', fontWeight: 800, cursor: 'pointer' }}
@@ -28,9 +29,9 @@ const Dashboard = ({ club, nextMatch, week, onNavigate }) => {
                     </button>
                     <button
                         style={{ padding: '12px 24px', borderRadius: '14px', border: '1px solid #0a0e17', background: 'transparent', color: '#0a0e17', fontWeight: 800, cursor: 'pointer' }}
-                        onClick={() => onNavigate('tactics')}
+                        onClick={() => onNavigate('matchday')}
                     >
-                        Start Match Prep
+                        Go To Matchday
                     </button>
                 </div>
             </div>
@@ -38,27 +39,27 @@ const Dashboard = ({ club, nextMatch, week, onNavigate }) => {
             <div className="grid-container" style={{ marginBottom: '40px' }}>
                 <div className="card">
                     <h3>Academy Prestige</h3>
-                    <p className="stat-value">⭐ {club.prestige}</p>
+                    <p className="stat-value">{club.prestige}</p>
                     <p style={{ fontSize: '0.75rem', color: 'var(--success-color)' }}>+4 this month</p>
                 </div>
                 <div className="card">
                     <h3>Current Form</h3>
-                    <p className="stat-value">🔥 5 Wins</p>
+                    <p className="stat-value">5 Wins</p>
                     <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Recent First Team Form</p>
                 </div>
                 <div className="card">
                     <h3>Next Match</h3>
-                    <p className="stat-value">📅 3 Days</p>
-                    <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Time Remaining</p>
+                    <p className="stat-value">{nextMatch?.played ? 'Played' : `${daysToMatch} Days`}</p>
+                    <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Current week fixture</p>
                 </div>
                 <div className="card">
                     <h3>Scout Reports</h3>
-                    <p className="stat-value">📋 7</p>
+                    <p className="stat-value">7</p>
                     <p style={{ fontSize: '0.75rem', color: 'var(--accent-color)' }}>Waiting for review</p>
                 </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '40px' }}>
+            <div className="dashboard-lower-grid">
                 <div className="task-list">
                     <h3 style={{ fontSize: '1rem', fontWeight: 800, marginBottom: '20px' }}>Weekly Tasks</h3>
                     {mockTasks.map(task => (
@@ -85,10 +86,10 @@ const Dashboard = ({ club, nextMatch, week, onNavigate }) => {
                         <div key={p.id} className="progress-item">
                             <div className="progress-label">
                                 <span>{p.name}</span>
-                                <span style={{ color: 'var(--accent-color)', fontWeight: 800 }}>{Math.floor(p.skill * 1.2)}%</span>
+                                <span style={{ color: 'var(--accent-color)', fontWeight: 800 }}>{Math.min(99, Math.floor(p.skill * 1.2))}%</span>
                             </div>
                             <div className="progress-bar">
-                                <div className="progress-fill" style={{ width: `${p.skill * 1.2}%` }}></div>
+                                <div className="progress-fill" style={{ width: `${Math.min(99, p.skill * 1.2)}%` }}></div>
                             </div>
                         </div>
                     )) : (

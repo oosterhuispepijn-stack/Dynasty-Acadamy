@@ -1,6 +1,6 @@
 import React from 'react';
 
-const Sidebar = ({ week, season, balance, activeView, onNavigate, onNextWeek }) => {
+const Sidebar = ({ week, season, day, balance, activeView, onNavigate, onNextWeek }) => {
     const navItems = [
         { id: 'dashboard', label: 'Dashboard', icon: '📊' },
         { id: 'squad', label: 'Squad', icon: '👥' },
@@ -58,7 +58,10 @@ const Sidebar = ({ week, season, balance, activeView, onNavigate, onNextWeek }) 
                 >
                     ${balance.toLocaleString()}
                 </p>
-                <button onClick={onNextWeek}>Advance Week</button>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', fontWeight: 700 }}>
+                    Season {season}, Week {week}, Day {day}
+                </p>
+                <button onClick={onNextWeek}>Advance Day</button>
             </div>
         </aside>
     );

@@ -10,7 +10,7 @@ const Academy = ({ academy, onPlayerClick, onPromote }) => {
                         <th>Prospect</th>
                         <th>Pos</th>
                         <th>Age</th>
-                        <th>Development</th>
+                        <th>Rating</th>
                         <th>Potential</th>
                         <th>Action</th>
                     </tr>

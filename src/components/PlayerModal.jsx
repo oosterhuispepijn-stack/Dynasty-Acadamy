@@ -1,7 +1,19 @@
 import React from 'react';
 
+const attributeLabels = {
+    pace: 'Pace',
+    shooting: 'Shooting',
+    passing: 'Passing',
+    dribbling: 'Dribbling',
+    defending: 'Defending',
+    physical: 'Physical',
+    goalkeeping: 'Goalkeeping',
+    mentality: 'Mentality'
+};
+
 const PlayerModal = ({ player, onClose }) => {
     if (!player) return null;
+    const attributes = player.attributes || {};
 
     return (
         <div className="modal" onClick={onClose}>
@@ -59,7 +71,7 @@ const PlayerModal = ({ player, onClose }) => {
 
                         <div style={{ marginBottom: '24px' }}>
                             <div className="progress-label">
-                                <span>Current Skill</span>
+                                <span>Overall Rating</span>
                                 <span style={{ fontWeight: 800, color: 'var(--text-color)' }}>{player.skill}</span>
                             </div>
                             <div className="progress-bar" style={{ height: '10px' }}>
@@ -75,6 +87,20 @@ const PlayerModal = ({ player, onClose }) => {
                             <div className="progress-bar" style={{ height: '10px', background: 'rgba(255,255,255,0.02)' }}>
                                 <div className="progress-fill" style={{ width: `${player.potential}%`, background: 'var(--accent-color)' }}></div>
                             </div>
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginTop: '32px' }}>
+                            {Object.entries(attributeLabels).map(([key, label]) => (
+                                <div key={key}>
+                                    <div className="progress-label">
+                                        <span>{label}</span>
+                                        <span style={{ fontWeight: 800 }}>{attributes[key] || 1}</span>
+                                    </div>
+                                    <div className="progress-bar">
+                                        <div className="progress-fill" style={{ width: `${attributes[key] || 1}%` }}></div>
+                                    </div>
+                                </div>
+                            ))}
                         </div>
 
                         <div style={{ marginTop: '40px', padding: '32px', background: 'rgba(255,255,255,0.02)', borderRadius: '24px', border: '1px solid rgba(255,255,255,0.05)' }}>

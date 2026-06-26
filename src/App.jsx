@@ -6,17 +6,32 @@ import Academy from './components/Academy';
 import Schedule from './components/Schedule';
 import Finances from './components/Finances';
 import PlayerModal from './components/PlayerModal';
-import PlaceholderView from './components/PlaceholderView';
-import { generateRandomPlayer, generateAcademyIntake } from './logic/player';
+import Scouting from './components/Scouting';
+import Tactics from './components/Tactics';
+import Matchday from './components/Matchday';
+import Transfers from './components/Transfers';
+import Analytics from './components/Analytics';
+import Facilities from './components/Facilities';
+import Settings from './components/Settings';
+import CalendarSidebar from './components/CalendarSidebar';
+import { generateRandomPlayer, generateAcademyIntake, developPlayerAttributes } from './logic/player';
 import { MatchEngine } from './logic/match';
 import './App.css';
 
 function App() {
   const [week, setWeek] = useState(1);
   const [season, setSeason] = useState(1);
+  const [day, setDay] = useState(1);
   const [view, setView] = useState('dashboard');
   const [selectedPlayer, setSelectedPlayer] = useState(null);
   const [playerIdCounter, setPlayerIdCounter] = useState(1);
+  const [scoutReports, setScoutReports] = useState([]);
+  const [transferTargets, setTransferTargets] = useState([]);
+  const [settings, setSettings] = useState({
+    autoAdvanceAfterMatch: false,
+    youthFocus: true,
+    compactTables: false
+  });
   const [club, setClub] = useState({
     name: "Dynasty FC",
     balance: 1000000,
@@ -28,6 +43,12 @@ function App() {
     stadium: {
       name: "Dynasty Arena",
       capacity: 2500,
+    },
+    facilities: {
+      trainingGround: 1,
+      youthCampus: 1,
+      medicalCenter: 1,
+      dataHub: 1
     },
     staff: {
       headOfYouth: { name: "Marcus Thorne", skill: 75, wage: 5000 },
@@ -80,59 +101,16 @@ function App() {
     setClub(prev => ({ ...prev, balance: prev.balance + totalIncome - wages }));
   }, [club, calculateWageBill]);
 
-  const processMatch = useCallback(() => {
-    const currentMatch = schedule.find(m => m.week === week);
-    if (currentMatch && !currentMatch.played) {
-      const rivalSquad = Array(11).fill(null).map((_, i) => generateRandomPlayer(0, 20, 30));
-      const result = MatchEngine.simulate(club, { squad: rivalSquad });
-
-      const updatedSchedule = schedule.map(m =>
-        m.week === week ? { ...m, played: true, result: `${result.homeGoals} - ${result.awayGoals}` } : m
-      );
-      setSchedule(updatedSchedule);
-
-      // Update player stats without mutation
-      setClub(prev => {
-          const newSquad = prev.squad.map(p => {
-              if (result.playedPlayers.includes(p.id)) {
-                  const goalsInMatch = result.scorers.filter(id => id === p.id).length;
-                  return {
-                      ...p,
-                      stats: {
-                          ...p.stats,
-                          appearances: p.stats.appearances + 1,
-                          goals: p.stats.goals + goalsInMatch
-                      }
-                  };
-              }
-              return p;
-          });
-          return { ...prev, squad: newSquad };
-      });
-    }
-  }, [club, week, schedule]);
-
   const updatePlayers = useCallback(() => {
     setClub(prev => {
-      const newSquad = prev.squad.map(p => {
-        let skill = p.skill;
-        if (skill < p.dynamicPotential && Math.random() < 0.05) skill++;
-        return { ...p, skill };
-      });
-      const newAcademy = prev.academy.map(p => {
-        let skill = p.skill;
-        if (skill < p.dynamicPotential && Math.random() < 0.1) skill++;
-        return { ...p, skill };
-      });
+      const newSquad = prev.squad.map(p => developPlayerAttributes(p, 0.05));
+      const academyGrowthChance = 0.08 + (prev.dna.academyFocus / 1000) + (prev.facilities.youthCampus * 0.01);
+      const newAcademy = prev.academy.map(p => developPlayerAttributes(p, academyGrowthChance));
       return { ...prev, squad: newSquad, academy: newAcademy };
     });
   }, []);
 
-  const nextWeek = () => {
-    processEconomy();
-    processMatch();
-    updatePlayers();
-
+  const finishWeek = useCallback(() => {
     if (Math.random() < 0.1) {
       const newTalent = generateRandomPlayer(playerIdCounter, 14, 15, true);
       setPlayerIdCounter(prev => prev + 1);
@@ -150,6 +128,21 @@ function App() {
     } else {
       setWeek(prev => prev + 1);
     }
+  }, [generateSchedule, playerIdCounter, season, week]);
+
+  const advanceWeek = () => {
+    processEconomy();
+    updatePlayers();
+    finishWeek();
+  };
+
+  const advanceDay = () => {
+    if (day >= 7) {
+      setDay(1);
+      advanceWeek();
+    } else {
+      setDay(prev => prev + 1);
+    }
   };
 
   const promotePlayer = (playerId) => {
@@ -165,46 +158,170 @@ function App() {
     });
   };
 
-  const nextMatch = schedule.find(m => m.week >= week && !m.played);
+  const playMatchday = () => {
+    const currentMatch = schedule.find(m => m.week === week);
+    if (!currentMatch) {
+      return { ok: false, message: 'No match scheduled this week.' };
+    }
+    if (currentMatch.played) {
+      return { ok: false, message: 'This match has already been played.' };
+    }
+
+    const rivalSquad = Array(11).fill(null).map(() => generateRandomPlayer(0, 20, 30));
+    const result = MatchEngine.simulate(club, { squad: rivalSquad });
+
+    setSchedule(prev => prev.map(m =>
+      m.week === week ? { ...m, played: true, result: `${result.homeGoals} - ${result.awayGoals}` } : m
+    ));
+
+    setClub(prev => {
+      const newSquad = prev.squad.map(p => {
+        if (result.playedPlayers.includes(p.id)) {
+          const goalsInMatch = result.scorers.filter(id => id === p.id).length;
+          return {
+            ...p,
+            form: Math.max(1, Math.min(100, p.form + (result.result === 'H' ? 5 : result.result === 'D' ? 1 : -3))),
+            stats: {
+              ...p.stats,
+              appearances: p.stats.appearances + 1,
+              goals: p.stats.goals + goalsInMatch
+            }
+          };
+        }
+        return p;
+      });
+
+      return {
+        ...prev,
+        squad: newSquad,
+        reputation: Math.max(1, Math.min(100, prev.reputation + (result.result === 'H' ? 1 : result.result === 'A' ? -1 : 0)))
+      };
+    });
+
+    processEconomy();
+    updatePlayers();
+    if (settings.autoAdvanceAfterMatch) advanceDay();
+
+    return {
+      ok: true,
+      message: `${club.name} ${result.homeGoals} - ${result.awayGoals} ${currentMatch.opponent}`
+    };
+  };
+
+  const generateScoutReports = () => {
+    const academyBiasCount = settings.youthFocus ? 3 : 1;
+    const reports = Array.from({ length: 4 }, (_, index) => {
+      const player = generateRandomPlayer(playerIdCounter + index, 15, 22, index < academyBiasCount);
+      return {
+        ...player,
+        askingPrice: Math.max(20000, Math.floor(player.skill * player.potential * 55)),
+        scoutGrade: Math.min(99, Math.floor((player.potential * 0.65) + (player.skill * 0.35))),
+        watched: 1
+      };
+    });
+    setPlayerIdCounter(prev => prev + reports.length);
+    setScoutReports(reports);
+  };
+
+  const addScoutTarget = (playerId) => {
+    const target = scoutReports.find(p => p.id === playerId);
+    if (!target || transferTargets.some(p => p.id === playerId)) return;
+    setTransferTargets(prev => [...prev, target]);
+  };
+
+  const signTransferTarget = (playerId) => {
+    const target = transferTargets.find(p => p.id === playerId);
+    if (!target || club.balance < target.askingPrice) return;
+    setClub(prev => ({
+      ...prev,
+      balance: prev.balance - target.askingPrice,
+      squad: [...prev.squad, target]
+    }));
+    setTransferTargets(prev => prev.filter(p => p.id !== playerId));
+  };
+
+  const updateTactics = (field, value) => {
+    setClub(prev => ({
+      ...prev,
+      dna: {
+        ...prev.dna,
+        [field]: Number(value)
+      }
+    }));
+  };
+
+  const upgradeFacility = (facilityKey) => {
+    const currentLevel = club.facilities[facilityKey];
+    const cost = currentLevel * 75000;
+    if (club.balance < cost || currentLevel >= 5) return;
+    setClub(prev => ({
+      ...prev,
+      balance: prev.balance - cost,
+      facilities: {
+        ...prev.facilities,
+        [facilityKey]: currentLevel + 1
+      },
+      prestige: Math.min(100, prev.prestige + 2)
+    }));
+  };
+
+  const updateClubName = (name) => {
+    setClub(prev => ({ ...prev, name: name.trim() || prev.name }));
+  };
+
+  const currentWeekMatch = schedule.find(m => m.week === week);
+  const nextMatch = currentWeekMatch && !currentWeekMatch.played
+    ? currentWeekMatch
+    : schedule.find(m => m.week > week && !m.played);
 
   return (
     <div id="app">
       <Sidebar
         week={week}
         season={season}
+        day={day}
         balance={club.balance}
         activeView={view}
         onNavigate={setView}
-        onNextWeek={nextWeek}
+        onNextWeek={advanceDay}
       />
 
-      <main id="main-content">
+      <main id="main-content" className={settings.compactTables ? 'compact-tables' : ''}>
         <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '40px' }}>
             <div className="manager-profile">
                 <p style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '4px' }}>Manager Level {club.level}</p>
                 <p style={{ fontWeight: 800, fontSize: '1.25rem' }}>Academy Director</p>
             </div>
             <div style={{ display: 'flex', gap: '16px' }}>
-                <button className="card" style={{ padding: '12px 24px', fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer' }} onClick={() => setView('facilities')}>Upgrade Facilities</button>
+                <button className="card" style={{ padding: '12px 24px', fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer' }} onClick={advanceDay}>Advance Day</button>
                 <button className="card" style={{ padding: '12px 24px', fontSize: '0.875rem', fontWeight: 700, background: 'var(--accent-color)', color: '#0a0e17', cursor: 'pointer' }} onClick={() => setView('academy')}>Youth Intake Report</button>
             </div>
         </header>
 
-        {view === 'dashboard' && <Dashboard club={club} nextMatch={nextMatch} week={week} onNavigate={setView} />}
+        {view === 'dashboard' && <Dashboard club={club} nextMatch={currentWeekMatch} week={week} day={day} onNavigate={setView} />}
         {view === 'squad' && <Squad squad={club.squad} onPlayerClick={setSelectedPlayer} />}
         {view === 'academy' && <Academy academy={club.academy} onPlayerClick={setSelectedPlayer} onPromote={promotePlayer} />}
         {view === 'schedule' && <Schedule schedule={schedule} />}
         {view === 'finances' && <Finances club={club} weeklyWageBill={calculateWageBill()} />}
-        {view === 'scouting' && <PlaceholderView title="Scouting" icon="🔍" />}
-        {view === 'tactics' && <PlaceholderView title="Tactics" icon="📋" />}
-        {view === 'matchday' && <PlaceholderView title="Matchday" icon="⚽" />}
-        {view === 'transfers' && <PlaceholderView title="Transfers" icon="💸" />}
-        {view === 'analytics' && <PlaceholderView title="Analytics" icon="📈" />}
-        {view === 'facilities' && <PlaceholderView title="Club Facilities" icon="🏢" />}
-        {view === 'settings' && <PlaceholderView title="Settings" icon="⚙️" />}
+        {view === 'scouting' && <Scouting reports={scoutReports} onGenerateReports={generateScoutReports} onShortlist={addScoutTarget} transferTargets={transferTargets} />}
+        {view === 'tactics' && <Tactics dna={club.dna} squad={club.squad} onChange={updateTactics} />}
+        {view === 'matchday' && <Matchday club={club} nextMatch={currentWeekMatch} week={week} schedule={schedule} onPlayMatch={playMatchday} autoAdvance={settings.autoAdvanceAfterMatch} />}
+        {view === 'transfers' && <Transfers targets={transferTargets} balance={club.balance} onSign={signTransferTarget} onScout={generateScoutReports} />}
+        {view === 'analytics' && <Analytics club={club} schedule={schedule} weeklyWageBill={calculateWageBill()} />}
+        {view === 'facilities' && <Facilities facilities={club.facilities} balance={club.balance} onUpgrade={upgradeFacility} />}
+        {view === 'settings' && <Settings clubName={club.name} settings={settings} onClubNameChange={updateClubName} onSettingsChange={setSettings} />}
       </main>
 
       <aside id="insights-panel">
+        <CalendarSidebar
+          season={season}
+          week={week}
+          day={day}
+          currentMatch={currentWeekMatch}
+          nextMatch={nextMatch}
+          onNavigate={setView}
+          onAdvanceDay={advanceDay}
+        />
         <h3 style={{ fontSize: '1.1rem', fontWeight: 800, marginBottom: '24px' }}>Club Intelligence</h3>
         <div className="card" style={{ background: 'rgba(6, 182, 212, 0.1)', borderColor: 'var(--accent-color)', marginBottom: '24px' }}>
             <h4 style={{ color: 'var(--accent-color)', fontSize: '0.875rem', fontWeight: 800, marginBottom: '8px', textTransform: 'uppercase' }}>Golden Generation Incoming!</h4>

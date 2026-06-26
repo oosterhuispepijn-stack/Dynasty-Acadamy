@@ -10,7 +10,7 @@ const Squad = ({ squad, onPlayerClick }) => {
                         <th>Player</th>
                         <th>Pos</th>
                         <th>Age</th>
-                        <th>Skill</th>
+                        <th>Rating</th>
                         <th>Potential</th>
                         <th>Status</th>
                     </tr>
