@@ -6,6 +6,7 @@ import Academy from './components/Academy';
 import Schedule from './components/Schedule';
 import Finances from './components/Finances';
 import PlayerModal from './components/PlayerModal';
+import PlaceholderView from './components/PlaceholderView';
 import { generateRandomPlayer, generateAcademyIntake } from './logic/player';
 import { MatchEngine } from './logic/match';
 import './App.css';
@@ -184,16 +185,23 @@ function App() {
                 <p style={{ fontWeight: 800, fontSize: '1.25rem' }}>Academy Director</p>
             </div>
             <div style={{ display: 'flex', gap: '16px' }}>
-                <button className="card" style={{ padding: '12px 24px', fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer' }}>Upgrade Facilities</button>
+                <button className="card" style={{ padding: '12px 24px', fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer' }} onClick={() => setView('facilities')}>Upgrade Facilities</button>
                 <button className="card" style={{ padding: '12px 24px', fontSize: '0.875rem', fontWeight: 700, background: 'var(--accent-color)', color: '#0a0e17', cursor: 'pointer' }} onClick={() => setView('academy')}>Youth Intake Report</button>
             </div>
         </header>
 
-        {view === 'dashboard' && <Dashboard club={club} nextMatch={nextMatch} week={week} />}
+        {view === 'dashboard' && <Dashboard club={club} nextMatch={nextMatch} week={week} onNavigate={setView} />}
         {view === 'squad' && <Squad squad={club.squad} onPlayerClick={setSelectedPlayer} />}
         {view === 'academy' && <Academy academy={club.academy} onPlayerClick={setSelectedPlayer} onPromote={promotePlayer} />}
         {view === 'schedule' && <Schedule schedule={schedule} />}
         {view === 'finances' && <Finances club={club} weeklyWageBill={calculateWageBill()} />}
+        {view === 'scouting' && <PlaceholderView title="Scouting" icon="🔍" />}
+        {view === 'tactics' && <PlaceholderView title="Tactics" icon="📋" />}
+        {view === 'matchday' && <PlaceholderView title="Matchday" icon="⚽" />}
+        {view === 'transfers' && <PlaceholderView title="Transfers" icon="💸" />}
+        {view === 'analytics' && <PlaceholderView title="Analytics" icon="📈" />}
+        {view === 'facilities' && <PlaceholderView title="Club Facilities" icon="🏢" />}
+        {view === 'settings' && <PlaceholderView title="Settings" icon="⚙️" />}
       </main>
 
       <aside id="insights-panel">

@@ -5,6 +5,8 @@ const Sidebar = ({ week, season, balance, activeView, onNavigate, onNextWeek }) 
         { id: 'dashboard', label: 'Dashboard', icon: '📊' },
         { id: 'squad', label: 'Squad', icon: '👥' },
         { id: 'academy', label: 'Academy', icon: '🎓' },
+        { id: 'schedule', label: 'Schedule', icon: '📅' },
+        { id: 'finances', label: 'Finances', icon: '💰' },
         { id: 'scouting', label: 'Scouting', icon: '🔍' },
         { id: 'tactics', label: 'Tactics', icon: '📋' },
         { id: 'matchday', label: 'Matchday', icon: '⚽' },
@@ -44,8 +46,18 @@ const Sidebar = ({ week, season, balance, activeView, onNavigate, onNextWeek }) 
                 </ul>
             </nav>
             <div id="game-info">
-                <p style={{ color: 'var(--text-secondary)', marginBottom: '4px', fontSize: '0.7rem', fontWeight: 800 }}>FINANCES</p>
-                <p style={{ color: 'var(--success-color)', fontSize: '1.1rem', fontWeight: 800, marginBottom: '16px' }}>${balance.toLocaleString()}</p>
+                <p
+                    style={{ color: 'var(--text-secondary)', marginBottom: '4px', fontSize: '0.7rem', fontWeight: 800, cursor: 'pointer' }}
+                    onClick={() => onNavigate('finances')}
+                >
+                    FINANCES
+                </p>
+                <p
+                    style={{ color: 'var(--success-color)', fontSize: '1.1rem', fontWeight: 800, marginBottom: '16px', cursor: 'pointer' }}
+                    onClick={() => onNavigate('finances')}
+                >
+                    ${balance.toLocaleString()}
+                </p>
                 <button onClick={onNextWeek}>Advance Week</button>
             </div>
         </aside>
