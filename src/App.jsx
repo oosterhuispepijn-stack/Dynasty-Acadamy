@@ -29,14 +29,8 @@ function App() {
       name: "Dynasty Arena",
       capacity: 2500,
     },
-    staff: {
-      headOfYouth: { name: "Marcus Thorne", skill: 75, wage: 5000 },
-      coach: { name: "Elena Rodriguez", skill: 82, wage: 8000 },
-    },
-    dna: {
-      academyFocus: 80,
-      attackingStyle: 65,
-    }
+    staff: {},
+    dna: {}
   });
   const [schedule, setSchedule] = useState([]);
 
@@ -47,12 +41,24 @@ function App() {
     for (let i = 0; i < 20; i++) {
       initialSquad.push(generateRandomPlayer(currentId++, 18, 32));
     }
+
     const initialAcademy = [];
     for (let i = 0; i < 6; i++) {
       initialAcademy.push(generateRandomPlayer(currentId++, 14, 16, true));
     }
+
+    const headOfYouth = { name: "Marcus Thorne", skill: 75, wage: 5000 };
+    const coach = { name: "Elena Rodriguez", skill: 82, wage: 8000 };
+    const dna = { academyFocus: 80, attackingStyle: 65 };
+
     setPlayerIdCounter(currentId);
-    setClub(prev => ({ ...prev, squad: initialSquad, academy: initialAcademy }));
+    setClub(prev => ({
+      ...prev,
+      squad: initialSquad,
+      academy: initialAcademy,
+      staff: { headOfYouth, coach },
+      dna
+    }));
     generateSchedule(1);
   }, []);
 
