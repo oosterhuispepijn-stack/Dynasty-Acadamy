@@ -7,11 +7,13 @@ import Schedule from './components/Schedule';
 import Finances from './components/Finances';
 import PlayerModal from './components/PlayerModal';
 import PlaceholderView from './components/PlaceholderView';
+import StartScreen from './components/StartScreen';
 import { generateRandomPlayer, generateAcademyIntake } from './logic/player';
 import { MatchEngine } from './logic/match';
 import './App.css';
 
 function App() {
+  const [gameStarted, setGameStarted] = useState(false);
   const [week, setWeek] = useState(1);
   const [season, setSeason] = useState(1);
   const [view, setView] = useState('dashboard');
@@ -172,6 +174,10 @@ function App() {
   };
 
   const nextMatch = schedule.find(m => m.week >= week && !m.played);
+
+  if (!gameStarted) {
+    return <StartScreen onStartGame={() => setGameStarted(true)} />;
+  }
 
   return (
     <div id="app">
