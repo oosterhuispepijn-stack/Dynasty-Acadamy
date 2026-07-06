@@ -34,6 +34,69 @@ body {
   min-height: 0;
 }
 
+#home-screen {
+  align-items: center;
+  background:
+    linear-gradient(180deg, rgba(6, 182, 212, 0.14) 0%, rgba(10, 14, 23, 0) 38%),
+    radial-gradient(circle at 50% 0%, rgba(45, 212, 191, 0.22), transparent 34%),
+    var(--bg-color);
+  display: flex;
+  flex-direction: column;
+  gap: 64px;
+  height: 100vh;
+  justify-content: flex-start;
+  padding: 12vh 24px 24px;
+}
+
+#home-screen h1 {
+  color: var(--text-color);
+  font-size: clamp(2.5rem, 8vw, 5.5rem);
+  font-weight: 950;
+  letter-spacing: 0;
+  line-height: 0.95;
+  margin: 0;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.home-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(100%, 360px);
+}
+
+.home-menu-button {
+  background: rgba(30, 41, 59, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  color: var(--text-color);
+  cursor: pointer;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 800;
+  min-height: 56px;
+  padding: 0 22px;
+  text-transform: uppercase;
+  transition: border-color 0.2s ease, filter 0.2s ease, transform 0.2s ease;
+}
+
+.home-menu-button:hover:not(:disabled) {
+  border-color: var(--accent-color);
+  filter: brightness(1.08);
+  transform: translateY(-2px);
+}
+
+.home-menu-button.primary {
+  background: var(--accent-color);
+  color: #0a0e17;
+}
+
+.home-menu-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
 #sidebar {
   background-color: var(--sidebar-color);
   padding: 40px 24px;
@@ -680,4 +743,3 @@ input[type="checkbox"] {
     transform: translateY(0) scale(1);
   }
 }
-

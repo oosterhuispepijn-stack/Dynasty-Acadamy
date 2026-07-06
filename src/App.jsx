@@ -19,7 +19,11 @@ import CalendarModal from './components/CalendarModal';
 import { getDateForWeekAndDay } from './logic/dateUtils';
 import './App.css';
 
+const SAVE_KEY = 'dynasty-academy-save';
+
 function App() {
+  const [gameStarted, setGameStarted] = useState(false);
+  const [hasSavedGame, setHasSavedGame] = useState(() => Boolean(localStorage.getItem(SAVE_KEY)));
   const [week, setWeek] = useState(1);
   const [season, setSeason] = useState(1);
   const [day, setDay] = useState(1);
@@ -63,8 +67,7 @@ function App() {
   });
   const [schedule, setSchedule] = useState([]);
 
-  // Initialize game
-  useEffect(() => {
+  const createStartingSquads = useCallback(() => {
     let currentId = 1;
     const initialSquad = [];
     for (let i = 0; i < 20; i++) {
@@ -74,9 +77,8 @@ function App() {
     for (let i = 0; i < 6; i++) {
       initialAcademy.push(generateRandomPlayer(currentId++, 14, 16, true));
     }
-    setPlayerIdCounter(currentId);
-    setClub(prev => ({ ...prev, squad: initialSquad, academy: initialAcademy }));
-    generateSchedule(1);
+
+    return { initialSquad, initialAcademy, currentId };
   }, []);
 
   const generateSchedule = useCallback((seasonNum) => {
@@ -174,7 +176,125 @@ function App() {
     });
     
     setSchedule(newSchedule);
+    return newSchedule;
   }, []);
+
+  // Prepare a default game in the background so the menu can start immediately.
+  useEffect(() => {
+    const { initialSquad, initialAcademy, currentId } = createStartingSquads();
+
+    setPlayerIdCounter(currentId);
+    setClub(prev => ({ 
+      ...prev, 
+      squad: initialSquad, 
+      academy: initialAcademy,
+      staff: {
+        headOfYouth: { name: "Marcus Thorne", skill: 75, wage: 5000 },
+        coach: { name: "Elena Rodriguez", skill: 82, wage: 8000 },
+      },
+      dna: {
+        academyFocus: 80,
+        attackingStyle: 65,
+      }
+    }));
+    generateSchedule(1);
+  }, [createStartingSquads, generateSchedule]);
+
+  const startNewSave = () => {
+    const { initialSquad, initialAcademy, currentId } = createStartingSquads();
+
+    setWeek(1);
+    setSeason(1);
+    setDay(1);
+    setView('dashboard');
+    setSelectedPlayer(null);
+    setPlayerIdCounter(currentId);
+    setShowCalendarModal(false);
+    setScoutReports([]);
+    setTransferTargets([]);
+    setSettings({
+      autoAdvanceAfterMatch: false,
+      youthFocus: true,
+      compactTables: false
+    });
+    setClub({
+      name: "Dynasty FC",
+      balance: 1000000,
+      reputation: 72,
+      level: 8,
+      prestige: 68,
+      squad: initialSquad,
+      academy: initialAcademy,
+      stadium: {
+        name: "Dynasty Arena",
+        capacity: 2500,
+      },
+      facilities: {
+        trainingGround: 1,
+        youthCampus: 1,
+        medicalCenter: 1,
+        dataHub: 1
+      },
+      staff: {
+        headOfYouth: { name: "Marcus Thorne", skill: 75, wage: 5000 },
+        coach: { name: "Elena Rodriguez", skill: 82, wage: 8000 },
+      },
+      dna: {
+        academyFocus: 80,
+        attackingStyle: 65,
+      }
+    });
+    generateSchedule(1);
+    setGameStarted(true);
+  };
+
+  const saveGame = () => {
+    const saveData = {
+      week,
+      season,
+      day,
+      view,
+      playerIdCounter,
+      scoutReports,
+      transferTargets,
+      settings,
+      club,
+      schedule
+    };
+
+    localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
+    setHasSavedGame(true);
+  };
+
+  const loadSavedGame = () => {
+    const savedGame = localStorage.getItem(SAVE_KEY);
+    if (!savedGame) return;
+
+    try {
+      const saveData = JSON.parse(savedGame);
+      setWeek(saveData.week ?? 1);
+      setSeason(saveData.season ?? 1);
+      setDay(saveData.day ?? 1);
+      setView(saveData.view ?? 'dashboard');
+      setSelectedPlayer(null);
+      setPlayerIdCounter(saveData.playerIdCounter ?? 1);
+      setShowCalendarModal(false);
+      setScoutReports(saveData.scoutReports ?? []);
+      setTransferTargets(saveData.transferTargets ?? []);
+      setSettings(saveData.settings ?? {
+        autoAdvanceAfterMatch: false,
+        youthFocus: true,
+        compactTables: false
+      });
+      setClub(saveData.club);
+      setSchedule(saveData.schedule ?? []);
+      setGameStarted(true);
+      setHasSavedGame(true);
+    } catch {
+      localStorage.removeItem(SAVE_KEY);
+      setHasSavedGame(false);
+    }
+  };
 
   const calculateWageBill = useCallback(() => {
     const squadWages = club.squad.reduce((sum, p) => sum + p.contract.wage, 0);
@@ -432,6 +552,25 @@ function App() {
     };
   });
 
+  if (!gameStarted) {
+    return (
+      <div id="home-screen">
+        <h1>Dynasty Academy Manager</h1>
+        <div className="home-menu">
+          <button className="home-menu-button" onClick={loadSavedGame} disabled={!hasSavedGame}>
+            Load Save
+          </button>
+          <button className="home-menu-button" onClick={loadSavedGame} disabled={!hasSavedGame}>
+            Continue Save
+          </button>
+          <button className="home-menu-button primary" onClick={startNewSave}>
+            Start New Save
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div id="app">
       <Sidebar
@@ -452,6 +591,7 @@ function App() {
                 <p style={{ fontWeight: 800, fontSize: '1.25rem' }}>Academy Director</p>
             </div>
             <div style={{ display: 'flex', gap: '16px' }}>
+                <button className="card" style={{ padding: '12px 24px', fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer' }} onClick={saveGame}>Save Game</button>
                 <button className="card" style={{ padding: '12px 24px', fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer' }} onClick={advanceDay}>Advance Day</button>
                 <button className="card" style={{ padding: '12px 24px', fontSize: '0.875rem', fontWeight: 700, background: 'var(--accent-color)', color: '#0a0e17', cursor: 'pointer' }} onClick={() => setView('academy')}>Youth Intake Report</button>
             </div>
