@@ -1,10 +1,9 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Sidebar from './components/Sidebar';
 import Dashboard from './components/Dashboard';
 import Squad from './components/Squad';
 import Academy from './components/Academy';
 import League from './components/League';
-import Finances from './components/Finances';
 import PlayerModal from './components/PlayerModal';
 import Scouting from './components/Scouting';
 import Tactics from './components/Tactics';
@@ -67,6 +66,7 @@ function App() {
   const [homeMode, setHomeMode] = useState('menu');
   const [newSaveForm, setNewSaveForm] = useState(defaultNewSaveForm);
   const [saveMessage, setSaveMessage] = useState('');
+  const autosavePendingRef = useRef(false);
   const [week, setWeek] = useState(1);
   const [season, setSeason] = useState(1);
   const [day, setDay] = useState(1);
@@ -297,7 +297,7 @@ function App() {
     setGameStarted(true);
   };
 
-  const saveGame = () => {
+  const saveGame = useCallback((messagePrefix = 'Saved') => {
     const saveId = activeSaveId || (crypto.randomUUID ? crypto.randomUUID() : `save-${Date.now()}`);
     const slotName = activeSaveId
       ? savedGames.find(save => save.id === activeSaveId)?.slotName || club.name
@@ -332,8 +332,28 @@ function App() {
     localStorage.setItem(SAVE_LIST_KEY, JSON.stringify(nextSavedGames));
     setSavedGames(nextSavedGames);
     setActiveSaveId(saveId);
-    setSaveMessage(`Saved ${slotName}`);
-  };
+    setSaveMessage(`${messagePrefix} ${slotName}`);
+  }, [
+    activeSaveId,
+    club,
+    day,
+    newSaveForm.slotName,
+    playerIdCounter,
+    savedGames,
+    schedule,
+    scoutReports,
+    season,
+    settings,
+    transferTargets,
+    view,
+    week
+  ]);
+
+  useEffect(() => {
+    if (!gameStarted || !autosavePendingRef.current) return;
+    autosavePendingRef.current = false;
+    saveGame('Autosaved');
+  }, [gameStarted, saveGame]);
 
   const loadSavedGame = (saveId) => {
     const saveRecord = savedGames.find(save => save.id === saveId);
@@ -344,7 +364,7 @@ function App() {
       setWeek(saveData.week ?? 1);
       setSeason(saveData.season ?? 1);
       setDay(saveData.day ?? 1);
-      setView(saveData.view ?? 'dashboard');
+      setView(saveData.view === 'finances' ? 'dashboard' : saveData.view ?? 'dashboard');
       setSelectedPlayer(null);
       setPlayerIdCounter(saveData.playerIdCounter ?? 1);
       setShowCalendarModal(false);
@@ -530,7 +550,10 @@ function App() {
 
     processEconomy();
     updatePlayers();
-    if (settings.autoAdvanceAfterMatch) advanceDay();
+    if (settings.autoAdvanceAfterMatch) {
+      autosavePendingRef.current = true;
+      advanceDay();
+    }
 
     return {
       ok: true,
@@ -554,6 +577,7 @@ function App() {
   };
 
   const handleAdvanceDay = () => {
+    autosavePendingRef.current = true;
     advanceDay();
     setSaveMessage('');
   };
@@ -745,7 +769,6 @@ function App() {
         week={week}
         season={season}
         day={day}
-        balance={club.balance}
         activeView={view}
         onNavigate={setView}
         onNextWeek={handleAdvanceDay}
@@ -754,16 +777,22 @@ function App() {
 
       <main id="main-content" className={settings.compactTables ? 'compact-tables' : ''}>
         <header className="topbar">
+          <div className="topbar-left">
+            <button className="topbar-button" onClick={returnHome}>Home</button>
             <div className="manager-profile">
                 <p style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '4px' }}>Manager Level {club.level}</p>
                 <p style={{ fontWeight: 800, fontSize: '1.25rem' }}>{club.managerName || 'Academy Director'}</p>
                 {saveMessage && <p className="save-message">{saveMessage}</p>}
             </div>
+          </div>
             <div className="topbar-actions">
-                <button className="card" style={{ padding: '12px 24px', fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer' }} onClick={returnHome}>Home</button>
-                <button className="card" style={{ padding: '12px 24px', fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer' }} onClick={saveGame}>Save Game</button>
-                <button className="card" style={{ padding: '12px 24px', fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer' }} onClick={handleAdvanceDay}>Advance Day</button>
-                <button className="card" style={{ padding: '12px 24px', fontSize: '0.875rem', fontWeight: 700, background: 'var(--accent-color)', color: '#0a0e17', cursor: 'pointer' }} onClick={requestYouthIntakeReport}>Youth Intake Report</button>
+                <div className="budget-badge">
+                  <span>Budget</span>
+                  <strong>${club.balance.toLocaleString()}</strong>
+                </div>
+                <button className="topbar-button" onClick={() => saveGame()}>Save Game</button>
+                <button className="topbar-button" onClick={handleAdvanceDay}>Advance Day</button>
+                <button className="topbar-button accent" onClick={requestYouthIntakeReport}>Youth Intake Report</button>
             </div>
         </header>
 
@@ -771,7 +800,6 @@ function App() {
         {view === 'squad' && <Squad squad={club.squad} onPlayerClick={setSelectedPlayer} />}
         {view === 'academy' && <Academy academy={club.academy} onPlayerClick={setSelectedPlayer} onPromote={promotePlayer} />}
         {view === 'league' && <League schedule={schedule} clubName={club.name} currentWeek={week} />}
-        {view === 'finances' && <Finances club={club} weeklyWageBill={calculateWageBill()} />}
         {view === 'scouting' && <Scouting reports={scoutReports} onGenerateReports={generateScoutReports} onShortlist={addScoutTarget} transferTargets={transferTargets} />}
         {view === 'tactics' && <Tactics dna={club.dna} squad={club.squad} onChange={updateTactics} />}
         {view === 'matchday' && <Matchday club={club} nextMatch={currentWeekMatch} week={week} day={day} schedule={playerSchedule} onPlayMatch={playMatchday} autoAdvance={settings.autoAdvanceAfterMatch} />}

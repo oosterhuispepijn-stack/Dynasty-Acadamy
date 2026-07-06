@@ -1,13 +1,12 @@
 import React from 'react';
 import { getDateForWeekAndDay } from '../logic/dateUtils';
 
-const Sidebar = ({ week, season, day, balance, activeView, onNavigate, onNextWeek, onOpenCalendar }) => {
+const Sidebar = ({ week, season, day, activeView, onNavigate, onNextWeek, onOpenCalendar }) => {
     const navItems = [
         { id: 'dashboard', label: 'Dashboard', icon: '📊' },
         { id: 'squad', label: 'Squad', icon: '👥' },
         { id: 'academy', label: 'Academy', icon: '🎓' },
         { id: 'league', label: 'League', icon: '🏆' },
-        { id: 'finances', label: 'Finances', icon: '💰' },
         { id: 'scouting', label: 'Scouting', icon: '🔍' },
         { id: 'tactics', label: 'Tactics', icon: '📋' },
         { id: 'matchday', label: 'Matchday', icon: '⚽' },
@@ -74,18 +73,6 @@ const Sidebar = ({ week, season, day, balance, activeView, onNavigate, onNextWee
                 </ul>
             </nav>
             <div id="game-info">
-                <p
-                    style={{ color: 'var(--text-secondary)', marginBottom: '4px', fontSize: '0.7rem', fontWeight: 800, cursor: 'pointer' }}
-                    onClick={() => onNavigate('finances')}
-                >
-                    FINANCES
-                </p>
-                <p
-                    style={{ color: 'var(--success-color)', fontSize: '1.1rem', fontWeight: 800, marginBottom: '16px', cursor: 'pointer' }}
-                    onClick={() => onNavigate('finances')}
-                >
-                    ${balance.toLocaleString()}
-                </p>
                 <p style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', fontWeight: 700, marginBottom: '4px' }}>
                     Season {season}, Matchweek {week}
                 </p>
