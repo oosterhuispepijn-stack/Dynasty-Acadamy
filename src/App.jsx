@@ -19,11 +19,54 @@ import CalendarModal from './components/CalendarModal';
 import { getDateForWeekAndDay } from './logic/dateUtils';
 import './App.css';
 
-const SAVE_KEY = 'dynasty-academy-save';
+const LEGACY_SAVE_KEY = 'dynasty-academy-save';
+const SAVE_LIST_KEY = 'dynasty-academy-saves';
+
+const defaultNewSaveForm = {
+  slotName: 'New Dynasty',
+  clubName: 'Dynasty FC',
+  managerName: 'Academy Director',
+  stadiumName: 'Dynasty Arena',
+  startingBudget: 1000000,
+  academyFocus: 80,
+  attackingStyle: 65
+};
+
+const readSavedGames = () => {
+  try {
+    const saves = JSON.parse(localStorage.getItem(SAVE_LIST_KEY) || '[]');
+    if (Array.isArray(saves)) return saves;
+  } catch {
+    localStorage.removeItem(SAVE_LIST_KEY);
+  }
+
+  const legacySave = localStorage.getItem(LEGACY_SAVE_KEY);
+  if (!legacySave) return [];
+
+  try {
+    const saveData = JSON.parse(legacySave);
+    const migratedSave = {
+      id: 'legacy-save',
+      slotName: saveData.club?.name || 'Legacy Save',
+      savedAt: new Date().toISOString(),
+      data: saveData
+    };
+    localStorage.setItem(SAVE_LIST_KEY, JSON.stringify([migratedSave]));
+    localStorage.removeItem(LEGACY_SAVE_KEY);
+    return [migratedSave];
+  } catch {
+    localStorage.removeItem(LEGACY_SAVE_KEY);
+    return [];
+  }
+};
 
 function App() {
   const [gameStarted, setGameStarted] = useState(false);
-  const [hasSavedGame, setHasSavedGame] = useState(() => Boolean(localStorage.getItem(SAVE_KEY)));
+  const [savedGames, setSavedGames] = useState(readSavedGames);
+  const [activeSaveId, setActiveSaveId] = useState(null);
+  const [homeMode, setHomeMode] = useState('menu');
+  const [newSaveForm, setNewSaveForm] = useState(defaultNewSaveForm);
+  const [saveMessage, setSaveMessage] = useState('');
   const [week, setWeek] = useState(1);
   const [season, setSeason] = useState(1);
   const [day, setDay] = useState(1);
@@ -81,9 +124,9 @@ function App() {
     return { initialSquad, initialAcademy, currentId };
   }, []);
 
-  const generateSchedule = useCallback((seasonNum) => {
+  const generateSchedule = useCallback((seasonNum, playerClubName = 'Dynasty FC') => {
     const teamsList = [
-      "Dynasty FC",
+      playerClubName,
       "United FC",
       "City United",
       "Town Rovers",
@@ -202,6 +245,9 @@ function App() {
 
   const startNewSave = () => {
     const { initialSquad, initialAcademy, currentId } = createStartingSquads();
+    const clubName = newSaveForm.clubName.trim() || defaultNewSaveForm.clubName;
+    const managerName = newSaveForm.managerName.trim() || defaultNewSaveForm.managerName;
+    const stadiumName = newSaveForm.stadiumName.trim() || defaultNewSaveForm.stadiumName;
 
     setWeek(1);
     setSeason(1);
@@ -212,21 +258,24 @@ function App() {
     setShowCalendarModal(false);
     setScoutReports([]);
     setTransferTargets([]);
+    setActiveSaveId(null);
+    setSaveMessage('');
     setSettings({
       autoAdvanceAfterMatch: false,
       youthFocus: true,
       compactTables: false
     });
     setClub({
-      name: "Dynasty FC",
-      balance: 1000000,
+      name: clubName,
+      managerName,
+      balance: Number(newSaveForm.startingBudget) || defaultNewSaveForm.startingBudget,
       reputation: 72,
       level: 8,
       prestige: 68,
       squad: initialSquad,
       academy: initialAcademy,
       stadium: {
-        name: "Dynasty Arena",
+        name: stadiumName,
         capacity: 2500,
       },
       facilities: {
@@ -240,15 +289,19 @@ function App() {
         coach: { name: "Elena Rodriguez", skill: 82, wage: 8000 },
       },
       dna: {
-        academyFocus: 80,
-        attackingStyle: 65,
+        academyFocus: Number(newSaveForm.academyFocus) || defaultNewSaveForm.academyFocus,
+        attackingStyle: Number(newSaveForm.attackingStyle) || defaultNewSaveForm.attackingStyle,
       }
     });
-    generateSchedule(1);
+    generateSchedule(1, clubName);
     setGameStarted(true);
   };
 
   const saveGame = () => {
+    const saveId = activeSaveId || (crypto.randomUUID ? crypto.randomUUID() : `save-${Date.now()}`);
+    const slotName = activeSaveId
+      ? savedGames.find(save => save.id === activeSaveId)?.slotName || club.name
+      : newSaveForm.slotName.trim() || club.name;
     const saveData = {
       week,
       season,
@@ -262,16 +315,32 @@ function App() {
       schedule
     };
 
-    localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
-    setHasSavedGame(true);
+    const saveRecord = {
+      id: saveId,
+      slotName,
+      clubName: club.name,
+      managerName: club.managerName || 'Academy Director',
+      savedAt: new Date().toISOString(),
+      data: saveData
+    };
+
+    const nextSavedGames = [
+      saveRecord,
+      ...savedGames.filter(save => save.id !== saveId)
+    ];
+
+    localStorage.setItem(SAVE_LIST_KEY, JSON.stringify(nextSavedGames));
+    setSavedGames(nextSavedGames);
+    setActiveSaveId(saveId);
+    setSaveMessage(`Saved ${slotName}`);
   };
 
-  const loadSavedGame = () => {
-    const savedGame = localStorage.getItem(SAVE_KEY);
-    if (!savedGame) return;
+  const loadSavedGame = (saveId) => {
+    const saveRecord = savedGames.find(save => save.id === saveId);
+    if (!saveRecord) return;
 
     try {
-      const saveData = JSON.parse(savedGame);
+      const saveData = saveRecord.data;
       setWeek(saveData.week ?? 1);
       setSeason(saveData.season ?? 1);
       setDay(saveData.day ?? 1);
@@ -289,11 +358,19 @@ function App() {
       setClub(saveData.club);
       setSchedule(saveData.schedule ?? []);
       setGameStarted(true);
-      setHasSavedGame(true);
+      setActiveSaveId(saveRecord.id);
+      setSaveMessage('');
     } catch {
-      localStorage.removeItem(SAVE_KEY);
-      setHasSavedGame(false);
+      const nextSavedGames = savedGames.filter(save => save.id !== saveId);
+      localStorage.setItem(SAVE_LIST_KEY, JSON.stringify(nextSavedGames));
+      setSavedGames(nextSavedGames);
     }
+  };
+
+  const continueLatestSave = () => {
+    if (savedGames.length === 0) return;
+    const latestSave = [...savedGames].sort((a, b) => new Date(b.savedAt) - new Date(a.savedAt))[0];
+    loadSavedGame(latestSave.id);
   };
 
   const calculateWageBill = useCallback(() => {
@@ -330,7 +407,7 @@ function App() {
       setWeek(1);
       const nextSeason = season + 1;
       setSeason(nextSeason);
-      generateSchedule(nextSeason);
+      generateSchedule(nextSeason, club.name);
 
       const intake = generateAcademyIntake(playerIdCounter, 5);
       setPlayerIdCounter(prev => prev + 5);
@@ -338,7 +415,7 @@ function App() {
     } else {
       setWeek(prev => prev + 1);
     }
-  }, [generateSchedule, playerIdCounter, season, week]);
+  }, [club.name, generateSchedule, playerIdCounter, season, week]);
 
   const advanceWeek = () => {
     processEconomy();
@@ -476,6 +553,25 @@ function App() {
     setScoutReports(reports);
   };
 
+  const handleAdvanceDay = () => {
+    advanceDay();
+    setSaveMessage('');
+  };
+
+  const requestYouthIntakeReport = () => {
+    const intake = generateAcademyIntake(playerIdCounter, 3);
+    setPlayerIdCounter(prev => prev + intake.length);
+    setClub(prev => ({ ...prev, academy: [...prev.academy, ...intake] }));
+    setView('academy');
+    setSaveMessage('Youth intake report added 3 academy prospects');
+  };
+
+  const returnHome = () => {
+    setGameStarted(false);
+    setHomeMode('menu');
+    setSaveMessage('');
+  };
+
   const addScoutTarget = (playerId) => {
     const target = scoutReports.find(p => p.id === playerId);
     if (!target || transferTargets.some(p => p.id === playerId)) return;
@@ -553,20 +649,92 @@ function App() {
   });
 
   if (!gameStarted) {
+    const latestSave = savedGames.length > 0
+      ? [...savedGames].sort((a, b) => new Date(b.savedAt) - new Date(a.savedAt))[0]
+      : null;
+
     return (
       <div id="home-screen">
         <h1>Dynasty Academy Manager</h1>
-        <div className="home-menu">
-          <button className="home-menu-button" onClick={loadSavedGame} disabled={!hasSavedGame}>
-            Load Save
-          </button>
-          <button className="home-menu-button" onClick={loadSavedGame} disabled={!hasSavedGame}>
-            Continue Save
-          </button>
-          <button className="home-menu-button primary" onClick={startNewSave}>
-            Start New Save
-          </button>
-        </div>
+        {homeMode === 'menu' && (
+          <div className="home-menu">
+            <button className="home-menu-button" onClick={() => setHomeMode('load')} disabled={savedGames.length === 0}>
+              Load Save
+            </button>
+            <button className="home-menu-button" onClick={continueLatestSave} disabled={!latestSave}>
+              Continue Save
+            </button>
+            <button className="home-menu-button primary" onClick={() => setHomeMode('new')}>
+              Start New Save
+            </button>
+          </div>
+        )}
+
+        {homeMode === 'load' && (
+          <div className="home-panel">
+            <div className="home-panel-header">
+              <h2>Choose Save</h2>
+              <button className="text-button" onClick={() => setHomeMode('menu')}>Back</button>
+            </div>
+            <div className="save-list">
+              {savedGames.map(save => (
+                <button key={save.id} className="save-slot" onClick={() => loadSavedGame(save.id)}>
+                  <strong>{save.slotName}</strong>
+                  <span>{save.clubName || save.data?.club?.name || 'Unknown Club'}</span>
+                  <small>Season {save.data?.season ?? 1}, Week {save.data?.week ?? 1} - {new Date(save.savedAt).toLocaleString()}</small>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {homeMode === 'new' && (
+          <div className="home-panel">
+            <div className="home-panel-header">
+              <h2>New Save Setup</h2>
+              <button className="text-button" onClick={() => setHomeMode('menu')}>Back</button>
+            </div>
+            <div className="setup-grid">
+              <label>
+                Save Name
+                <input className="text-input" value={newSaveForm.slotName} onChange={event => setNewSaveForm(prev => ({ ...prev, slotName: event.target.value }))} />
+              </label>
+              <label>
+                Club Name
+                <input className="text-input" value={newSaveForm.clubName} onChange={event => setNewSaveForm(prev => ({ ...prev, clubName: event.target.value }))} />
+              </label>
+              <label>
+                Manager Name
+                <input className="text-input" value={newSaveForm.managerName} onChange={event => setNewSaveForm(prev => ({ ...prev, managerName: event.target.value }))} />
+              </label>
+              <label>
+                Stadium Name
+                <input className="text-input" value={newSaveForm.stadiumName} onChange={event => setNewSaveForm(prev => ({ ...prev, stadiumName: event.target.value }))} />
+              </label>
+              <label>
+                Starting Budget
+                <select className="text-input" value={newSaveForm.startingBudget} onChange={event => setNewSaveForm(prev => ({ ...prev, startingBudget: Number(event.target.value) }))}>
+                  <option value={500000}>Lean - $500,000</option>
+                  <option value={1000000}>Standard - $1,000,000</option>
+                  <option value={2500000}>Ambitious - $2,500,000</option>
+                </select>
+              </label>
+              <label>
+                Academy Focus
+                <input type="range" min="40" max="95" value={newSaveForm.academyFocus} onChange={event => setNewSaveForm(prev => ({ ...prev, academyFocus: Number(event.target.value) }))} />
+                <span>{newSaveForm.academyFocus}</span>
+              </label>
+              <label>
+                Attacking Style
+                <input type="range" min="30" max="95" value={newSaveForm.attackingStyle} onChange={event => setNewSaveForm(prev => ({ ...prev, attackingStyle: Number(event.target.value) }))} />
+                <span>{newSaveForm.attackingStyle}</span>
+              </label>
+            </div>
+            <button className="home-menu-button primary" onClick={startNewSave}>
+              Create Save
+            </button>
+          </div>
+        )}
       </div>
     );
   }
@@ -580,20 +748,22 @@ function App() {
         balance={club.balance}
         activeView={view}
         onNavigate={setView}
-        onNextWeek={advanceDay}
+        onNextWeek={handleAdvanceDay}
         onOpenCalendar={() => setShowCalendarModal(true)}
       />
 
       <main id="main-content" className={settings.compactTables ? 'compact-tables' : ''}>
-        <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '40px' }}>
+        <header className="topbar">
             <div className="manager-profile">
                 <p style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '4px' }}>Manager Level {club.level}</p>
-                <p style={{ fontWeight: 800, fontSize: '1.25rem' }}>Academy Director</p>
+                <p style={{ fontWeight: 800, fontSize: '1.25rem' }}>{club.managerName || 'Academy Director'}</p>
+                {saveMessage && <p className="save-message">{saveMessage}</p>}
             </div>
-            <div style={{ display: 'flex', gap: '16px' }}>
+            <div className="topbar-actions">
+                <button className="card" style={{ padding: '12px 24px', fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer' }} onClick={returnHome}>Home</button>
                 <button className="card" style={{ padding: '12px 24px', fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer' }} onClick={saveGame}>Save Game</button>
-                <button className="card" style={{ padding: '12px 24px', fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer' }} onClick={advanceDay}>Advance Day</button>
-                <button className="card" style={{ padding: '12px 24px', fontSize: '0.875rem', fontWeight: 700, background: 'var(--accent-color)', color: '#0a0e17', cursor: 'pointer' }} onClick={() => setView('academy')}>Youth Intake Report</button>
+                <button className="card" style={{ padding: '12px 24px', fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer' }} onClick={handleAdvanceDay}>Advance Day</button>
+                <button className="card" style={{ padding: '12px 24px', fontSize: '0.875rem', fontWeight: 700, background: 'var(--accent-color)', color: '#0a0e17', cursor: 'pointer' }} onClick={requestYouthIntakeReport}>Youth Intake Report</button>
             </div>
         </header>
 
@@ -611,6 +781,7 @@ function App() {
         {view === 'settings' && <Settings clubName={club.name} settings={settings} onClubNameChange={updateClubName} onSettingsChange={setSettings} />}
       </main>
 
+      {false && (
       <aside id="insights-panel">
         <h3 style={{ fontSize: '1.1rem', fontWeight: 800, marginBottom: '24px' }}>Club Intelligence</h3>
         <div className="card" style={{ background: 'rgba(6, 182, 212, 0.1)', borderColor: 'var(--accent-color)', marginBottom: '24px' }}>
@@ -632,6 +803,7 @@ function App() {
             </div>
         </div>
       </aside>
+      )}
 
       <PlayerModal player={selectedPlayer} onClose={() => setSelectedPlayer(null)} />
       <CalendarModal 

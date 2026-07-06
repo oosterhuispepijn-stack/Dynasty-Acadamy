@@ -29,7 +29,7 @@ body {
 
 #app {
   display: grid;
-  grid-template-columns: 260px 1fr 320px;
+  grid-template-columns: 260px minmax(0, 1fr);
   height: 100vh;
   min-height: 0;
 }
@@ -64,6 +64,85 @@ body {
   flex-direction: column;
   gap: 14px;
   width: min(100%, 360px);
+}
+
+.home-panel {
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  padding: 24px;
+  width: min(100%, 720px);
+}
+
+.home-panel-header,
+.topbar {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.home-panel-header {
+  margin-bottom: 20px;
+}
+
+.home-panel-header h2 {
+  font-size: 1.5rem;
+  letter-spacing: 0;
+  margin: 0;
+}
+
+.text-button {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  color: var(--text-color);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 800;
+  padding: 10px 14px;
+}
+
+.save-list {
+  display: grid;
+  gap: 12px;
+}
+
+.save-slot {
+  background: rgba(30, 41, 59, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  color: var(--text-color);
+  cursor: pointer;
+  display: grid;
+  gap: 6px;
+  padding: 16px;
+  text-align: left;
+}
+
+.save-slot strong {
+  font-size: 1rem;
+}
+
+.save-slot span,
+.save-slot small {
+  color: var(--text-secondary);
+}
+
+.setup-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.setup-grid label {
+  color: var(--text-secondary);
+  display: grid;
+  font-size: 0.75rem;
+  font-weight: 800;
+  gap: 8px;
+  text-transform: uppercase;
 }
 
 .home-menu-button {
@@ -190,6 +269,24 @@ body {
   background-color: var(--bg-color);
   min-height: 0;
   padding-bottom: 96px;
+}
+
+.topbar {
+  margin-bottom: 40px;
+}
+
+.topbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: flex-end;
+}
+
+.save-message {
+  color: var(--success-color);
+  font-size: 0.75rem;
+  font-weight: 800;
+  margin: 6px 0 0;
 }
 
 #insights-panel {
@@ -577,12 +674,31 @@ input[type="checkbox"] {
     grid-template-columns: 220px minmax(0, 1fr);
   }
 
-  #insights-panel {
+  .dashboard-lower-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 760px) {
+  #app {
+    grid-template-columns: 1fr;
+  }
+
+  #sidebar {
     display: none;
   }
 
-  .dashboard-lower-grid {
+  .setup-grid {
     grid-template-columns: 1fr;
+  }
+
+  .topbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .topbar-actions {
+    justify-content: flex-start;
   }
 }
 
