@@ -59,6 +59,82 @@ const createDefaultFacilities = () => ({
   dataHub: 1
 });
 
+const WEEKLY_GAMEPLAY_LOOP = [
+  {
+    day: 1,
+    name: 'Monday',
+    focus: 'Training Centre',
+    summary: 'Plan training, individual sessions, mentoring, and recovery.',
+    activities: [
+      { id: 'training-plan', title: 'Plan Weekly Training', description: 'Review squad readiness and set the week up from the tactics room.', view: 'tactics', action: 'Open Tactics' },
+      { id: 'recovery-check', title: 'Recovery Check', description: 'Check match fitness and form before the workload ramps up.', view: 'squad', action: 'Review Squad' },
+      { id: 'mentor-review', title: 'Mentor Notes', description: 'Identify young players who need senior guidance this week.', view: 'academy', action: 'Review Academy' }
+    ]
+  },
+  {
+    day: 2,
+    name: 'Tuesday',
+    focus: 'Scouting Day',
+    summary: 'Review reports, observe targets, and line up trials.',
+    activities: [
+      { id: 'scout-reports', title: 'Review Scout Reports', description: 'Send scouts out or shortlist the most interesting targets.', view: 'scouting', action: 'Open Scouting' },
+      { id: 'trial-list', title: 'Trial Shortlist', description: 'Compare potential recruits before transfer action.', view: 'transfers', action: 'View Shortlist' }
+    ]
+  },
+  {
+    day: 3,
+    name: 'Wednesday',
+    focus: 'Academy Review',
+    summary: 'Review academy progression and first-team readiness.',
+    activities: [
+      { id: 'academy-progress', title: 'Academy Age-Group Review', description: 'Check prospect ratings, potential, and promotion candidates.', view: 'academy', action: 'Open Academy' },
+      { id: 'development-progress', title: 'Development Progress', description: 'Scan top prospects and squad value indicators.', view: 'analytics', action: 'Open Analytics' }
+    ]
+  },
+  {
+    day: 4,
+    name: 'Thursday',
+    focus: 'Tactics Day',
+    summary: 'Prepare the match plan, opponent approach, and tactical identity.',
+    activities: [
+      { id: 'opponent-analysis', title: 'Opponent Analysis', description: 'Review the upcoming fixture and tune your attacking style.', view: 'tactics', action: 'Adjust Tactics' },
+      { id: 'match-squad', title: 'Match Squad Check', description: 'Inspect the best available players before matchday.', view: 'squad', action: 'Manage Squad' }
+    ]
+  },
+  {
+    day: 5,
+    name: 'Friday',
+    focus: 'Club Day',
+    summary: 'Handle contracts, finances, sponsors, and player conversations.',
+    activities: [
+      { id: 'club-finance', title: 'Financial Review', description: 'Check wage pressure, balance, and facility investment options.', view: 'facilities', action: 'Review Facilities' },
+      { id: 'player-conversations', title: 'Player Conversations', description: 'Review contracts, happiness, form, and squad status.', view: 'squad', action: 'Review Squad' }
+    ]
+  },
+  {
+    day: 6,
+    name: 'Saturday',
+    focus: 'Matchday',
+    summary: 'Play the league match and manage the result.',
+    activities: [
+      { id: 'play-match', title: 'First-Team Fixture', description: 'Play or review the scheduled senior league match.', view: 'matchday', action: 'Go To Matchday' },
+      { id: 'league-table', title: 'League Context', description: 'Check fixtures, results, and the table around the match.', view: 'league', action: 'Open League' }
+    ]
+  },
+  {
+    day: 7,
+    name: 'Sunday',
+    focus: 'Weekly Report',
+    summary: 'Review development, financial impact, results, and next steps.',
+    activities: [
+      { id: 'weekly-report', title: 'Weekly Report', description: 'Review record, top scorer, average age, wage bill, and key prospects.', view: 'analytics', action: 'Open Analytics' },
+      { id: 'next-week', title: 'Plan Next Week', description: 'Save the game and advance to Monday when ready.', view: 'dashboard', action: 'Stay Dashboard' }
+    ]
+  }
+];
+
+const getDayPlan = (day) => WEEKLY_GAMEPLAY_LOOP.find(item => item.day === day) || WEEKLY_GAMEPLAY_LOOP[0];
+
 const defaultNewSaveForm = {
   slotName: 'New Dynasty',
   gameMode: GAME_MODES.DYNASTY,
@@ -744,6 +820,7 @@ function App() {
   };
 
   const currentWeekMatch = getPlayerMatchForWeek(week);
+  const currentDayPlan = getDayPlan(day);
 
   const playerSchedule = schedule.map(w => {
     if (!w.matches) return { week: w.week, opponent: null, played: false, result: null };
@@ -872,6 +949,7 @@ function App() {
         day={day}
         activeView={view}
         gameMode={club.gameMode}
+        dayPlan={currentDayPlan}
         availableViews={getAvailableViews(club.gameMode)}
         onNavigate={navigateToView}
         onNextWeek={handleAdvanceDay}
@@ -898,7 +976,7 @@ function App() {
             </div>
         </header>
 
-        {view === 'dashboard' && <Dashboard club={club} nextMatch={currentWeekMatch} week={week} day={day} onNavigate={navigateToView} />}
+        {view === 'dashboard' && <Dashboard club={club} nextMatch={currentWeekMatch} week={week} day={day} dayPlan={currentDayPlan} onNavigate={navigateToView} />}
         {view === 'squad' && <Squad squad={club.squad} onPlayerClick={setSelectedPlayer} />}
         {view === 'academy' && <Academy academy={club.academy} onPlayerClick={setSelectedPlayer} onPromote={promotePlayer} />}
         {view === 'league' && <League schedule={schedule} clubName={club.name} currentWeek={week} leagueName={club.leagueName} />}

@@ -1,14 +1,17 @@
 import React from 'react';
 import { getDateForWeekAndDay } from '../logic/dateUtils';
 
-const Dashboard = ({ club, nextMatch, week, day, onNavigate }) => {
+const Dashboard = ({ club, nextMatch, week, day, dayPlan, onNavigate }) => {
     const isCoachMode = club.gameMode === 'coach';
+    const coachViews = new Set(['dashboard', 'squad', 'league', 'tactics', 'matchday', 'settings']);
     const prospects = club.academy.slice(0, 3);
     const matchDay = nextMatch ? nextMatch.matchDay : 6;
     const daysToMatch = Math.max(0, matchDay - day);
-    const mockTasks = isCoachMode
-        ? [{ id: 1, title: 'Match Preparation', description: 'Review the squad and tune attacking style before matchday.', time: 'Thursday - 45m', view: 'tactics', action: 'Review Tactics' }]
-        : [{ id: 1, title: 'U17 Development Session', description: 'Improve finishing for striker Lucas Moreira.', time: 'Wednesday - 60m', view: 'academy', action: 'Complete Session' }];
+    const dayActivities = (dayPlan?.activities || [])
+        .filter(activity => !isCoachMode || coachViews.has(activity.view));
+    const tasks = dayActivities.length > 0
+        ? dayActivities
+        : [{ id: 'coach-default', title: 'Match Preparation', description: 'Review the squad and tune attacking style before matchday.', view: 'tactics', action: 'Review Tactics' }];
 
     const matchDate = getDateForWeekAndDay(week, matchDay);
     const matchDateStr = matchDate.toLocaleDateString('en-US', {
@@ -79,13 +82,14 @@ const Dashboard = ({ club, nextMatch, week, day, onNavigate }) => {
 
             <div className="dashboard-lower-grid">
                 <div className="task-list">
-                    <h3 style={{ fontSize: '1rem', fontWeight: 800, marginBottom: '20px' }}>Weekly Tasks</h3>
-                    {mockTasks.map(task => (
+                    <h3 style={{ fontSize: '1rem', fontWeight: 800, marginBottom: '8px' }}>{dayPlan?.name || 'Monday'} - {dayPlan?.focus || 'Training Centre'}</h3>
+                    <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', lineHeight: 1.5, margin: '0 0 20px' }}>{dayPlan?.summary}</p>
+                    {tasks.map(task => (
                         <div key={task.id} className="task-item">
                             <div>
                                 <h4 style={{ margin: 0, fontSize: '1rem' }}>{task.title}</h4>
                                 <p style={{ margin: '4px 0', fontSize: '0.875rem', color: 'var(--text-secondary)' }}>{task.description}</p>
-                                <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--accent-color)', fontWeight: 700, textTransform: 'uppercase' }}>{task.time}</p>
+                                <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--accent-color)', fontWeight: 700, textTransform: 'uppercase' }}>{dayPlan?.focus}</p>
                             </div>
                             <button
                                 className="stat-badge"

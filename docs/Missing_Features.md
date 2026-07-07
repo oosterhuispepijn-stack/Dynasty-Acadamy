@@ -41,21 +41,23 @@ Current state:
 
 Missing:
 
-- Day-specific activities for Monday through Sunday.
-- Monday training schedule planning.
 - Individual development sessions.
 - Mentor assignments.
 - Injury and recovery management.
-- Tuesday scouting review, observation, and trial invitations.
-- Wednesday academy age-group reviews.
-- Thursday opponent analysis, set-piece preparation, and tactical role work.
-- Friday press conferences, contract negotiations, sponsor meetings, player conversations, and family conversations.
-- Saturday youth fixtures and live first-team management.
-- Sunday weekly reports with development, finance, transfers, and injury summaries.
+- Full training schedule planning.
+- Trial invitation workflow.
+- Press conferences.
+- Contract negotiations.
+- Sponsor meetings.
+- Family conversations.
+- Youth fixtures.
+- Full weekly reports with development, finance, transfers, and injury summaries.
 
 Current state:
 
 - The app tracks `day`, `week`, and `season`.
+- Monday through Sunday now have named focus areas and routed dashboard activities.
+- The sidebar shows the current day focus and summary.
 - Advancing days only gates senior match timing and triggers weekly economy/development on day 7.
 
 ## 3. League Universe And Competitions

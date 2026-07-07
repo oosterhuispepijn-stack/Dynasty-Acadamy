@@ -1,7 +1,7 @@
 import React from 'react';
 import { getDateForWeekAndDay } from '../logic/dateUtils';
 
-const Sidebar = ({ week, season, day, activeView, gameMode, availableViews, onNavigate, onNextWeek, onOpenCalendar, onReturnHome, onSaveGame }) => {
+const Sidebar = ({ week, season, day, activeView, gameMode, dayPlan, availableViews, onNavigate, onNextWeek, onOpenCalendar, onReturnHome, onSaveGame }) => {
     const modeLabels = {
         coach: 'Coach Mode',
         founder: 'Founder Mode'
@@ -88,6 +88,15 @@ const Sidebar = ({ week, season, day, activeView, gameMode, availableViews, onNa
                 </p>
                 <p style={{ color: 'var(--text-color)', fontSize: '0.85rem', fontWeight: 800, marginBottom: '16px' }}>
                     📅 {formattedDate}
+                </p>
+                <p style={{ color: 'var(--accent-color)', fontSize: '0.75rem', fontWeight: 800, marginBottom: '4px', textTransform: 'uppercase' }}>
+                    {dayPlan?.name || `Day ${day}`}
+                </p>
+                <p style={{ color: 'var(--text-color)', fontSize: '0.85rem', fontWeight: 800, marginBottom: '8px' }}>
+                    {dayPlan?.focus || 'Weekly Planning'}
+                </p>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', lineHeight: 1.4, marginBottom: '16px' }}>
+                    {dayPlan?.summary}
                 </p>
                 <button onClick={onNextWeek}>Advance Day</button>
             </div>
