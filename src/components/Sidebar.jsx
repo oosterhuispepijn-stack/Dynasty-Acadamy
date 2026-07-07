@@ -1,7 +1,7 @@
 import React from 'react';
 import { getDateForWeekAndDay } from '../logic/dateUtils';
 
-const Sidebar = ({ week, season, day, activeView, onNavigate, onNextWeek, onOpenCalendar }) => {
+const Sidebar = ({ week, season, day, activeView, onNavigate, onNextWeek, onOpenCalendar, onReturnHome, onSaveGame }) => {
     const navItems = [
         { id: 'dashboard', label: 'Dashboard', icon: '📊' },
         { id: 'squad', label: 'Squad', icon: '👥' },
@@ -24,8 +24,10 @@ const Sidebar = ({ week, season, day, activeView, onNavigate, onNextWeek, onOpen
 
     return (
         <aside id="sidebar">
-            <h1 style={{ color: 'var(--accent-color)' }}>Dynasty Academy</h1>
-            <p className="sidebar-tagline">"Build Generations. Create Legends."</p>
+            <div className="sidebar-actions">
+                <button className="sidebar-control-button" onClick={onReturnHome}>Home</button>
+                <button className="sidebar-control-button" onClick={onSaveGame}>Save Game</button>
+            </div>
             <nav style={{ flexGrow: 1 }}>
                 <ul>
                     {navItems.map(item => (

@@ -773,12 +773,13 @@ function App() {
         onNavigate={setView}
         onNextWeek={handleAdvanceDay}
         onOpenCalendar={() => setShowCalendarModal(true)}
+        onReturnHome={returnHome}
+        onSaveGame={() => saveGame()}
       />
 
       <main id="main-content" className={settings.compactTables ? 'compact-tables' : ''}>
         <header className="topbar">
           <div className="topbar-left">
-            <button className="topbar-button" onClick={returnHome}>Home</button>
             <div className="manager-profile">
                 <p style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '4px' }}>Manager Level {club.level}</p>
                 <p style={{ fontWeight: 800, fontSize: '1.25rem' }}>{club.managerName || 'Academy Director'}</p>
@@ -786,13 +787,11 @@ function App() {
             </div>
           </div>
             <div className="topbar-actions">
+                <button className="topbar-button" onClick={handleAdvanceDay}>Advance Day</button>
                 <div className="budget-badge">
                   <span>Budget</span>
                   <strong>${club.balance.toLocaleString()}</strong>
                 </div>
-                <button className="topbar-button" onClick={() => saveGame()}>Save Game</button>
-                <button className="topbar-button" onClick={handleAdvanceDay}>Advance Day</button>
-                <button className="topbar-button accent" onClick={requestYouthIntakeReport}>Youth Intake Report</button>
             </div>
         </header>
 
