@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { getDateForWeekAndDay } from '../logic/dateUtils';
+import { WEEKLY_FOCUS, gameDayFromDate, focusForDay } from '../logic/constants';
 
 const monthNames = [
     "January", "February", "March", "April", "May", "June",
@@ -71,7 +72,7 @@ const CalendarModal = ({ show, onClose, schedule, clubName, currentWeek, current
     for (let day = 1; day <= daysInMonth; day++) {
         const thisDate = new Date(year, selectedMonthIdx, day);
         const matchData = getMatchForDate(thisDate);
-        const isToday = 
+        const isToday =
             currentDate.getFullYear() === thisDate.getFullYear() &&
             currentDate.getMonth() === thisDate.getMonth() &&
             currentDate.getDate() === thisDate.getDate();
@@ -81,7 +82,8 @@ const CalendarModal = ({ show, onClose, schedule, clubName, currentWeek, current
             dayNum: day,
             date: thisDate,
             isToday,
-            matchData
+            matchData,
+            dayFocus: focusForDay(gameDayFromDate(thisDate))
         });
     }
 
@@ -129,12 +131,42 @@ const CalendarModal = ({ show, onClose, schedule, clubName, currentWeek, current
                     </button>
                 </header>
 
+                {/* Weekly gameplay loop legend */}
+                <div style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(7, 1fr)',
+                    gap: '8px',
+                    marginBottom: '20px'
+                }}>
+                    {WEEKLY_FOCUS.map(entry => (
+                        <div
+                            key={entry.day}
+                            title={entry.focus}
+                            style={{
+                                display: 'flex',
+                                flexDirection: 'column',
+                                alignItems: 'center',
+                                gap: '4px',
+                                padding: '8px 4px',
+                                borderRadius: '12px',
+                                background: 'rgba(255,255,255,0.02)',
+                                border: '1px solid rgba(255,255,255,0.05)'
+                            }}
+                        >
+                            <span style={{ fontSize: '1.1rem' }}>{entry.icon}</span>
+                            <span style={{ fontSize: '0.62rem', fontWeight: 800, color: 'var(--text-secondary)', textAlign: 'center', lineHeight: 1.2 }}>
+                                {entry.focus}
+                            </span>
+                        </div>
+                    ))}
+                </div>
+
                 {/* Days header */}
-                <div style={{ 
-                    display: 'grid', 
-                    gridTemplateColumns: 'repeat(7, 1fr)', 
-                    textAlign: 'center', 
-                    fontWeight: 700, 
+                <div style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(7, 1fr)',
+                    textAlign: 'center',
+                    fontWeight: 700,
                     fontSize: '0.8rem',
                     color: 'var(--text-secondary)',
                     textTransform: 'uppercase',
@@ -162,7 +194,7 @@ const CalendarModal = ({ show, onClose, schedule, clubName, currentWeek, current
                             return <div key={cell.id} style={{ background: 'rgba(255,255,255,0.01)', borderRadius: '12px' }}></div>;
                         }
 
-                        const { dayNum, isToday, matchData } = cell;
+                        const { dayNum, isToday, matchData, dayFocus } = cell;
                         const hasMatch = !!matchData;
                         const matchPlayed = hasMatch && matchData.match.played;
 
@@ -205,18 +237,37 @@ const CalendarModal = ({ show, onClose, schedule, clubName, currentWeek, current
                                         {dayNum}
                                     </span>
                                     {isToday && (
-                                        <span style={{ 
-                                            background: 'var(--accent-color)', 
-                                            color: '#0a0e17', 
-                                            fontSize: '0.6rem', 
-                                            fontWeight: 900, 
-                                            padding: '2px 6px', 
+                                        <span style={{
+                                            background: 'var(--accent-color)',
+                                            color: '#0a0e17',
+                                            fontSize: '0.6rem',
+                                            fontWeight: 900,
+                                            padding: '2px 6px',
                                             borderRadius: '6px',
                                             textTransform: 'uppercase'
                                         }}>
                                             Today
                                         </span>
                                     )}
+                                </div>
+
+                                <div
+                                    title={dayFocus.focus}
+                                    style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '4px',
+                                        fontSize: '0.68rem',
+                                        color: 'var(--text-secondary)',
+                                        fontWeight: 700,
+                                        marginTop: '6px',
+                                        whiteSpace: 'nowrap',
+                                        overflow: 'hidden',
+                                        textOverflow: 'ellipsis'
+                                    }}
+                                >
+                                    <span>{dayFocus.icon}</span>
+                                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{dayFocus.focus}</span>
                                 </div>
 
                                 {hasMatch && (

@@ -10,7 +10,7 @@ This system creates competition between academies and forces managers to activel
 
 ---
 
-# Core Philosophy
+## Core Philosophy
 
 Every talented player is being watched.
 
@@ -24,7 +24,28 @@ Managers must constantly fight to retain elite talent.
 
 ---
 
-# Recruitment Department
+## Poaching Eligibility
+
+| Age Group | Can Be Poached        |
+| --------- | --------------------- |
+| U13       | No                    |
+| U15       | Yes                   |
+| U17       | Yes                   |
+| U19       | Yes                   |
+| U21       | Professional Transfer |
+
+Young players cannot officially transfer before age 15.
+
+Instead clubs may:
+
+* Invite to trials
+* Offer scholarships
+* Arrange family meetings
+* Present development plans
+
+---
+
+## Recruitment Department
 
 Every club has:
 
@@ -36,17 +57,15 @@ Their purpose is to identify players currently developed by rival academies.
 
 ---
 
-# Recruitment Process
+## Recruitment Process
 
-## Step 1 - Discovery
+### Step 1 - Discovery
 
 A scout discovers a talented player.
 
 The player enters recruitment databases.
 
----
-
-## Step 2 - Monitoring
+### Step 2 - Monitoring
 
 Scouts gather information.
 
@@ -57,9 +76,7 @@ Examples:
 * Family Situation
 * Development Trend
 
----
-
-## Step 3 - Contact
+### Step 3 - Contact
 
 The club can:
 
@@ -68,9 +85,7 @@ The club can:
 * Invite To Trial
 * Offer Academy Visit
 
----
-
-## Step 4 - Recruitment Battle
+### Step 4 - Recruitment Battle
 
 Multiple clubs compete simultaneously.
 
@@ -81,9 +96,7 @@ The player evaluates:
 * Development Path
 * Playing Time
 
----
-
-## Step 5 - Decision
+### Step 5 - Decision
 
 Player chooses:
 
@@ -93,7 +106,7 @@ Player chooses:
 
 ---
 
-# Interest System
+## Interest System
 
 Every player stores an Interest Score for every club.
 
@@ -116,35 +129,66 @@ Factors:
 
 ---
 
-# Protection System
+## Active Poaching
+
+Scouts can identify talents from rival academies.
+
+Actions:
+
+* Observe Player
+* Contact Family
+* Invite To Trial
+* Offer Scholarship
+* Arrange Facility Tour
+* Meet Agent
+
+Higher recruitment effort increases success chance.
+
+---
+
+## Academy Raids
+
+Large clubs may perform Academy Raids.
+
+Occurs when:
+
+* Golden Generation appears
+* Wonderkid discovered
+* Academy gains major publicity
+
+Examples:
+
+Manchester-sized clubs may attempt to sign:
+
+* Multiple U15 stars
+* Elite U17 prospects
+* Future wonderkids
+
+Manager receives warning notifications.
+
+---
+
+## Protection System
 
 Managers can protect players.
 
-## Development Promise
+### Development Promise
 
 Promise future opportunities.
 
----
-
-## Mentor Programme
+### Mentor Programme
 
 Assign club legends.
 
----
-
-## Family Support
+### Family Support
 
 Maintain strong family relationships.
 
----
-
-## Loyalty Programme
+### Loyalty Programme
 
 Increase attachment to the academy.
 
----
-
-## Homegrown Attachment
+### Homegrown Attachment
 
 Scale:
 
@@ -156,9 +200,35 @@ Higher attachment means:
 * Higher loyalty
 * Easier contract negotiations
 
+Generated from:
+
+* Years at club
+* Friendships
+* Match appearances
+* Academy success
+
 ---
 
-# Recruitment Alerts
+## Wonderkid Protection Status
+
+Elite prospects gain special status.
+
+Requirements:
+
+* Top 1% Potential
+* Academy Star Rating 5★
+
+Benefits:
+
+* Additional loyalty bonuses
+* Exclusive development plans
+* Contract priority
+
+These players become key assets.
+
+---
+
+## Recruitment Alerts
 
 Examples:
 
@@ -180,7 +250,44 @@ Examples:
 
 ---
 
-# Golden Generation Wars
+## Player Decisions
+
+Players evaluate offers differently.
+
+### Ambitious Players
+
+Prefer:
+
+* Bigger clubs
+* Better leagues
+* Elite facilities
+
+### Loyal Players
+
+Prefer:
+
+* Staying home
+* Familiar environment
+* Existing friendships
+
+### Professional Players
+
+Prefer:
+
+* Best development pathway
+* Highest coaching quality
+
+### Financial Players
+
+Prefer:
+
+* Better scholarships
+* Signing bonuses
+* Future contract value
+
+---
+
+## Golden Generation Wars
 
 Golden Generations attract enormous attention.
 
@@ -194,7 +301,39 @@ Elite clubs will actively target these players.
 
 ---
 
-# Compensation System
+## Dynamic Story Events
+
+Examples:
+
+### "Boyhood Fan"
+
+Player rejects larger club.
+
+Reason:
+
+"I want to play for my hometown club."
+
+### "Family Relocation"
+
+Family moves city.
+
+Player becomes easier to recruit.
+
+### "Best Friends"
+
+Two academy players wish to stay together.
+
+Signing one increases chance of signing the other.
+
+### "Agent Pressure"
+
+Agent recommends move to larger club.
+
+Player becomes unsettled.
+
+---
+
+## Compensation System
 
 When a player leaves:
 
@@ -208,7 +347,7 @@ Smaller academies can survive by developing talent.
 
 ---
 
-# Academy Prestige Wars
+## Academy Prestige Wars
 
 Prestige directly impacts recruitment.
 
@@ -222,7 +361,7 @@ Prestige directly impacts recruitment.
 
 ---
 
-# Elite Academy Status
+## Elite Academy Status
 
 At Prestige 90+:
 
@@ -235,7 +374,7 @@ The academy becomes a global destination for talent.
 
 ---
 
-# End Goal
+## End Goal
 
 The greatest challenge is not discovering a wonderkid.
 

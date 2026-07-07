@@ -1,5 +1,4 @@
 import React from 'react';
-import { getDateForWeekAndDay } from '../logic/dateUtils';
 
 const NAV_SECTIONS = [
     {
@@ -49,18 +48,12 @@ const NAV_SECTIONS = [
     }
 ];
 
-const Sidebar = ({ week, season, day, activeView, gameMode, dayPlan, availableViews, unreadCount, onNavigate, onNextWeek, onOpenCalendar, onReturnHome, onSaveGame }) => {
+const Sidebar = ({ activeView, gameMode, availableViews, unreadCount, onNavigate, onOpenCalendar, onReturnHome, onSaveGame }) => {
     const modeLabels = {
         coach: 'Coach Mode',
         founder: 'Founder Mode',
         manager: 'Manager Mode'
     };
-
-    const formattedDate = getDateForWeekAndDay(week, day).toLocaleDateString('en-US', {
-        weekday: 'short',
-        month: 'short',
-        day: 'numeric'
-    });
 
     return (
         <aside id="sidebar">
@@ -120,24 +113,6 @@ const Sidebar = ({ week, season, day, activeView, gameMode, dayPlan, availableVi
                     );
                 })}
             </nav>
-            <div id="game-info">
-                <p style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', fontWeight: 700, marginBottom: '4px' }}>
-                    Season {season}, Matchweek {week}
-                </p>
-                <p style={{ color: 'var(--text-color)', fontSize: '0.85rem', fontWeight: 800, marginBottom: '16px' }}>
-                    📅 {formattedDate}
-                </p>
-                <p style={{ color: 'var(--accent-color)', fontSize: '0.75rem', fontWeight: 800, marginBottom: '4px', textTransform: 'uppercase' }}>
-                    {dayPlan?.name || `Day ${day}`}
-                </p>
-                <p style={{ color: 'var(--text-color)', fontSize: '0.85rem', fontWeight: 800, marginBottom: '8px' }}>
-                    {dayPlan?.focus || 'Weekly Planning'}
-                </p>
-                <p style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', lineHeight: 1.4, marginBottom: '16px' }}>
-                    {dayPlan?.summary}
-                </p>
-                <button onClick={onNextWeek}>Advance Day</button>
-            </div>
         </aside>
     );
 };

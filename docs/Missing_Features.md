@@ -2,16 +2,17 @@
 
 This document compares the current React/Vite app against every Markdown file in `docs/`.
 
-**Status: all 35 feature areas now have a working (MVP-level) implementation.** The sections below describe what was built and what depth is still missing versus the full GDD vision.
+**Status: all 35 feature areas now have a working (MVP-level) implementation.** The sections below describe what was built and what depth is still missing versus the full GDD vision. A handful of documented systems are not yet represented in the code at all and are flagged below.
 
 Docs reviewed:
 
 - `docs/README.md`
 - `docs/Dynasty_Academy_Manager_GDD.md`
-- `docs/Talent Poaching & Academy.md`
 - `docs/#Football Formations Master Guide.md`
 - `docs/# Youth Matches & Competitions.md` (actual filename includes a soccer-ball emoji)
 - `docs/# Talent Poaching & Recruitment.md` (actual filename includes a soccer-ball emoji)
+
+> **Note on duplicate docs:** `docs/Talent Poaching & Academy.md` was merged into `docs/# ⚽ Talent Poaching & Recruitment.md` and removed. The emoji-named file is now the single source of truth for this system.
 
 Key modules:
 
@@ -51,7 +52,7 @@ Key modules:
 - National Youth Cup, Elite Academy Cup (Academy Level 3+), Youth Champions League (Prestige 70+).
 - Per-match development ratings, tactical and mental growth grades, youth goals/appearances.
 - Season-end awards: Best Prospect, Most Improved, Academy Star, Academy Player of the Year, First Team Ready Award.
-- Still missing: manual youth-match tactics/lineups; per-match youth simulation modes (instant only).
+- Still missing: manual youth-match tactics/lineups; per-match youth simulation modes (instant only); regional N/S/E/W divisions with 80-team leagues (current implementation uses a single 8-team round robin per age group).
 
 ## 5. Academy DNA — IMPLEMENTED
 
@@ -96,7 +97,7 @@ Key modules:
 ## 13. Golden Generation System — IMPLEMENTED
 
 - Every intake classified golden/strong/standard with media coverage, prestige bonuses, and legacy entries for golden cohorts.
-- Still missing: explicit "golden generation wars" rival-scout event chain (regular poaching still applies).
+- Still missing: explicit "golden generation wars" rival-scout event chain (regular poaching still applies); named poaching story events (Boyhood Fan, Family Relocation, Best Friends, Agent Pressure).
 
 ## 14. Talent Recruitment And Poaching — IMPLEMENTED
 
@@ -105,6 +106,7 @@ Key modules:
 - Rival clubs enter recruitment battles and can steal targets; escalating alerts (interest → battle → threat → critical).
 - Academy raids by big clubs with training + development compensation and retained sell-on; illegal approaches produce fines.
 - Elite Academy Status at Prestige 90+: self-applications and 50% cheaper actions.
+- Still missing: formal Wonderkid Protection Status assignment for top-1% / 5★ prospects with loyalty bonuses, exclusive development plans, and contract priority (the `protection.wonderkidStatus` field exists but is never activated).
 
 ## 15. Anti-Poaching Protection — IMPLEMENTED
 
@@ -120,7 +122,7 @@ Key modules:
 
 - All ten documented formations with counter relationships; six playing styles; five tactical sliders (Pressing Height, Team Width, Tempo, Pass Risk, Defensive Line); pre-match team talks.
 - Formation-aware lineup selection with out-of-position penalties; DNA synergy indicators.
-- Still missing: per-player role assignments, set-piece prep, custom formation editor.
+- Still missing: per-player role assignments, set-piece prep, custom formation editor (GDD specifies unlocking at Manager Level 5+).
 
 ## 18. Match Engine And Matchday Presentation — IMPLEMENTED
 
@@ -170,6 +172,7 @@ Key modules:
 ## 27. Legacy System And Endgame — IMPLEMENTED
 
 - Hall of Fame (retirements with career thresholds), club records (goals, apps, assists, clean sheets), trophy cabinet, Ballon d'Or winners, preserved golden intakes, season-by-season history, and a Legacy Score.
+- Still missing: Club Museum interactive archive of milestone matches, transfers, and events; dedicated Manager Legacies section with reputation history and personal trophy records.
 
 ## 28. Analytics And Reporting — IMPLEMENTED
 

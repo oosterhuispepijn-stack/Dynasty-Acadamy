@@ -1,17 +1,15 @@
 import React from 'react';
 import { getDateForWeekAndDay } from '../logic/dateUtils';
 
-const Dashboard = ({ club, nextMatch, week, day, dayPlan, onNavigate }) => {
-    const isCoachMode = club.gameMode === 'coach';
-    const coachViews = new Set(['dashboard', 'squad', 'league', 'tactics', 'matchday', 'settings']);
+const Dashboard = ({ club, nextMatch, week, day, dayPlan, tasks, completedTaskIds, recentForm, scoutReportsCount, onNavigate }) => {
     const prospects = club.academy.slice(0, 3);
     const matchDay = nextMatch ? nextMatch.matchDay : 6;
     const daysToMatch = Math.max(0, matchDay - day);
-    const dayActivities = (dayPlan?.activities || [])
-        .filter(activity => !isCoachMode || coachViews.has(activity.view));
-    const tasks = dayActivities.length > 0
-        ? dayActivities
-        : [{ id: 'coach-default', title: 'Match Preparation', description: 'Review the squad and tune attacking style before matchday.', view: 'tactics', action: 'Review Tactics' }];
+    const form = recentForm || [];
+    const formWins = form.filter(r => r === 'W').length;
+    const todaysTasks = tasks || [];
+    const doneCount = todaysTasks.filter(task => completedTaskIds?.has(task.id)).length;
+    const allDone = todaysTasks.length > 0 && doneCount === todaysTasks.length;
 
     const matchDate = getDateForWeekAndDay(week, matchDay);
     const matchDateStr = matchDate.toLocaleDateString('en-US', {
@@ -61,12 +59,14 @@ const Dashboard = ({ club, nextMatch, week, day, dayPlan, onNavigate }) => {
                 <div className="card">
                     <h3>Academy Prestige</h3>
                     <p className="stat-value">{club.prestige}</p>
-                    <p style={{ fontSize: '0.75rem', color: 'var(--success-color)' }}>+4 this month</p>
+                    <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Reputation {club.reputation}</p>
                 </div>
                 <div className="card">
                     <h3>Current Form</h3>
-                    <p className="stat-value">5 Wins</p>
-                    <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Recent First Team Form</p>
+                    <p className="stat-value">{form.length > 0 ? `${formWins}W` : '—'}</p>
+                    <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                        {form.length > 0 ? `Last ${form.length}: ${form.join('-')}` : 'No matches played yet'}
+                    </p>
                 </div>
                 <div className="card">
                     <h3>Next Match</h3>
@@ -75,31 +75,44 @@ const Dashboard = ({ club, nextMatch, week, day, dayPlan, onNavigate }) => {
                 </div>
                 <div className="card">
                     <h3>Scout Reports</h3>
-                    <p className="stat-value">7</p>
-                    <p style={{ fontSize: '0.75rem', color: 'var(--accent-color)' }}>Waiting for review</p>
+                    <p className="stat-value">{scoutReportsCount ?? 0}</p>
+                    <p style={{ fontSize: '0.75rem', color: 'var(--accent-color)' }}>{scoutReportsCount ? 'Waiting for review' : 'None active'}</p>
                 </div>
             </div>
 
             <div className="dashboard-lower-grid">
                 <div className="task-list">
-                    <h3 style={{ fontSize: '1rem', fontWeight: 800, marginBottom: '8px' }}>{dayPlan?.name || 'Monday'} - {dayPlan?.focus || 'Training Centre'}</h3>
-                    <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', lineHeight: 1.5, margin: '0 0 20px' }}>{dayPlan?.summary}</p>
-                    {tasks.map(task => (
-                        <div key={task.id} className="task-item">
-                            <div>
-                                <h4 style={{ margin: 0, fontSize: '1rem' }}>{task.title}</h4>
-                                <p style={{ margin: '4px 0', fontSize: '0.875rem', color: 'var(--text-secondary)' }}>{task.description}</p>
-                                <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--accent-color)', fontWeight: 700, textTransform: 'uppercase' }}>{dayPlan?.focus}</p>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '4px' }}>
+                        <h3 style={{ fontSize: '1rem', fontWeight: 800, margin: 0 }}>{dayPlan?.name || 'Monday'} - {dayPlan?.focus || 'Training Centre'}</h3>
+                        <span style={{ fontSize: '0.75rem', fontWeight: 800, color: allDone ? 'var(--success-color)' : 'var(--accent-color)' }}>
+                            {doneCount}/{todaysTasks.length} done
+                        </span>
+                    </div>
+                    <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', lineHeight: 1.5, margin: '0 0 12px' }}>{dayPlan?.summary}</p>
+                    <p style={{ color: allDone ? 'var(--success-color)' : 'var(--text-secondary)', fontSize: '0.78rem', fontWeight: 700, margin: '0 0 20px' }}>
+                        {allDone ? "✓ Today's tasks are complete - you can advance the day." : "Mandatory: complete today's tasks before you can advance the day."}
+                    </p>
+                    {todaysTasks.map(task => {
+                        const isDone = completedTaskIds?.has(task.id);
+                        return (
+                            <div key={task.id} className="task-item" style={isDone ? { opacity: 0.6 } : undefined}>
+                                <div>
+                                    <h4 style={{ margin: 0, fontSize: '1rem' }}>
+                                        {isDone ? '✓ ' : ''}{task.title}
+                                    </h4>
+                                    <p style={{ margin: '4px 0', fontSize: '0.875rem', color: 'var(--text-secondary)' }}>{task.description}</p>
+                                    <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--accent-color)', fontWeight: 700, textTransform: 'uppercase' }}>{dayPlan?.focus}</p>
+                                </div>
+                                <button
+                                    className="stat-badge"
+                                    style={{ border: 'none', cursor: 'pointer', padding: '8px 16px' }}
+                                    onClick={() => onNavigate(task.view)}
+                                >
+                                    {isDone ? 'Done' : task.action}
+                                </button>
                             </div>
-                            <button
-                                className="stat-badge"
-                                style={{ border: 'none', cursor: 'pointer', padding: '8px 16px' }}
-                                onClick={() => onNavigate(task.view)}
-                            >
-                                {task.action}
-                            </button>
-                        </div>
-                    ))}
+                        );
+                    })}
                 </div>
 
                 <div className="progress-container">

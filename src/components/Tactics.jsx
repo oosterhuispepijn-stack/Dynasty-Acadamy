@@ -14,16 +14,53 @@ const SLIDERS = [
     { key: 'defensiveLine', label: 'Defensive Line', low: 'Low block', high: 'High line' }
 ];
 
-const Tactics = ({ club, dna, squad, tactics, onChange, onDnaChange }) => {
+const strengthBand = (strength) => {
+    if (strength >= 82) return 'Elite';
+    if (strength >= 70) return 'Strong';
+    if (strength >= 58) return 'Average';
+    if (strength >= 46) return 'Below Average';
+    return 'Weak';
+};
+
+const Tactics = ({ club, dna, squad, tactics, opponent, onChange, onDnaChange }) => {
     const bestEleven = [...squad].sort((a, b) => b.skill - a.skill).slice(0, 11);
     const formation = FORMATIONS[tactics.formation] || FORMATIONS['4-3-3'];
     const style = PLAYING_STYLES[tactics.style];
     const dnaFitsFormation = formation.dnaFit?.includes(dna.type);
     const styleFitsDna = style?.requires === dna.type;
+    const opponentStyle = opponent ? PLAYING_STYLES[opponent.tacticalProfile] : null;
 
     return (
         <div>
             <h2>Tactics</h2>
+
+            {opponent && (
+                <div className="card" style={{ marginBottom: '24px', borderColor: 'var(--accent-color)' }}>
+                    <h3 style={{ marginBottom: '4px' }}>🔭 Opponent Analysis — {opponent.name}</h3>
+                    <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '16px' }}>
+                        Your upcoming fixture. Use this to pick a formation and style before Saturday.
+                    </p>
+                    <div style={{ display: 'flex', gap: '32px', flexWrap: 'wrap' }}>
+                        <div>
+                            <p style={{ color: 'var(--text-secondary)', fontSize: '0.7rem', textTransform: 'uppercase', margin: 0 }}>Strength</p>
+                            <p style={{ fontWeight: 800, fontSize: '1.1rem', margin: '4px 0 0' }}>{strengthBand(opponent.strength)} ({opponent.strength})</p>
+                        </div>
+                        <div>
+                            <p style={{ color: 'var(--text-secondary)', fontSize: '0.7rem', textTransform: 'uppercase', margin: 0 }}>League Tier</p>
+                            <p style={{ fontWeight: 800, fontSize: '1.1rem', margin: '4px 0 0' }}>Tier {opponent.tier}</p>
+                        </div>
+                        <div>
+                            <p style={{ color: 'var(--text-secondary)', fontSize: '0.7rem', textTransform: 'uppercase', margin: 0 }}>Preferred Style</p>
+                            <p style={{ fontWeight: 800, fontSize: '1.1rem', margin: '4px 0 0' }}>{opponentStyle?.name || 'Unknown'}</p>
+                        </div>
+                        <div>
+                            <p style={{ color: 'var(--text-secondary)', fontSize: '0.7rem', textTransform: 'uppercase', margin: 0 }}>Reputation</p>
+                            <p style={{ fontWeight: 800, fontSize: '1.1rem', margin: '4px 0 0' }}>{opponent.prestige}</p>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             <div className="grid-container" style={{ marginBottom: '32px' }}>
                 <div className="card">
                     <h3>Best XI Average Rating</h3>

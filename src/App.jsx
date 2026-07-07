@@ -45,10 +45,11 @@ const GAME_MODES = {
   DYNASTY: 'dynasty'
 };
 
-const COACH_MODE_VIEWS = ['dashboard', 'inbox', 'squad', 'league', 'tactics', 'training', 'matchday', 'settings'];
+const COACH_MODE_VIEWS = ['dashboard', 'inbox', 'squad', 'league', 'tactics', 'training', 'matchday', 'analytics', 'settings'];
 const MANAGER_MODE_VIEWS = [
   'dashboard', 'inbox', 'squad', 'tactics', 'training', 'league', 'competitions', 'matchday',
-  'scouting', 'transfers', 'contracts', 'staff', 'finances', 'facilities', 'analytics', 'legacy', 'settings'
+  'academy', 'youth-competitions', 'recruitment', 'scouting', 'transfers', 'contracts', 'staff',
+  'finances', 'facilities', 'analytics', 'legacy', 'settings'
 ];
 
 const getAvailableViews = (gameMode) => {
@@ -100,29 +101,31 @@ const WEEKLY_GAMEPLAY_LOOP = [
     day: 2,
     name: 'Tuesday',
     focus: 'Scouting Day',
-    summary: 'Review reports, observe targets, and line up recruitment moves.',
+    summary: 'Review scout reports, observe potential talent, and invite players to trial sessions.',
     activities: [
       { id: 'scout-reports', title: 'Review Scout Reports', description: 'Send scouts out or shortlist the most interesting targets.', view: 'scouting', action: 'Open Scouting' },
-      { id: 'recruit-battles', title: 'Recruitment Battles', description: 'Push interest on external youth targets before rivals do.', view: 'recruitment', action: 'Open Recruitment' }
+      { id: 'recruit-battles', title: 'Observe & Invite to Trial', description: 'Observe external youth targets and invite the best ones to a trial before rivals move in.', view: 'recruitment', action: 'Open Recruitment' }
     ]
   },
   {
     day: 3,
     name: 'Wednesday',
-    focus: 'Academy Day',
-    summary: 'Youth competitions, age-group progress, and first-team readiness.',
+    focus: 'Academy Review',
+    summary: 'Analyse U13-U15 metrics, check U17 loan updates, and evaluate U19 first-team readiness.',
     activities: [
+      { id: 'academy-progress', title: 'U13-U19 Progress Review', description: 'Check age-group ratings, grades, contracts, and promotion readiness.', view: 'academy', action: 'Open Academy' },
       { id: 'youth-comps', title: 'Youth Competitions', description: 'Check age-group tables, development ratings, and youth cups.', view: 'youth-competitions', action: 'Open Youth' },
-      { id: 'academy-progress', title: 'Promotion Candidates', description: 'Check prospect ratings, contracts, and promotion readiness.', view: 'academy', action: 'Open Academy' }
+      { id: 'loan-updates', title: 'U17 Loan Updates', description: 'Check how loaned-out prospects are developing and send more out.', view: 'transfers', action: 'Open Loans' }
     ]
   },
   {
     day: 4,
     name: 'Thursday',
     focus: 'Tactics Day',
-    summary: 'Prepare formation, playing style, and the match plan.',
+    summary: 'Opponent analysis, formation and role adjustments, and match preparation.',
     activities: [
-      { id: 'opponent-analysis', title: 'Formation & Style', description: 'Pick your formation, playing style, and tactical sliders.', view: 'tactics', action: 'Adjust Tactics' },
+      { id: 'opponent-analysis', title: 'Opponent Analysis', description: 'Scout the upcoming opponent\'s strength and tactical profile.', view: 'tactics', action: 'Analyse Opponent' },
+      { id: 'formation-setup', title: 'Formation & Style', description: 'Pick your formation, playing style, and tactical sliders.', view: 'tactics', action: 'Adjust Tactics' },
       { id: 'match-squad', title: 'Match Squad Check', description: 'Inspect availability, suspensions, and form before matchday.', view: 'squad', action: 'Manage Squad' }
     ]
   },
@@ -141,9 +144,10 @@ const WEEKLY_GAMEPLAY_LOOP = [
     day: 6,
     name: 'Saturday',
     focus: 'Matchday',
-    summary: 'Play the league match and manage the result.',
+    summary: 'First-team fixture, youth team fixtures, and live match management.',
     activities: [
-      { id: 'play-match', title: 'First-Team Fixture', description: 'Play or review the scheduled senior league match.', view: 'matchday', action: 'Go To Matchday' },
+      { id: 'play-match', title: 'First-Team Fixture', description: 'Play or review the scheduled senior league or cup match.', view: 'matchday', action: 'Go To Matchday' },
+      { id: 'youth-fixtures', title: 'Youth Team Fixtures', description: 'Check how your age groups got on this week.', view: 'youth-competitions', action: 'Open Youth' },
       { id: 'league-table', title: 'League Context', description: 'Check fixtures, results, and the table around the match.', view: 'league', action: 'Open League' }
     ]
   },
@@ -160,6 +164,29 @@ const WEEKLY_GAMEPLAY_LOOP = [
 ];
 
 const getDayPlan = (day) => WEEKLY_GAMEPLAY_LOOP.find(item => item.day === day) || WEEKLY_GAMEPLAY_LOOP[0];
+
+const FALLBACK_TASK = { id: 'coach-default', title: 'Match Preparation', description: 'Review the squad and tune attacking style before matchday.', view: 'tactics', action: 'Review Tactics' };
+
+// The mandatory task list for a given day, filtered to whatever the current
+// game mode can actually reach. Falls back to a single default task so a
+// restricted mode is never left with nothing to do (and nothing to block on).
+const getEffectiveTasksForDay = (day, gameMode) => {
+  const plan = getDayPlan(day);
+  const rawActivities = plan?.activities || [];
+  const availableViewsForMode = getAvailableViews(gameMode);
+  const filtered = availableViewsForMode
+    ? rawActivities.filter(activity => availableViewsForMode.includes(activity.view))
+    : rawActivities;
+  return filtered.length > 0 ? filtered : [FALLBACK_TASK];
+};
+
+// A task is satisfied the moment you visit the screen it points to, so
+// starting a new day on a screen that's already today's task doesn't force
+// a redundant click.
+const initialCompletedTaskIds = (day, gameMode, currentView) => {
+  const tasks = getEffectiveTasksForDay(day, gameMode);
+  return new Set(tasks.filter(task => task.view === currentView).map(task => task.id));
+};
 
 const defaultNewSaveForm = {
   slotName: 'New Dynasty',
@@ -220,6 +247,7 @@ function App() {
   const [scoutReports, setScoutReports] = useState([]);
   const [transferTargets, setTransferTargets] = useState([]);
   const [lastMatchReport, setLastMatchReport] = useState(null);
+  const [completedTaskIds, setCompletedTaskIds] = useState(() => new Set());
   const [transferMessage, setTransferMessage] = useState('');
   const [contractMessage, setContractMessage] = useState('');
   const [recruitMessage, setRecruitMessage] = useState('');
@@ -412,6 +440,7 @@ function App() {
     setActiveSaveId(null);
     setSaveMessage('');
     setSettings(createDefaultSettings(gameMode));
+    setCompletedTaskIds(initialCompletedTaskIds(1, gameMode, 'dashboard'));
     setWorld(newWorld);
     setClub({
       name: clubName,
@@ -526,14 +555,16 @@ function App() {
       setDay(saveData.day ?? 1);
       const migrated = migrateGameState(saveData.club, saveData.world);
       const loadedGameMode = migrated.club?.gameMode || GAME_MODES.DYNASTY;
-      const loadedView = saveData.view ?? 'dashboard';
-      setView(getSafeView(loadedView, loadedGameMode));
+      const loadedDay = saveData.day ?? 1;
+      const loadedView = getSafeView(saveData.view ?? 'dashboard', loadedGameMode);
+      setView(loadedView);
       setSelectedPlayer(null);
       setPlayerIdCounter(saveData.playerIdCounter ?? 1);
       setShowCalendarModal(false);
       setScoutReports(saveData.scoutReports ?? []);
       setTransferTargets(saveData.transferTargets ?? []);
       setLastMatchReport(null);
+      setCompletedTaskIds(initialCompletedTaskIds(loadedDay, loadedGameMode, loadedView));
       setSettings(saveData.settings ?? {
         ...createDefaultSettings(loadedGameMode)
       });
@@ -589,12 +620,14 @@ function App() {
   }, [club, world, week, season, playerIdCounter, settings, schedule, generateSchedule]);
 
   const advanceDay = () => {
+    const nextDay = day >= 7 ? 1 : day + 1;
     if (day >= 7) {
       setDay(1);
       advanceWeek();
     } else {
       setDay(prev => prev + 1);
     }
+    setCompletedTaskIds(initialCompletedTaskIds(nextDay, club.gameMode, view));
   };
 
   const promotePlayer = (playerId) => {
@@ -740,7 +773,7 @@ function App() {
       bestPlayer
     });
 
-    if (settings.autoAdvanceAfterMatch) {
+    if (settings.autoAdvanceAfterMatch && allTodaysTasksComplete) {
       autosavePendingRef.current = true;
       advanceDay();
     }
@@ -768,6 +801,7 @@ function App() {
   };
 
   const handleAdvanceDay = () => {
+    if (!allTodaysTasksComplete) return;
     autosavePendingRef.current = true;
     advanceDay();
     setSaveMessage('');
@@ -786,7 +820,20 @@ function App() {
     if (targetView === 'inbox') {
       setWorld(prev => ({ ...prev, inbox: (prev.inbox || []).map(i => ({ ...i, read: true })) }));
     }
-    setView(getSafeView(targetView, club.gameMode));
+    const safeView = getSafeView(targetView, club.gameMode);
+    setView(safeView);
+
+    // Visiting today's designated screen satisfies that day's mandatory task.
+    const matchingTaskIds = getEffectiveTasksForDay(day, club.gameMode)
+      .filter(task => task.view === safeView)
+      .map(task => task.id);
+    if (matchingTaskIds.length > 0) {
+      setCompletedTaskIds(prev => {
+        const next = new Set(prev);
+        matchingTaskIds.forEach(id => next.add(id));
+        return next;
+      });
+    }
   };
 
   const addScoutTarget = (playerId) => {
@@ -1089,6 +1136,8 @@ function App() {
 
   const currentWeekMatch = getPlayerMatchForWeek(week);
   const currentDayPlan = getDayPlan(day);
+  const todaysTasks = getEffectiveTasksForDay(day, club.gameMode);
+  const allTodaysTasksComplete = todaysTasks.every(task => completedTaskIds.has(task.id));
   const unreadInbox = (world.inbox || []).filter(i => !i.read).length;
   const financesPreview = computeWeeklyFinances(club, world, { incomeMultiplier: difficultyConfig(world).income });
 
@@ -1105,6 +1154,24 @@ function App() {
       awayGoals: match ? match.awayGoals : null
     };
   });
+
+  // Thursday's "Opponent Analysis" activity in Tactics.
+  const upcomingOpponentClub = currentWeekMatch && !currentWeekMatch.played
+    ? world.aiClubs.find(c => c.name === currentWeekMatch.opponent)
+    : null;
+
+  // Real recent-form data for the Dashboard (most recent result first).
+  const recentForm = playerSchedule
+    .filter(m => m.played && m.result)
+    .slice(-5)
+    .reverse()
+    .map(m => {
+      const ourGoals = m.isHome ? m.homeGoals : m.awayGoals;
+      const theirGoals = m.isHome ? m.awayGoals : m.homeGoals;
+      if (ourGoals > theirGoals) return 'W';
+      if (ourGoals < theirGoals) return 'L';
+      return 'D';
+    });
 
   if (!gameStarted) {
     const latestSave = savedGames.length > 0
@@ -1243,16 +1310,11 @@ function App() {
   return (
     <div id="app">
       <Sidebar
-        week={week}
-        season={season}
-        day={day}
         activeView={view}
         gameMode={club.gameMode}
-        dayPlan={currentDayPlan}
         availableViews={getAvailableViews(club.gameMode)}
         unreadCount={unreadInbox}
         onNavigate={navigateToView}
-        onNextWeek={handleAdvanceDay}
         onOpenCalendar={() => setShowCalendarModal(true)}
         onReturnHome={returnHome}
         onSaveGame={() => saveGame()}
@@ -1270,7 +1332,14 @@ function App() {
             </div>
           </div>
             <div className="topbar-actions">
-                <button className="topbar-button" onClick={handleAdvanceDay}>Advance Day</button>
+                <button
+                  className="topbar-button"
+                  onClick={handleAdvanceDay}
+                  disabled={!allTodaysTasksComplete}
+                  title={allTodaysTasksComplete ? undefined : `Complete today's tasks first (${todaysTasks.filter(t => !completedTaskIds.has(t.id)).length} remaining)`}
+                >
+                  Advance Day
+                </button>
                 <div className="budget-badge">
                   <span>Budget</span>
                   <strong>${club.balance.toLocaleString()}</strong>
@@ -1278,7 +1347,7 @@ function App() {
             </div>
         </header>
 
-        {view === 'dashboard' && <Dashboard club={club} nextMatch={currentWeekMatch} week={week} day={day} dayPlan={currentDayPlan} onNavigate={navigateToView} />}
+        {view === 'dashboard' && <Dashboard club={club} nextMatch={currentWeekMatch} week={week} day={day} dayPlan={currentDayPlan} tasks={todaysTasks} completedTaskIds={completedTaskIds} recentForm={recentForm} scoutReportsCount={scoutReports.length} onNavigate={navigateToView} />}
         {view === 'inbox' && <Inbox inbox={world.inbox} onAction={handleInboxAction} />}
         {view === 'squad' && <Squad squad={club.squad} onPlayerClick={setSelectedPlayer} />}
         {view === 'academy' && <Academy academy={club.academy} onPlayerClick={setSelectedPlayer} onPromote={promotePlayer} />}
@@ -1297,7 +1366,7 @@ function App() {
         {view === 'league' && <League schedule={schedule} clubName={club.name} currentWeek={week} leagueName={LEAGUE_TIERS[world.playerTier - 1].name} />}
         {view === 'competitions' && <Competitions world={world} clubName={club.name} />}
         {view === 'scouting' && <Scouting reports={scoutReports} onGenerateReports={generateScoutReports} onShortlist={addScoutTarget} transferTargets={transferTargets} />}
-        {view === 'tactics' && <Tactics club={club} dna={club.dna} squad={club.squad} tactics={club.tactics || DEFAULT_TACTICS} onChange={updateTactics} onDnaChange={updateDna} />}
+        {view === 'tactics' && <Tactics club={club} dna={club.dna} squad={club.squad} tactics={club.tactics || DEFAULT_TACTICS} opponent={upcomingOpponentClub} onChange={updateTactics} onDnaChange={updateDna} />}
         {view === 'training' && (
           <Training
             club={club}

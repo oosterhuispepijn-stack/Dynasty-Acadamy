@@ -1,5 +1,25 @@
 // Shared game-design constants derived from the docs in docs/.
 
+// The 7-day weekly gameplay loop (GDD section 4). `day` is 1=Monday...7=Sunday,
+// matching both the app's own day counter and JS Date.getDay() once Sunday (0) is
+// remapped to 7.
+export const WEEKLY_FOCUS = [
+    { day: 1, name: 'Monday', focus: 'Training Centre', icon: '🏋️' },
+    { day: 2, name: 'Tuesday', focus: 'Scouting Day', icon: '🔭' },
+    { day: 3, name: 'Wednesday', focus: 'Academy Review', icon: '🏫' },
+    { day: 4, name: 'Thursday', focus: 'Tactics Day', icon: '📋' },
+    { day: 5, name: 'Friday', focus: 'Club Day', icon: '🏟️' },
+    { day: 6, name: 'Saturday', focus: 'Matchday', icon: '⚽' },
+    { day: 7, name: 'Sunday', focus: 'Weekly Report', icon: '📊' }
+];
+
+export const gameDayFromDate = (date) => {
+    const jsDay = date.getDay(); // 0=Sun...6=Sat
+    return jsDay === 0 ? 7 : jsDay;
+};
+
+export const focusForDay = (day) => WEEKLY_FOCUS.find(entry => entry.day === day) || WEEKLY_FOCUS[0];
+
 export const FORMATIONS = {
     '4-3-3': { DEF: 4, MID: 3, FWD: 3, counters: ['4-4-2', '4-5-1'], dnaFit: ['technique', 'pace'] },
     '4-2-3-1': { DEF: 4, MID: 5, FWD: 1, counters: ['4-3-3', '3-4-3'], dnaFit: ['creativity', 'technique'] },

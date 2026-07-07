@@ -255,37 +255,6 @@ body {
   font-weight: 600;
 }
 
-#game-info {
-  margin-top: auto;
-  background: rgba(255, 255, 255, 0.03);
-  padding: 24px;
-  border-radius: var(--border-radius);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-}
-
-#game-info p {
-  margin: 4px 0;
-  font-size: 0.8rem;
-}
-
-#game-info button {
-  width: 100%;
-  padding: 14px;
-  background-color: var(--accent-color);
-  border: none;
-  color: #0a0e17;
-  font-weight: 700;
-  cursor: pointer;
-  border-radius: 14px;
-  margin-top: 20px;
-  transition: all 0.2s;
-}
-
-#game-info button:hover {
-  filter: brightness(1.1);
-  transform: translateY(-2px);
-}
-
 #main-content {
   padding: 40px;
   overflow-y: auto;
@@ -330,6 +299,17 @@ body {
 .topbar-button:hover {
   border-color: var(--accent-color);
   transform: translateY(-2px);
+}
+
+.topbar-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+  transform: none;
+}
+
+.topbar-button:disabled:hover {
+  border-color: rgba(255, 255, 255, 0.05);
+  transform: none;
 }
 
 .topbar-button.accent {
@@ -636,6 +616,18 @@ tr:hover td {
   flex: 1;
   font: inherit;
   padding: 12px 14px;
+}
+
+/* Native <select> popups ignore the semi-transparent background above and
+   render on the OS's own (usually white) surface, so the light theme text
+   becomes unreadable unless the select and its options get a solid color. */
+select.text-input {
+  background-color: var(--card-color);
+}
+
+select.text-input option {
+  background-color: var(--card-color);
+  color: var(--text-color);
 }
 
 input[type="range"] {

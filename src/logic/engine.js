@@ -190,7 +190,8 @@ export function processWeeklyTick({ club, world, week, season, playerIdCounter, 
             };
         });
     }
-    if (week % 4 === 2) inbox.push(generatePressConference(week, season));
+    // Friday's "Club Day" always includes a press conference (GDD weekly loop).
+    inbox.push(generatePressConference(week, season));
 
     // 7. Transfer market activity.
     const offers = generateIncomingOffers(nextClub, nextWorld, week);
