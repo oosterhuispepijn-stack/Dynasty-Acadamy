@@ -176,11 +176,11 @@ body {
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 12px;
   color: var(--text-color);
-  cursor: pointer;
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 6px;
-  padding: 16px;
-  text-align: left;
+  align-items: center;
+  padding: 8px;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
@@ -189,21 +189,57 @@ body {
 .save-slot:hover {
   background: rgba(6, 182, 212, 0.06);
   border-color: var(--accent-color);
-  transform: translateY(-2px);
   box-shadow: 0 6px 16px rgba(6, 182, 212, 0.15);
 }
 
-.save-slot:active {
-  transform: translateY(0) scale(0.98);
+.save-slot-load {
+  background: transparent;
+  border: 0;
+  color: var(--text-color);
+  cursor: pointer;
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px;
+  text-align: left;
 }
 
-.save-slot strong {
+.save-slot-load:hover strong {
+  color: var(--accent-color);
+}
+
+.save-slot-load:active {
+  transform: scale(0.99);
+}
+
+.save-slot-load strong {
   font-size: 1rem;
 }
 
-.save-slot span,
-.save-slot small {
+.save-slot-load span,
+.save-slot-load small {
   color: var(--text-secondary);
+}
+
+.save-delete-button {
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  border-radius: 10px;
+  color: #fecaca;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 800;
+  padding: 10px 12px;
+}
+
+.save-delete-button:hover {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: rgba(239, 68, 68, 0.65);
+}
+
+.save-delete-button:active {
+  transform: scale(0.96);
 }
 
 .setup-grid {
@@ -979,6 +1015,14 @@ input[type="checkbox"] {
 
   .setup-grid {
     grid-template-columns: 1fr;
+  }
+
+  .save-slot {
+    grid-template-columns: 1fr;
+  }
+
+  .save-delete-button {
+    justify-self: stretch;
   }
 
   .topbar {

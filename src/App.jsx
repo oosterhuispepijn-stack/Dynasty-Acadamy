@@ -26,14 +26,16 @@ import CalendarModal from './components/CalendarModal';
 import { generateRandomPlayer, isDefender, isGoalkeeper, marketValue, wageDemand } from './logic/player';
 import { MatchEngine } from './logic/match';
 import { createWorld, migrateGameState, processWeeklyTick, processSeasonEnd, applyInboxAction, difficultyConfig } from './logic/engine';
-import { teamsForTier, clubStrength, tableFromSchedule, sortTable } from './logic/league';
-import { LEAGUE_TIERS, ACADEMY_LEVELS, DIFFICULTIES, DNA_TYPES, DEFAULT_TACTICS, PLAYING_STYLES, FORMATIONS } from './logic/constants';
-import { evaluateBid, playerAcceptsMove, evaluateContractOffer, canLoanOut, loanDestination, isTransferWindowOpen } from './logic/transfers';
+import { teamsForTier, clubStrength, tableFromSchedule, sortTable, cupRoundThisWeek, playerCupTie, simulateCupRound } from './logic/league';
+import { LEAGUE_TIERS, ACADEMY_LEVELS, DIFFICULTIES, DNA_TYPES, DEFAULT_TACTICS, PLAYING_STYLES, FORMATIONS, defaultYouthTactics, defaultFacilities as createDefaultFacilities } from './logic/constants';
+import { evaluateBid, playerAcceptsMove, evaluateContractOffer, canLoanOut, loanDestination, isTransferWindowOpen, settlingInMorale } from './logic/transfers';
 import { createRecruitmentTarget, applyRecruitAction, applyProtectionAction, canRecruitExternally } from './logic/recruitment';
-import { computeWeeklyFinances, boardConfidenceDelta } from './logic/economy';
+import { computeWeeklyFinances, boardConfidenceDelta, stadiumExpansionCost, stadiumExpansionSeats } from './logic/economy';
 import { scoutRevealLevel, hasStaff, staffTraitBonus } from './logic/staff';
 import { lineupSize, remapLineupForFormation } from './logic/lineup';
+import { previewYouthFixture, splitAcademyByAgeGroup } from './logic/youth';
 import { getDateForWeekAndDay } from './logic/dateUtils';
+import { makeInboxItem } from './logic/events';
 import { pick } from './logic/rng';
 import './App.css';
 
@@ -54,6 +56,12 @@ const MANAGER_MODE_VIEWS = [
   'finances', 'facilities', 'analytics', 'legacy', 'settings'
 ];
 
+const ALL_VIEWS = [
+  'dashboard', 'inbox', 'squad', 'league', 'tactics', 'training', 'matchday', 'analytics', 'settings',
+  'competitions', 'academy', 'youth-competitions', 'recruitment', 'scouting', 'transfers', 'contracts',
+  'staff', 'finances', 'facilities', 'legacy'
+];
+
 const getAvailableViews = (gameMode) => {
   if (gameMode === GAME_MODES.COACH) return COACH_MODE_VIEWS;
   if (gameMode === GAME_MODES.MANAGER) return MANAGER_MODE_VIEWS;
@@ -61,6 +69,7 @@ const getAvailableViews = (gameMode) => {
 };
 
 const getSafeView = (targetView, gameMode) => {
+  if (!ALL_VIEWS.includes(targetView)) return 'dashboard';
   const availableViews = getAvailableViews(gameMode);
   if (!availableViews || availableViews.includes(targetView)) return targetView;
   return 'dashboard';
@@ -78,13 +87,6 @@ const createDefaultSettings = (gameMode = GAME_MODES.DYNASTY) => ({
   youthFocus: gameMode !== GAME_MODES.FOUNDER,
   compactTables: false,
   hardcoreRules: gameMode === GAME_MODES.FOUNDER
-});
-
-const createDefaultFacilities = () => ({
-  trainingGround: 1,
-  youthCampus: 1,
-  medicalCenter: 1,
-  dataHub: 1
 });
 
 const WEEKLY_GAMEPLAY_LOOP = [
@@ -285,10 +287,12 @@ function App() {
       coach: { name: "Elena Rodriguez", skill: 82, wage: 8000 },
     },
     tactics: { ...DEFAULT_TACTICS },
+    youthTactics: defaultYouthTactics(),
     dna: {
       academyFocus: 80,
       attackingStyle: 65,
-      type: 'technique'
+      type: 'technique',
+      secondaryTypes: []
     }
   });
   const [schedule, setSchedule] = useState([]);
@@ -480,10 +484,12 @@ function App() {
       facilities: createDefaultFacilities(),
       staff: startingStaff,
       tactics: { ...DEFAULT_TACTICS, tempo: Number(newSaveForm.attackingStyle) || 65 },
+      youthTactics: defaultYouthTactics(),
       dna: {
         academyFocus: isFounderMode ? 45 : Number(newSaveForm.academyFocus) || defaultNewSaveForm.academyFocus,
         attackingStyle: Number(newSaveForm.attackingStyle) || defaultNewSaveForm.attackingStyle,
-        type: newSaveForm.dnaType || 'technique'
+        type: newSaveForm.dnaType || 'technique',
+        secondaryTypes: []
       }
     });
     generateSchedule(1, clubName, newWorld);
@@ -523,7 +529,12 @@ function App() {
       ...savedGames.filter(save => save.id !== saveId)
     ];
 
-    localStorage.setItem(SAVE_LIST_KEY, JSON.stringify(nextSavedGames));
+    try {
+      localStorage.setItem(SAVE_LIST_KEY, JSON.stringify(nextSavedGames));
+    } catch {
+      setSaveMessage('Save failed: storage is full. Delete an old save and try again.');
+      return;
+    }
     setSavedGames(nextSavedGames);
     setActiveSaveId(saveId);
     setSaveMessage(`${messagePrefix} ${slotName}`);
@@ -589,6 +600,27 @@ function App() {
     }
   };
 
+  const deleteSavedGame = (saveId) => {
+    const saveRecord = savedGames.find(save => save.id === saveId);
+    if (!saveRecord) return;
+
+    const saveName = saveRecord.slotName || saveRecord.clubName || saveRecord.data?.club?.name || 'this save';
+    const confirmed = window.confirm(`Delete "${saveName}"? This cannot be undone.`);
+    if (!confirmed) return;
+
+    const nextSavedGames = savedGames.filter(save => save.id !== saveId);
+    localStorage.setItem(SAVE_LIST_KEY, JSON.stringify(nextSavedGames));
+    setSavedGames(nextSavedGames);
+
+    if (activeSaveId === saveId) {
+      setActiveSaveId(null);
+    }
+
+    if (nextSavedGames.length === 0) {
+      setHomeMode('menu');
+    }
+  };
+
   const continueLatestSave = () => {
     if (savedGames.length === 0) return;
     const latestSave = [...savedGames].sort((a, b) => new Date(b.savedAt) - new Date(a.savedAt))[0];
@@ -597,7 +629,7 @@ function App() {
 
   const calculateWageBill = useCallback(() => {
     const squadWages = club.squad.reduce((sum, p) => sum + p.contract.wage, 0);
-    const staffWages = Object.values(club.staff).reduce((sum, s) => sum + (s.wage || 0), 0)
+    const staffWages = Object.values(club.staff || {}).reduce((sum, s) => sum + (s.wage || 0), 0)
       + (club.staffList || []).reduce((sum, s) => sum + (s.wage || 0), 0);
     return squadWages + staffWages;
   }, [club]);
@@ -674,7 +706,161 @@ function App() {
     setShowCompareModal(false);
   };
 
+  const getPlayerCupMatchForWeek = (weekNum) => {
+    const dueCup = cupRoundThisWeek(weekNum)
+      .map(({ cupId, roundIndex }) => {
+        const cup = world.cups?.[cupId];
+        if (!cup || cup.roundIndex !== roundIndex) return null;
+        const tie = playerCupTie(cup, club.name);
+        return tie ? { ...tie, cup } : null;
+      })
+      .find(Boolean);
+    if (!dueCup) return null;
+    return {
+      competition: dueCup.cupName,
+      cupId: dueCup.cupId,
+      roundName: dueCup.roundName,
+      matchDay: dueCup.matchDay,
+      opponent: dueCup.opponent,
+      home: dueCup.home ? club.name : dueCup.opponent,
+      away: dueCup.home ? dueCup.opponent : club.name,
+      played: false,
+      isCup: true
+    };
+  };
+
   const playMatchday = () => {
+    const cupMatch = getPlayerCupMatchForWeek(week);
+    if (cupMatch) {
+      if (day < cupMatch.matchDay) {
+        return {
+          ok: false,
+          message: `The ${cupMatch.competition} tie is scheduled for ${getDateForWeekAndDay(week, cupMatch.matchDay)}. Please advance the day first.`
+        };
+      }
+
+      const cup = world.cups?.[cupMatch.cupId];
+      if (!cup || cup.winner) {
+        return { ok: false, message: 'This cup tie is no longer available.' };
+      }
+
+      const opponentName = cupMatch.opponent;
+      const opponentClub = world.aiClubs.find(c => c.name === opponentName);
+      const opponentStrength = opponentClub?.strength ?? 60;
+      const rivalSquad = Array(14).fill(null).map((_, i) =>
+        generateRandomPlayer(-(i + 1), 20, 32, false, { qualityBonus: opponentStrength - 60 })
+      );
+      const opponentTactics = {
+        ...DEFAULT_TACTICS,
+        formation: pick(Object.keys(FORMATIONS)),
+        style: opponentClub?.tacticalProfile && PLAYING_STYLES[opponentClub.tacticalProfile] ? opponentClub.tacticalProfile : 'possession'
+      };
+
+      const isPlayerHome = cupMatch.home === club.name;
+      const playerTeam = { name: club.name, squad: club.squad, tactics: club.tactics };
+      const rivalTeam = { name: opponentName, squad: rivalSquad, tactics: opponentTactics };
+      const homeTeamObj = isPlayerHome ? playerTeam : rivalTeam;
+      const awayTeamObj = isPlayerHome ? rivalTeam : playerTeam;
+
+      const config = difficultyConfig(world);
+      const injuryTraitDiscount = Math.max(0.5, 1 - staffTraitBonus(club, 'sportsScientist', 'injury') * 0.05);
+      let result = null;
+      const outcome = simulateCupRound(cup, world, club, null, () => {
+        result = MatchEngine.simulate(homeTeamObj, awayTeamObj, { injuryMultiplier: config.injury * injuryTraitDiscount, bigMatch: true });
+        return result;
+      });
+      if (!result || !outcome.playerTie) {
+        return { ok: false, message: 'Could not play this cup tie.' };
+      }
+
+      const isWinner = outcome.playerTie.won;
+      const isDraw = result.result === 'D';
+      const ourCleanSheet = isPlayerHome ? result.homeCleanSheet : result.awayCleanSheet;
+
+      setClub(prev => {
+        const newSquad = prev.squad.map(p => {
+          if (!result.playedPlayers.includes(p.id)) return p;
+          const goalsInMatch = result.scorers.filter(id => id === p.id).length;
+          const assistsInMatch = result.assists.filter(id => id === p.id).length;
+          const cardsForPlayer = result.cards.filter(c => c.playerId === p.id);
+          const injuryForPlayer = result.injuries.find(i => i.playerId === p.id);
+          const rating = result.ratings[p.id] || 6;
+          const apps = p.stats.appearances;
+          const newAvg = Math.round((((p.stats.avgRating || 0) * apps) + rating) / (apps + 1) * 10) / 10;
+          const redCard = cardsForPlayer.some(c => c.card === 'red');
+          return {
+            ...p,
+            form: Math.max(1, Math.min(100, p.form + (isWinner ? 5 : isDraw ? 1 : -3))),
+            morale: Math.max(5, Math.min(100, (p.morale ?? 75) + (isWinner ? 3 : isDraw ? 0 : -3))),
+            fitness: Math.max(20, (p.fitness ?? 100) - 12),
+            suspension: redCard ? 1 : p.suspension,
+            injury: injuryForPlayer ? { type: injuryForPlayer.type, weeksOut: injuryForPlayer.weeksOut } : p.injury,
+            stats: {
+              ...p.stats,
+              appearances: apps + 1,
+              goals: p.stats.goals + goalsInMatch,
+              assists: (p.stats.assists || 0) + assistsInMatch,
+              cleanSheets: (p.stats.cleanSheets || 0) + ((ourCleanSheet && (isGoalkeeper(p.position) || isDefender(p.position))) ? 1 : 0),
+              yellowCards: (p.stats.yellowCards || 0) + cardsForPlayer.filter(c => c.card === 'yellow').length,
+              redCards: (p.stats.redCards || 0) + (redCard ? 1 : 0),
+              avgRating: newAvg
+            }
+          };
+        });
+
+        return {
+          ...prev,
+          squad: newSquad,
+          balance: prev.balance + outcome.prize,
+          prestige: outcome.cup.winner === prev.name ? Math.min(100, (prev.prestige || 0) + 4) : prev.prestige,
+          reputation: Math.max(1, Math.min(100, prev.reputation + (isWinner ? 1 : -1)))
+        };
+      });
+
+      const text = `${outcome.roundName}: ${outcome.playerTie.home ? club.name : opponentName} ${outcome.playerTie.score} ${outcome.playerTie.home ? opponentName : club.name}${outcome.playerTie.penalties ? ' (pens)' : ''} - ${isWinner ? 'THROUGH!' : 'eliminated'}${isWinner && outcome.prize ? ` (+$${outcome.prize.toLocaleString()})` : ''}`;
+      setWorld(prev => ({
+        ...prev,
+        cups: { ...prev.cups, [cupMatch.cupId]: outcome.cup },
+        legacy: outcome.cup.winner === club.name
+          ? { ...prev.legacy, trophies: [...prev.legacy.trophies, { name: outcome.cup.name, season }] }
+          : prev.legacy,
+        inbox: [
+          makeInboxItem(week, season, 'result', outcome.cup.name, text),
+          ...(outcome.cup.winner === club.name ? [makeInboxItem(week, season, 'award', `🏆 ${outcome.cup.name} WINNERS!`, `You lifted the ${outcome.cup.name}! Prestige +4.`)] : []),
+          ...(prev.inbox || [])
+        ].slice(0, 120)
+      }));
+
+      const ourRatings = Object.entries(result.ratings)
+        .filter(([id]) => club.squad.some(p => p.id === Number(id)))
+        .sort((a, b) => b[1] - a[1]);
+      const bestPlayer = ourRatings.length
+        ? { name: club.squad.find(p => p.id === Number(ourRatings[0][0]))?.name, rating: ourRatings[0][1] }
+        : null;
+
+      setLastMatchReport({
+        homeName: cupMatch.home,
+        awayName: cupMatch.away,
+        homeGoals: result.homeGoals,
+        awayGoals: result.awayGoals,
+        events: result.events,
+        stats: result.stats,
+        momentum: result.momentum,
+        bestPlayer,
+        competition: outcome.cup.name
+      });
+
+      if (settings.autoAdvanceAfterMatch && allTodaysTasksComplete) {
+        autosavePendingRef.current = true;
+        advanceDay();
+      }
+
+      return {
+        ok: true,
+        message: `${outcome.cup.name}: ${cupMatch.home} ${result.homeGoals} - ${result.awayGoals} ${cupMatch.away}${outcome.playerTie.penalties ? ' (pens)' : ''}`
+      };
+    }
+
     const currentWeekSchedule = schedule.find(m => m.week === week);
     if (!currentWeekSchedule) {
       return { ok: false, message: 'No match scheduled this week.' };
@@ -698,8 +884,8 @@ function App() {
     const opponentName = playerMatch.home === club.name ? playerMatch.away : playerMatch.home;
     const opponentClub = world.aiClubs.find(c => c.name === opponentName);
     const opponentStrength = opponentClub?.strength ?? 60;
-    const rivalSquad = Array(14).fill(null).map(() =>
-      generateRandomPlayer(0, 20, 32, false, { qualityBonus: opponentStrength - 60 })
+    const rivalSquad = Array(14).fill(null).map((_, i) =>
+      generateRandomPlayer(-(i + 1), 20, 32, false, { qualityBonus: opponentStrength - 60 })
     );
     const opponentTactics = {
       ...DEFAULT_TACTICS,
@@ -904,7 +1090,7 @@ function App() {
     setClub(prev => ({
       ...prev,
       balance: prev.balance - amount,
-      squad: [...prev.squad, { ...target, contract: { ...target.contract, wage: wageOffer, years: 3, type: 'professional' } }]
+      squad: [...prev.squad, { ...target, morale: settlingInMorale(target), contract: { ...target.contract, wage: wageOffer, years: 3, type: 'professional' } }]
     }));
     setTransferTargets(prev => prev.filter(p => p.id !== playerId));
     setTransferMessage(`${target.name} signs for $${amount.toLocaleString()} on $${wageOffer.toLocaleString()}/week!`);
@@ -948,7 +1134,7 @@ function App() {
       setClub(prev => ({
         ...prev,
         balance: prev.balance - offer.askingPrice,
-        squad: [...prev.squad, offer.player]
+        squad: [...prev.squad, { ...offer.player, morale: settlingInMorale(offer.player) }]
       }));
       setTransferMessage(`${offer.player.name} signed via his agent for $${offer.askingPrice.toLocaleString()}.`);
     }
@@ -1092,8 +1278,8 @@ function App() {
   };
 
   const expandStadium = () => {
-    const cost = Math.round(club.stadium.capacity * 180 + 250000);
-    const seats = Math.min(8000, Math.max(1000, Math.round(club.stadium.capacity * 0.4)));
+    const cost = stadiumExpansionCost(club.stadium.capacity);
+    const seats = stadiumExpansionSeats(club.stadium.capacity);
     if (club.balance < cost || world.stadiumUpgrade) return;
     setClub(prev => ({ ...prev, balance: prev.balance - cost }));
     setWorld(prev => ({ ...prev, stadiumUpgrade: { seats, weeksLeft: 8 } }));
@@ -1125,6 +1311,33 @@ function App() {
       ...prev,
       dna: { ...prev.dna, [field]: value }
     }));
+  };
+
+  // ---------- Youth tactics ----------
+
+  const updateYouthTactics = (groupId, field, value) => {
+    setClub(prev => {
+      const groupTactics = prev.youthTactics?.[groupId] || { formation: '4-3-3', lineup: [] };
+      if (field === 'formation') {
+        const hadManualLineup = Array.isArray(groupTactics.lineup) && groupTactics.lineup.length === lineupSize(groupTactics.formation) && groupTactics.lineup.some(id => id !== null);
+        const squad = splitAcademyByAgeGroup(prev.academy)[groupId.toUpperCase()] || [];
+        const nextLineup = hadManualLineup
+          ? remapLineupForFormation(groupTactics.lineup, groupTactics.formation, value, squad)
+          : [];
+        return { ...prev, youthTactics: { ...prev.youthTactics, [groupId]: { ...groupTactics, formation: value, lineup: nextLineup } } };
+      }
+      return { ...prev, youthTactics: { ...prev.youthTactics, [groupId]: { ...groupTactics, [field]: value } } };
+    });
+  };
+
+  // Watches this week's fixture for one youth age group in full/highlights
+  // mode; the result is cached in world.youth so the weekly tick reuses it.
+  const previewYouthMatch = (groupId) => {
+    const result = previewYouthFixture(groupId, club.academy, world.youth, week, club.youthTactics || {});
+    if (!result.error) {
+      setWorld(prev => ({ ...prev, youth: result.youth }));
+    }
+    return result;
   };
 
   // ---------- Training ----------
@@ -1173,7 +1386,7 @@ function App() {
     };
   };
 
-  const currentWeekMatch = getPlayerMatchForWeek(week);
+  const currentWeekMatch = getPlayerCupMatchForWeek(week) || getPlayerMatchForWeek(week);
   const currentDayPlan = getDayPlan(day);
   const todaysTasks = getEffectiveTasksForDay(day, club.gameMode);
   const allTodaysTasksComplete = todaysTasks.every(task => completedTaskIds.has(task.id));
@@ -1255,11 +1468,16 @@ function App() {
             </div>
             <div className="save-list">
               {savedGames.map(save => (
-                <button key={save.id} className="save-slot" onClick={() => loadSavedGame(save.id)}>
-                  <strong>{save.slotName}</strong>
-                  <span>{save.clubName || save.data?.club?.name || 'Unknown Club'}</span>
-                  <small>Season {save.data?.season ?? 1}, Week {save.data?.week ?? 1} - {new Date(save.savedAt).toLocaleString()}</small>
-                </button>
+                <div key={save.id} className="save-slot">
+                  <button className="save-slot-load" onClick={() => loadSavedGame(save.id)}>
+                    <strong>{save.slotName}</strong>
+                    <span>{save.clubName || save.data?.club?.name || 'Unknown Club'}</span>
+                    <small>Season {save.data?.season ?? 1}, Week {save.data?.week ?? 1} - {new Date(save.savedAt).toLocaleString()}</small>
+                  </button>
+                  <button className="save-delete-button" onClick={() => deleteSavedGame(save.id)}>
+                    Delete
+                  </button>
+                </div>
               ))}
             </div>
           </div>
@@ -1403,7 +1621,18 @@ function App() {
         {view === 'inbox' && <Inbox inbox={world.inbox} onAction={handleInboxAction} />}
         {view === 'squad' && <Squad squad={club.squad} onPlayerClick={setSelectedPlayer} compareIds={compareIds} onToggleCompare={toggleCompareSelection} />}
         {view === 'academy' && <Academy academy={club.academy} onPlayerClick={setSelectedPlayer} onPromote={promotePlayer} compareIds={compareIds} onToggleCompare={toggleCompareSelection} />}
-        {view === 'youth-competitions' && <YouthCompetitions youth={world.youth} academy={club.academy} clubName={club.name} />}
+        {view === 'youth-competitions' && (
+          <YouthCompetitions
+            youth={world.youth}
+            academy={club.academy}
+            clubName={club.name}
+            week={week}
+            youthTactics={club.youthTactics || defaultYouthTactics()}
+            onYouthTacticsChange={updateYouthTactics}
+            onPreviewMatch={previewYouthMatch}
+            onPlayerClick={setSelectedPlayer}
+          />
+        )}
         {view === 'recruitment' && (
           <Recruitment
             club={club}

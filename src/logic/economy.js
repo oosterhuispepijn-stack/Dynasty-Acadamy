@@ -1,4 +1,4 @@
-import { randInt, chance } from './rng';
+import { chance } from './rng';
 import { LEAGUE_TIERS } from './constants';
 
 // GDD #21: full weekly balance sheet.
@@ -77,6 +77,3 @@ export function boardConfidenceDelta(result, position, tier) {
     return delta;
 }
 
-export function randomizedFee(base) {
-    return Math.round(base * (0.85 + randInt(0, 30) / 100));
-}

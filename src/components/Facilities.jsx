@@ -1,5 +1,5 @@
 import React from 'react';
-import { ACADEMY_LEVELS, money } from '../logic/constants';
+import { ACADEMY_LEVELS, maxDnaStrands, money } from '../logic/constants';
 
 const labels = {
     trainingGround: 'Training Ground',
@@ -18,6 +18,8 @@ const descriptions = {
 const Facilities = ({ facilities, balance, costMultiplier = 75000, onUpgrade, academyLevel, academyUpgrade, onUpgradeAcademy }) => {
     const currentAcademy = ACADEMY_LEVELS[(academyLevel || 1) - 1];
     const nextAcademy = ACADEMY_LEVELS[academyLevel] || null;
+    const currentDnaSlots = maxDnaStrands(academyLevel || 1);
+    const nextDnaSlots = nextAcademy ? maxDnaStrands(nextAcademy.level) : currentDnaSlots;
 
     return (
         <div>
@@ -29,6 +31,10 @@ const Facilities = ({ facilities, balance, costMultiplier = 75000, onUpgrade, ac
                         <h3 style={{ margin: 0 }}>🎓 Academy Infrastructure — Level {academyLevel}: {currentAcademy.name}</h3>
                         <p style={{ color: 'var(--text-secondary)', margin: '8px 0 0', fontSize: '0.85rem' }}>
                             Current unlocks: {currentAcademy.unlocks}
+                        </p>
+                        <p style={{ color: 'var(--text-secondary)', margin: '4px 0 0', fontSize: '0.85rem' }}>
+                            Academy DNA capacity: <strong style={{ color: 'var(--text-color)' }}>{currentDnaSlots}</strong> active strand{currentDnaSlots === 1 ? '' : 's'}
+                            {nextAcademy && nextDnaSlots > currentDnaSlots ? ` - next level unlocks ${nextDnaSlots}` : ''}
                         </p>
                         {nextAcademy && (
                             <p style={{ color: 'var(--text-secondary)', margin: '4px 0 0', fontSize: '0.85rem' }}>

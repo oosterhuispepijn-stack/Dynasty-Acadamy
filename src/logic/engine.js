@@ -1,10 +1,10 @@
-import { randInt, chance } from './rng';
-import { DIFFICULTIES, LEAGUE_TIERS, ACADEMY_LEVELS } from './constants';
+import { randInt, chance, pick } from './rng';
+import { DIFFICULTIES, LEAGUE_TIERS, ACADEMY_LEVELS, YOUTH_REGIONS, defaultYouthTactics, activeDnaTypes, maxDnaStrands, defaultFacilities, defaultStadium } from './constants';
 import { developPlayerAttributes, evolvePotential, migratePlayer, generateAcademyIntake, classifyIntake, generateRandomPlayer } from './player';
 import { MatchEngine } from './match';
 import {
     createPyramid, teamsForTier, simulateOtherTiers, tableFromSchedule, sortTable,
-    processPromotionRelegation, leaguePrizeMoney, createCup, cupRoundThisWeek, simulateCupRound,
+    processPromotionRelegation, leaguePrizeMoney, createCup, createSuperCup, cupRoundThisWeek, simulateCupRound,
     continentalQualification, createContinentalCampaign, simulateContinentalWeek, clubStrength
 } from './league';
 import { createYouthSeason, playYouthRound, playYouthCups, computeYouthAwards } from './youth';
@@ -24,10 +24,12 @@ export function difficultyConfig(world) {
 
 export function createWorld(clubName, { tier = 2, difficulty = 'academy-director' } = {}) {
     const aiClubs = createPyramid(clubName, tier);
+    const academyRegion = pick(YOUTH_REGIONS);
     return {
         playerTier: tier,
         difficulty,
         aiClubs,
+        academyRegion,
         leagueTables: {},
         cups: {
             nationalCup: createCup('nationalCup', { aiClubs }, clubName),
@@ -35,7 +37,7 @@ export function createWorld(clubName, { tier = 2, difficulty = 'academy-director
         },
         continental: null,
         qualifiedFor: null,
-        youth: createYouthSeason(clubName),
+        youth: createYouthSeason(clubName, academyRegion),
         recruitmentTargets: [],
         staffMarket: generateStaffMarket(),
         inbox: [makeInboxItem(1, 1, 'board', 'Welcome to the club', 'The board expects steady progress and a thriving academy. Good luck.')],
@@ -62,11 +64,18 @@ export function migrateGameState(club, world) {
         academyLevel: club.academyLevel || 1,
         staffList: [],
         tactics: null,
+        youthTactics: null,
+        facilities: null,
+        staff: null,
+        stadium: null,
         ...club,
         squad: (club.squad || []).map(migratePlayer),
         academy: (club.academy || []).map(migratePlayer),
         staffList: (club.staffList || []).map(migrateStaffMember)
     };
+    migratedClub.facilities = { ...defaultFacilities(), ...(migratedClub.facilities || {}) };
+    migratedClub.staff = migratedClub.staff || {};
+    migratedClub.stadium = { ...defaultStadium(), ...(migratedClub.stadium || {}) };
     if (!migratedClub.tactics) {
         migratedClub.tactics = {
             formation: '4-3-3',
@@ -79,10 +88,23 @@ export function migrateGameState(club, world) {
             teamTalk: 'calm'
         };
     }
+    if (!migratedClub.youthTactics) {
+        migratedClub.youthTactics = defaultYouthTactics();
+    }
+    migratedClub.dna = {
+        academyFocus: 50,
+        attackingStyle: 50,
+        type: 'technique',
+        secondaryTypes: [],
+        ...(migratedClub.dna || {})
+    };
+    migratedClub.dna.secondaryTypes = activeDnaTypes(migratedClub.dna, migratedClub.academyLevel).filter(id => id !== migratedClub.dna.type);
     let migratedWorld = world;
     if (!migratedWorld || !migratedWorld.aiClubs) {
         const tier = migratedClub.leagueName === 'League Two' ? 4 : 2;
         migratedWorld = createWorld(migratedClub.name, { tier });
+    } else if (!migratedWorld.academyRegion) {
+        migratedWorld = { ...migratedWorld, academyRegion: pick(YOUTH_REGIONS) };
     }
     return { club: migratedClub, world: migratedWorld };
 }
@@ -151,7 +173,7 @@ export function processWeeklyTick({ club, world, week, season, playerIdCounter, 
     });
 
     // 3. Youth fixtures and youth cups.
-    const youthRound = playYouthRound(nextClub.academy, nextWorld.youth, week, nextClub.name);
+    const youthRound = playYouthRound(nextClub.academy, nextWorld.youth, week, nextClub.name, nextClub.youthTactics);
     nextClub.academy = youthRound.academy;
     nextWorld.youth = youthRound.youth;
     report.youth.push(...youthRound.reports.map(r => r.text));
@@ -223,8 +245,9 @@ export function processWeeklyTick({ club, world, week, season, playerIdCounter, 
     }
 
     // 9. Senior cup rounds this week.
-    cupRoundThisWeek(week).forEach(({ cupId }) => {
+    cupRoundThisWeek(week).forEach(({ cupId, roundIndex }) => {
         const cup = nextWorld.cups?.[cupId];
+        if (cup && cup.roundIndex !== roundIndex) return;
         if (!cup || cup.winner || !cup.playerAlive) {
             if (cup && !cup.winner) {
                 const simulated = simulateCupRound(cup, nextWorld, nextClub, null, () => MatchEngine.quickSimulate(50, 50));
@@ -234,7 +257,7 @@ export function processWeeklyTick({ club, world, week, season, playerIdCounter, 
         }
         const outcome = simulateCupRound(cup, nextWorld, nextClub, null, (opponentName, playerIsHome) => {
             const strength = clubStrength(nextWorld.aiClubs, opponentName, 60);
-            const opponentSquad = Array(14).fill(null).map(() => generateRandomPlayer(0, 20, 32, false, { qualityBonus: strength - 60 }));
+            const opponentSquad = Array(14).fill(null).map((_, i) => generateRandomPlayer(-(i + 1), 20, 32, false, { qualityBonus: strength - 60 }));
             const home = playerIsHome ? { ...nextClub } : { name: opponentName, squad: opponentSquad };
             const away = playerIsHome ? { name: opponentName, squad: opponentSquad } : { ...nextClub };
             return MatchEngine.simulate(home, away, { bigMatch: true });
@@ -256,7 +279,7 @@ export function processWeeklyTick({ club, world, week, season, playerIdCounter, 
 
     // 10. Continental campaign.
     if (nextWorld.continental) {
-        const strength = MatchEngine.calculateStrength(MatchEngine.getBestEleven(nextClub.squad, nextClub.tactics?.formation));
+        const strength = MatchEngine.calculateStrength(MatchEngine.getBestEleven(nextClub.squad, nextClub.tactics?.formation, nextClub.tactics?.lineup));
         const { campaign, event } = simulateContinentalWeek(nextWorld.continental, week, strength);
         nextWorld.continental = campaign;
         if (event) {
@@ -281,7 +304,9 @@ export function processWeeklyTick({ club, world, week, season, playerIdCounter, 
         if (weeksLeft <= 0) {
             nextClub.academyLevel = nextWorld.academyUpgrade.targetLevel;
             const levelInfo = ACADEMY_LEVELS[nextClub.academyLevel - 1];
-            inbox.push(makeInboxItem(week, season, 'board', 'Academy upgrade complete', `Your academy is now a ${levelInfo.name}. Unlocked: ${levelInfo.unlocks}.`));
+            const dnaSlots = maxDnaStrands(nextClub.academyLevel);
+            const dnaUnlock = dnaSlots > 1 ? ` Academy DNA capacity is now ${dnaSlots} active strands.` : '';
+            inbox.push(makeInboxItem(week, season, 'board', 'Academy upgrade complete', `Your academy is now a ${levelInfo.name}. Unlocked: ${levelInfo.unlocks}.${dnaUnlock}`));
             nextClub.prestige = clamp((nextClub.prestige || 0) + 3, 0, 100);
             nextWorld.academyUpgrade = null;
         } else {
@@ -443,7 +468,8 @@ export function processSeasonEnd({ club, world, season, schedule, playerIdCounte
 
     // New intake with golden generation classification (GDD #13).
     const intakeSize = 4 + Math.floor((nextClub.academyLevel || 1) / 2);
-    const intake = generateAcademyIntake(idCounter, intakeSize, { dnaType: nextClub.dna?.type });
+    const intakeDnaTypes = activeDnaTypes(nextClub.dna, nextClub.academyLevel);
+    const intake = generateAcademyIntake(idCounter, intakeSize, { dnaTypes: intakeDnaTypes, dnaType: nextClub.dna?.type });
     idCounter += intakeSize;
     const classification = classifyIntake(intake);
     if (classification === 'golden') {
@@ -454,7 +480,7 @@ export function processSeasonEnd({ club, world, season, schedule, playerIdCounte
         intake.forEach(p => { p.potential = Math.min(99, p.potential + 3); p.dynamicPotential = p.potential; });
         nextClub.prestige = clamp((nextClub.prestige || 0) + 2, 0, 100);
     }
-    inbox.push(goldenGenerationNews(classification, season + 1, 1, intake.map(p => p.name)));
+    inbox.push(goldenGenerationNews(classification, season + 1, 1, intake.map(p => p.name), intakeDnaTypes));
     nextClub.academy = [...nextClub.academy, ...intake];
     summary.intake = { classification, names: intake.map(p => p.name) };
 
@@ -482,11 +508,16 @@ export function processSeasonEnd({ club, world, season, schedule, playerIdCounte
     summary.legacyScore = legacyScore(nextWorld.legacy, nextClub);
 
     // Fresh competitions for the new season.
+    const domesticCupWinner = nextWorld.cups?.nationalCup?.winner !== outcome.champions
+        ? nextWorld.cups?.nationalCup?.winner
+        : nextWorld.cups?.leagueCup?.winner;
+    const superCup = createSuperCup(outcome.champions, domesticCupWinner, nextWorld, nextClub.name);
     nextWorld.cups = {
+        ...(superCup ? { superCup } : {}),
         nationalCup: createCup('nationalCup', nextWorld, nextClub.name),
         leagueCup: createCup('leagueCup', nextWorld, nextClub.name)
     };
-    nextWorld.youth = { ...createYouthSeason(nextClub.name), awards: nextWorld.youth?.awards || null };
+    nextWorld.youth = { ...createYouthSeason(nextClub.name, nextWorld.academyRegion), awards: nextWorld.youth?.awards || null };
     nextWorld.incomingOffers = [];
     nextWorld.boardConfidence = clamp(nextWorld.boardConfidence + (outcome.promoted ? 15 : outcome.relegated ? -10 : 5), 0, 100);
     if (nextClub.sponsorDeal) {

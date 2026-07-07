@@ -1,5 +1,5 @@
-import { rand, randInt, chance, pick, pickWeighted } from './rng';
-import { STORY_ARCHETYPES, CAREER_GOALS, DECISION_PROFILES, getAgeGroup } from './constants';
+import { rand, randInt, chance, pick } from './rng';
+import { DNA_TYPES, STORY_ARCHETYPES, CAREER_GOALS, DECISION_PROFILES } from './constants';
 
 export const POSITION_GROUPS = {
     GK: 'GK',
@@ -212,7 +212,13 @@ export function generatePersonality(archetypeId) {
         loyalty: clamp01(roll() + (archetype.loyalty || 0), 20),
         discipline: clamp01(roll() + (archetype.discipline || 0), 20),
         leadership: roll(),
-        composure: roll()
+        composure: roll(),
+        // How much match rating swings week to week - low rollers are streaky.
+        consistency: roll(),
+        // How quickly a player settles after a transfer/loan move.
+        adaptability: roll(),
+        // How well a player performs when fielded out of his natural position.
+        versatility: roll()
     };
 }
 
@@ -222,7 +228,9 @@ export function generateHiddenAttributes(archetypeId) {
         workRate: randInt(20, 95),
         bigMatchMentality: clampRating(randInt(20, 95) / (archetype.pressure || 1)),
         injurySusceptibility: randInt(5, 90),
-        teamChemistry: randInt(30, 80)
+        teamChemistry: randInt(30, 80),
+        // Likelihood of generating media/dressing-room incidents.
+        controversy: randInt(5, 60)
     };
 }
 
@@ -311,8 +319,8 @@ export function migratePlayer(player) {
     upgraded.attributes = withExtendedAttributes(player.attributes || generateAttributes(upgraded.position, player.skill || 50));
     if (upgraded.morale === undefined) upgraded.morale = upgraded.happiness ?? 75;
     if (upgraded.archetype === undefined) upgraded.archetype = null;
-    if (!upgraded.personality) upgraded.personality = generatePersonality(upgraded.archetype);
-    if (!upgraded.hidden) upgraded.hidden = generateHiddenAttributes(upgraded.archetype);
+    upgraded.personality = { ...generatePersonality(upgraded.archetype), ...upgraded.personality };
+    upgraded.hidden = { ...generateHiddenAttributes(upgraded.archetype), ...upgraded.hidden };
     if (upgraded.scoutedLevel === undefined) upgraded.scoutedLevel = 3;
     if (!upgraded.decisionProfile) upgraded.decisionProfile = pick(DECISION_PROFILES);
     if (!upgraded.careerGoal) upgraded.careerGoal = pick(CAREER_GOALS);
@@ -428,10 +436,6 @@ export function wageDemand(player, clubPrestige = 50) {
     return Math.max(500, Math.round(player.skill * 110 * ambitionFactor * loyaltyDiscount * financialFactor * agentFactor * prestigeFactor));
 }
 
-export function playerAgeGroup(player) {
-    return getAgeGroup(player.age);
-}
-
 // GDD #6: what the club can see depends on the prospect's age stage.
 export function visibilityForAge(age) {
     if (age <= 13) return { showRating: false, showPotential: false, grades: true };
@@ -443,7 +447,12 @@ export function generateRandomPlayer(id, minAge = 16, maxAge = 35, isAcademy = f
     const name = randomName();
     const age = randInt(minAge, maxAge);
     let position = options.position || pick(positions);
-    if (options.dnaType === 'goalkeeping' && !options.position && chance(0.4)) position = 'GK';
+    const dnaTypes = Array.isArray(options.dnaTypes)
+        ? options.dnaTypes
+        : options.dnaType
+            ? [options.dnaType]
+            : [];
+    if (dnaTypes.includes('goalkeeping') && !options.position && chance(dnaTypes[0] === 'goalkeeping' ? 0.4 : 0.22)) position = 'GK';
 
     let baseRating, potential;
     if (isAcademy) {
@@ -460,18 +469,14 @@ export function generateRandomPlayer(id, minAge = 16, maxAge = 35, isAcademy = f
     const attributes = generateAttributes(position, baseRating);
 
     // Academy DNA shapes the archetypes the academy produces (GDD #5).
-    if (options.dnaType && options.dnaType !== 'goalkeeping') {
-        const dnaAttributes = {
-            technique: ['dribbling', 'passing', 'ballControl'],
-            pace: ['pace', 'agility'],
-            mentality: ['mentality', 'bravery', 'concentration'],
-            creativity: ['passing', 'decisions', 'dribbling'],
-            athleticism: ['physical', 'stamina', 'strength']
-        }[options.dnaType] || [];
+    dnaTypes.forEach((dnaType, index) => {
+        const dnaAttributes = DNA_TYPES[dnaType]?.attributes || [];
+        const minBoost = index === 0 ? 4 : 2;
+        const maxBoost = index === 0 ? 10 : 6;
         dnaAttributes.forEach(attr => {
-            attributes[attr] = clampRating((attributes[attr] || 1) + randInt(4, 10));
+            attributes[attr] = clampRating((attributes[attr] || 1) + randInt(minBoost, maxBoost));
         });
-    }
+    });
 
     const skill = calculatePlayerRating(position, attributes);
     potential = Math.max(potential, skill);
@@ -498,30 +503,3 @@ export function classifyIntake(intake) {
     return 'standard';
 }
 
-export function pickCaptainCandidate(squad) {
-    if (!squad || squad.length === 0) return null;
-    return [...squad].sort((a, b) =>
-        ((b.personality?.leadership ?? 0) + b.skill / 10) - ((a.personality?.leadership ?? 0) + a.skill / 10)
-    )[0];
-}
-
-export function weightedPositionNeed(squad) {
-    const counts = { GK: 0, DEF: 0, MID: 0, FWD: 0 };
-    (squad || []).forEach(p => {
-        const group = positionGroup(p.position);
-        counts[group] = (counts[group] || 0) + 1;
-    });
-    const group = pickWeighted([
-        { value: 'GK', weight: Math.max(1, 3 - counts.GK) },
-        { value: 'DEF', weight: Math.max(1, 7 - counts.DEF) },
-        { value: 'MID', weight: Math.max(1, 7 - counts.MID) },
-        { value: 'FWD', weight: Math.max(1, 5 - counts.FWD) }
-    ]);
-    const byGroup = {
-        GK: ['GK'],
-        DEF: ['RB', 'CB', 'CB', 'LB', 'RWB', 'LWB'],
-        MID: ['CDM', 'CM', 'CM', 'CAM', 'RM', 'LM'],
-        FWD: ['RW', 'LW', 'CF', 'ST', 'ST']
-    };
-    return pick(byGroup[group]);
-}

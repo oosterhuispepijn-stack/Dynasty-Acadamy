@@ -161,6 +161,10 @@ const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare }) => {
                             <span style={{ color: 'var(--text-secondary)' }}>Chemistry</span>
                             <strong>{scoutLevel >= 3 ? hidden.teamChemistry : '???'}</strong>
                         </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', padding: '2px 0' }}>
+                            <span style={{ color: 'var(--text-secondary)' }}>Media Risk</span>
+                            <strong>{scoutLevel >= 3 ? (hidden.controversy >= 40 ? 'Newsworthy' : hidden.controversy >= 20 ? 'Normal' : 'Model Citizen') : '???'}</strong>
+                        </div>
                         {player.injury && player.injury.weeksOut > 0 && (
                             <p style={{ marginTop: '8px', fontSize: '0.72rem', color: 'var(--danger-color)', fontWeight: 700 }}>
                                 🤕 {player.injury.type} ({player.injury.weeksOut}w)

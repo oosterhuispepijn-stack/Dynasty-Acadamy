@@ -195,6 +195,41 @@ export function createCup(cupId, world, playerClubName) {
     };
 }
 
+export function createSuperCup(leagueWinner, cupWinner, world, playerClubName) {
+    if (!leagueWinner || !cupWinner || leagueWinner === cupWinner) return null;
+    const field = shuffle([leagueWinner, cupWinner]);
+    return {
+        id: 'superCup',
+        name: CUPS.superCup.name,
+        roundIndex: 0,
+        alive: field,
+        playerAlive: field.includes(playerClubName),
+        playerResults: [],
+        winner: null
+    };
+}
+
+export function playerCupTie(cup, playerClubName) {
+    if (!cup || cup.winner || !cup.playerAlive || !cup.alive?.includes(playerClubName)) return null;
+    for (let i = 0; i < cup.alive.length; i += 2) {
+        const home = cup.alive[i];
+        const away = cup.alive[i + 1];
+        if (!away) continue;
+        if (home === playerClubName || away === playerClubName) {
+            return {
+                cupId: cup.id,
+                cupName: cup.name,
+                roundIndex: cup.roundIndex,
+                roundName: CUPS[cup.id]?.rounds[cup.roundIndex] || 'Cup Tie',
+                home: home === playerClubName,
+                opponent: home === playerClubName ? away : home,
+                matchDay: 6
+            };
+        }
+    }
+    return null;
+}
+
 export function cupRoundThisWeek(week) {
     const due = [];
     Object.entries(CUPS).forEach(([cupId, config]) => {
@@ -210,7 +245,7 @@ export function simulateCupRound(cup, world, playerClub, buildOpponent, simulate
     if (cup.winner || cup.roundIndex >= config.rounds.length) return { cup, playerTie: null, prize: 0 };
     const roundName = config.rounds[cup.roundIndex];
     const prize = config.prize[cup.roundIndex];
-    const alive = shuffle(cup.alive);
+    const alive = [...cup.alive];
     const winners = [];
     let playerTie = null;
     let earned = 0;

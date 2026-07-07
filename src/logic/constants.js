@@ -62,13 +62,31 @@ export const TEAM_TALKS = {
 };
 
 export const DNA_TYPES = {
-    technique: { name: 'Technique', description: 'Silky, technically gifted players.', attributes: ['dribbling', 'passing', 'ballControl'] },
-    pace: { name: 'Pace', description: 'Explosive, rapid attacking players.', attributes: ['pace', 'agility'] },
-    mentality: { name: 'Mentality', description: 'Leaders, warriors, big-game players.', attributes: ['mentality', 'bravery', 'concentration'] },
-    creativity: { name: 'Creativity', description: 'Playmakers and unpredictable talents.', attributes: ['passing', 'decisions', 'dribbling'] },
-    athleticism: { name: 'Athleticism', description: 'Physical monsters with engines.', attributes: ['physical', 'stamina', 'strength'] },
-    goalkeeping: { name: 'Goalkeeping', description: 'A production line of great keepers.', attributes: ['goalkeeping', 'concentration'] }
+    technique: { name: 'Technique', description: 'Silky, technically gifted players.', attributes: ['dribbling', 'passing', 'ballControl'], mediaLine: 'a polished technical school' },
+    pace: { name: 'Pace', description: 'Explosive, rapid attacking players.', attributes: ['pace', 'agility'], mediaLine: 'a pace factory' },
+    mentality: { name: 'Mentality', description: 'Leaders, warriors, big-game players.', attributes: ['mentality', 'bravery', 'concentration'], mediaLine: 'a hard-edged leadership academy' },
+    creativity: { name: 'Creativity', description: 'Playmakers and unpredictable talents.', attributes: ['passing', 'decisions', 'dribbling'], mediaLine: 'a home for creative playmakers' },
+    athleticism: { name: 'Athleticism', description: 'Physical monsters with engines.', attributes: ['physical', 'stamina', 'strength'], mediaLine: 'an elite athletic pipeline' },
+    goalkeeping: { name: 'Goalkeeping', description: 'A production line of great keepers.', attributes: ['goalkeeping', 'concentration'], mediaLine: 'a goalkeeper production line' }
 };
+
+export function maxDnaStrands(academyLevel = 1) {
+    if (academyLevel >= 5) return 3;
+    if (academyLevel >= 4) return 2;
+    return 1;
+}
+
+export function activeDnaTypes(dna = {}, academyLevel = 1) {
+    const primary = dna.type || 'technique';
+    const secondary = Array.isArray(dna.secondaryTypes) ? dna.secondaryTypes : [];
+    return [primary, ...secondary]
+        .filter((id, index, arr) => DNA_TYPES[id] && arr.indexOf(id) === index)
+        .slice(0, maxDnaStrands(academyLevel));
+}
+
+export function dnaDisplayName(dna = {}, academyLevel = 1) {
+    return activeDnaTypes(dna, academyLevel).map(id => DNA_TYPES[id]?.name || id).join(' / ');
+}
 
 export const DIFFICULTIES = {
     'youth-coach': {
@@ -97,8 +115,8 @@ export const ACADEMY_LEVELS = [
     { level: 1, name: 'Local Sports Pitch', cost: 0, upgradeWeeks: 0, unlocks: 'Local intake only' },
     { level: 2, name: 'Training Centre', cost: 250000, upgradeWeeks: 4, unlocks: 'Youth scouts (regional reach)' },
     { level: 3, name: 'Elite Academy', cost: 1000000, upgradeWeeks: 8, unlocks: 'External recruitment, sports scientist, video analysis' },
-    { level: 4, name: 'World-Class Centre', cost: 4000000, upgradeWeeks: 12, unlocks: 'International scouting, performance lab' },
-    { level: 5, name: 'Global Talent Centre', cost: 12000000, upgradeWeeks: 20, unlocks: 'Global pipeline, self-sustaining prestige' }
+    { level: 4, name: 'World-Class Centre', cost: 4000000, upgradeWeeks: 12, unlocks: 'International scouting, performance lab, second DNA strand' },
+    { level: 5, name: 'Global Talent Centre', cost: 12000000, upgradeWeeks: 20, unlocks: 'Global pipeline, self-sustaining prestige, third DNA strand' }
 ];
 
 export const LEAGUE_TIERS = [
@@ -109,6 +127,7 @@ export const LEAGUE_TIERS = [
 ];
 
 export const CUPS = {
+    superCup: { name: 'Super Cup', rounds: ['Final'], weeks: [1], prize: [250000] },
     nationalCup: { name: 'National Cup', rounds: ['Round of 32', 'Round of 16', 'Quarter-Final', 'Semi-Final', 'Final'], weeks: [4, 10, 16, 24, 30], prize: [15000, 40000, 100000, 250000, 800000] },
     leagueCup: { name: 'League Cup', rounds: ['Round of 16', 'Quarter-Final', 'Semi-Final', 'Final'], weeks: [6, 13, 21, 27], prize: [10000, 30000, 90000, 350000] }
 };
@@ -133,13 +152,26 @@ export const YOUTH_CUPS = [
     { id: 'youth-champions-league', name: 'Youth Champions League', maxAge: 19, week: 26, prestige: 6, minPrestige: 70 }
 ];
 
-export const YOUTH_AWARDS = [
-    'Best Prospect',
-    'Most Improved',
-    'Academy Star',
-    'Academy Player of the Year',
-    'First Team Ready Award'
-];
+export const YOUTH_REGIONS = ['North', 'South', 'East', 'West'];
+
+export function defaultYouthTactics() {
+    return YOUTH_COMPETITIONS.reduce((acc, comp) => {
+        acc[comp.id] = { formation: '4-3-3', lineup: [] };
+        return acc;
+    }, {});
+}
+
+export const defaultFacilities = () => ({
+    trainingGround: 1,
+    youthCampus: 1,
+    medicalCenter: 1,
+    dataHub: 1
+});
+
+export const defaultStadium = () => ({
+    name: 'Home Stadium',
+    capacity: 2500
+});
 
 export const STAFF_ROLES = {
     coach: { name: 'First-Team Coach', effect: 'Improves senior training growth' },
@@ -151,8 +183,6 @@ export const STAFF_ROLES = {
     psychologist: { name: 'Club Psychologist', effect: 'Resolves personal-life problems' },
     mentor: { name: 'Club Legend Mentor', effect: 'Boosts youth growth and loyalty' }
 };
-
-export const PERSONALITY_TRAITS = ['professionalism', 'ambition', 'loyalty', 'discipline', 'leadership', 'composure'];
 
 export const STORY_ARCHETYPES = {
     'son-of-legend': { name: 'Son of a Legend', story: 'Carries a famous surname and the weight that comes with it.', pressure: 1.4, loyalty: 2, ambition: 2 },

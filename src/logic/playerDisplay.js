@@ -13,7 +13,8 @@ export const ATTRIBUTE_LABELS = {
 
 export const PERSONALITY_LABELS = {
     professionalism: 'Professionalism', ambition: 'Ambition', loyalty: 'Loyalty',
-    discipline: 'Discipline', leadership: 'Leadership', composure: 'Composure'
+    discipline: 'Discipline', leadership: 'Leadership', composure: 'Composure',
+    consistency: 'Consistency', adaptability: 'Adaptability', versatility: 'Versatility'
 };
 
 export const attrColor = (score) => (score >= 15 ? 'var(--success-color)' : score >= 10 ? 'var(--text-color)' : 'var(--danger-color)');

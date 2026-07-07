@@ -19,36 +19,61 @@ export function rollInjury(susceptibility = 50, multiplier = 1) {
 }
 
 export const MatchEngine = {
-    // Picks a starting eleven that respects the formation shape.
-    getBestEleven(squad, formationId = '4-3-3') {
+    // Picks a starting eleven that respects the formation shape. If `lineupIds`
+    // (a manager's manual slot assignment, see logic/lineup.js) is provided,
+    // each slot uses that pick when the player is actually available; any slot
+    // left empty (unassigned, or the assigned player is injured/suspended/
+    // loaned out) is auto-filled by best positional fit, same as with no
+    // manual lineup at all.
+    getBestEleven(squad, formationId = '4-3-3', lineupIds = null) {
         if (!squad || squad.length === 0) return [];
         const available = squad.filter(p => !(p.injury && p.injury.weeksOut > 0) && !(p.suspension > 0) && !p.loanedTo);
-        const pool = available.length >= 11 ? available : squad.filter(p => !p.loanedTo);
+        // Depleted-squad fallback: relax the injury rule before ever fielding a
+        // suspended player, since suspension is a hard rule, not a fitness call.
+        const notSuspendedOrLoaned = squad.filter(p => !(p.suspension > 0) && !p.loanedTo);
+        const pool = available.length >= 11
+            ? available
+            : (notSuspendedOrLoaned.length >= 11 ? notSuspendedOrLoaned : squad.filter(p => !p.loanedTo));
+        const poolById = new Map(pool.map(p => [p.id, p]));
         const slots = getFormationSlots(formationId);
-        const eleven = [];
+        const hasManualLineup = Array.isArray(lineupIds) && lineupIds.length === slots.length && lineupIds.some(id => id !== null);
         const used = new Set();
-        slots.forEach(slot => {
+
+        const eleven = slots.map((slot, index) => {
+            const assignedPlayer = hasManualLineup ? poolById.get(lineupIds[index]) : null;
+            if (assignedPlayer && !used.has(assignedPlayer.id)) {
+                used.add(assignedPlayer.id);
+                return { player: assignedPlayer, naturalFit: assignedPlayer.position === slot.role };
+            }
+            return null;
+        });
+
+        eleven.forEach((entry, index) => {
+            if (entry) return;
+            const slot = slots[index];
             const best = pool
                 .filter(p => !used.has(p.id))
                 .map(player => ({ player, score: positionFitScore(player.position, slot.role) }))
                 .sort((a, b) => b.score - a.score || b.player.skill - a.player.skill)[0];
             if (best) {
                 used.add(best.player.id);
-                eleven.push({ player: best.player, naturalFit: best.player.position === slot.role });
+                eleven[index] = { player: best.player, naturalFit: best.player.position === slot.role };
             }
         });
 
+        const filled = eleven.filter(Boolean);
         const remaining = pool.filter(p => !used.has(p.id)).sort((a, b) => b.skill - a.skill);
-        while (eleven.length < 11 && remaining.length > 0) {
-            eleven.push({ player: remaining.shift(), naturalFit: false });
+        while (filled.length < 11 && remaining.length > 0) {
+            filled.push({ player: remaining.shift(), naturalFit: false });
         }
-        return eleven;
+        return filled;
     },
 
     calculateStrength(elevenSlots) {
         if (elevenSlots.length === 0) return 10;
         const total = elevenSlots.reduce((sum, slot) => {
-            const fitPenalty = slot.naturalFit ? 1 : 0.88;
+            const versatility = slot.player.personality?.versatility ?? 10;
+            const fitPenalty = slot.naturalFit ? 1 : Math.min(0.97, 0.88 + Math.max(0, versatility - 10) * 0.008);
             const formFactor = 0.92 + ((slot.player.form ?? 50) / 100) * 0.16;
             const fitnessFactor = 0.85 + ((slot.player.fitness ?? 100) / 100) * 0.15;
             return sum + slot.player.skill * fitPenalty * formFactor * fitnessFactor;
@@ -127,8 +152,8 @@ export const MatchEngine = {
         if (homeTeam.dna?.attackingStyle && !homeTeam.tactics) homeTactics.tempo = homeTeam.dna.attackingStyle;
         if (awayTeam.dna?.attackingStyle && !awayTeam.tactics) awayTactics.tempo = awayTeam.dna.attackingStyle;
 
-        const homeEleven = this.getBestEleven(homeTeam.squad, homeTactics.formation);
-        const awayEleven = this.getBestEleven(awayTeam.squad, awayTactics.formation);
+        const homeEleven = this.getBestEleven(homeTeam.squad, homeTactics.formation, homeTactics.lineup);
+        const awayEleven = this.getBestEleven(awayTeam.squad, awayTactics.formation, awayTactics.lineup);
         const homeMods = this.tacticalModifiers(homeTactics, awayTactics);
         const awayMods = this.tacticalModifiers(awayTactics, homeTactics);
 
@@ -241,7 +266,9 @@ export const MatchEngine = {
         [...homeEleven, ...awayEleven].forEach(slot => {
             const p = slot.player;
             const isHome = homeEleven.includes(slot);
-            let rating = 6 + (rand() - 0.4);
+            const consistency = p.personality?.consistency ?? 10;
+            const varianceFactor = 1 - Math.max(-0.4, Math.min(0.4, (consistency - 10) / 25));
+            let rating = 6 + (rand() - 0.4) * varianceFactor;
             rating += scorers.filter(id => id === p.id).length * 0.9;
             rating += assists.filter(id => id === p.id).length * 0.5;
             if ((isHome && homeWin) || (!isHome && awayWin)) rating += 0.4;

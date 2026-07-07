@@ -68,7 +68,6 @@ export function ballonDorCheck(squad, season) {
     if (star && star.skill >= 92 && chance(0.3 + (star.skill - 92) * 0.08)) {
         return { name: star.name, season };
     }
-    if (chance(0.9)) return null;
     return null;
 }
 

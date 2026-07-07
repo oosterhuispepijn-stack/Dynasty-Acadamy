@@ -34,6 +34,12 @@ export function playerAcceptsMove(player, club, context = {}) {
     return { accepts: score >= 50 || chance(Math.max(0.05, score / 100)), score };
 }
 
+// Adaptability softens (or worsens) the settling-in dip for a new signing.
+export function settlingInMorale(player) {
+    const adaptability = player.personality?.adaptability ?? 10;
+    return Math.max(30, Math.min(90, Math.round(55 + (adaptability - 10) * 2.5)));
+}
+
 // Selling-club response to a bid (GDD #19 negotiation stages).
 export function evaluateBid(player, bidAmount) {
     const value = marketValue(player);
@@ -70,7 +76,8 @@ export function generateIncomingOffers(club, world, week) {
         const listed = (club.transferList || []).includes(player.id);
         const probability = (listed ? 0.35 : 0.06) + (player.skill > 75 ? 0.08 : 0);
         if (!chance(probability)) return;
-        const buyer = pick(world.aiClubs.filter(c => c.tier <= (world.playerTier || 2)) || world.aiClubs);
+        const eligibleBuyers = world.aiClubs.filter(c => c.tier <= (world.playerTier || 2));
+        const buyer = pick(eligibleBuyers.length ? eligibleBuyers : world.aiClubs);
         if (!buyer) return;
         const value = marketValue(player);
         offers.push({

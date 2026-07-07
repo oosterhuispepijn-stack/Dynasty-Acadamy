@@ -1,5 +1,5 @@
 import { randInt, chance, pick } from './rng';
-import { STORY_ARCHETYPES } from './constants';
+import { DNA_TYPES, STORY_ARCHETYPES } from './constants';
 
 let inboxCounter = 1;
 
@@ -46,7 +46,7 @@ const PRIVATE_LIFE_EVENTS = [
         id: 'social-media',
         title: 'Social media controversy',
         body: (p) => `${p.name} posted something he shouldn't have. The local press has picked it up.`,
-        weight: (p) => ((p.personality?.professionalism ?? 10) < 8 ? 2.5 : 0.5),
+        weight: (p) => ((p.personality?.professionalism ?? 10) < 8 ? 2.5 : 0.5) * (1 + Math.max(0, (p.hidden?.controversy ?? 20) - 20) / 40),
         actions: [
             { id: 'discipline', label: 'Disciplinary action + media training', effect: { morale: -5, professionalism: 2 } },
             { id: 'defend', label: 'Defend him publicly', effect: { morale: 10, reputation: -2 } },
@@ -142,20 +142,30 @@ export function maybeGenerateStoryEvent(academy, week, season) {
 
 // ---------- Golden generation (GDD #13) ----------
 
-export function goldenGenerationNews(classification, season, week, intakeNames) {
+function dnaReputationLine(dnaTypes = []) {
+    const labels = dnaTypes
+        .map(id => DNA_TYPES[id]?.mediaLine)
+        .filter(Boolean);
+    if (labels.length === 0) return '';
+    if (labels.length === 1) return ` Reporters now describe the academy as ${labels[0]}.`;
+    return ` Reporters now describe the academy as ${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}.`;
+}
+
+export function goldenGenerationNews(classification, season, week, intakeNames, dnaTypes = []) {
+    const reputationLine = dnaReputationLine(dnaTypes);
     if (classification === 'golden') {
         return makeInboxItem(week, season, 'media',
             '🌟 GOLDEN GENERATION!',
-            `The football world is talking about your academy intake: ${intakeNames.join(', ')}. Scouts from every major club are booking flights. Protect these boys. (+6 prestige)`);
+            `The football world is talking about your academy intake: ${intakeNames.join(', ')}. Scouts from every major club are booking flights. Protect these boys.${reputationLine} (+6 prestige)`);
     }
     if (classification === 'strong') {
         return makeInboxItem(week, season, 'media',
             'Strong intake year',
-            `The head of youth is pleased: ${intakeNames.join(', ')} look above average. (+2 prestige)`);
+            `The head of youth is pleased: ${intakeNames.join(', ')} look above average.${reputationLine} (+2 prestige)`);
     }
     return makeInboxItem(week, season, 'media',
         'Standard intake year',
-        `A steady group of prospects joined the academy: ${intakeNames.join(', ')}.`);
+        `A steady group of prospects joined the academy: ${intakeNames.join(', ')}.${reputationLine}`);
 }
 
 // ---------- Press conferences (GDD #2/#32) ----------

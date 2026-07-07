@@ -14,8 +14,10 @@ const ReportList = ({ title, items, empty }) => (
 
 const Analytics = ({ club, schedule, weeklyWageBill, report }) => {
     const played = schedule.filter(m => m.played);
-    const wins = played.filter(m => Number(m.result.split(' - ')[0]) > Number(m.result.split(' - ')[1])).length;
-    const draws = played.filter(m => Number(m.result.split(' - ')[0]) === Number(m.result.split(' - ')[1])).length;
+    const ourGoals = m => m.isHome ? m.homeGoals : m.awayGoals;
+    const theirGoals = m => m.isHome ? m.awayGoals : m.homeGoals;
+    const wins = played.filter(m => ourGoals(m) > theirGoals(m)).length;
+    const draws = played.filter(m => ourGoals(m) === theirGoals(m)).length;
     const losses = played.length - wins - draws;
     const topScorer = [...club.squad].sort((a, b) => b.stats.goals - a.stats.goals)[0];
     const averageAge = club.squad.length ? Math.round(club.squad.reduce((sum, p) => sum + p.age, 0) / club.squad.length) : 0;

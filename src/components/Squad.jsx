@@ -49,7 +49,13 @@ const Squad = ({ squad, onPlayerClick, compareIds, onToggleCompare }) => {
                                     </div>
                                 </div>
                             </td>
-                            <td><span style={{ fontSize: '0.75rem', color: 'var(--success-color)', fontWeight: 700 }}>MATCH READY</span></td>
+                            <td>
+                                {p.injury && p.injury.weeksOut > 0
+                                    ? <span style={{ fontSize: '0.75rem', color: 'var(--danger-color)', fontWeight: 700 }}>🤕 {p.injury.type} ({p.injury.weeksOut}w)</span>
+                                    : p.suspension > 0
+                                        ? <span style={{ fontSize: '0.75rem', color: 'var(--danger-color)', fontWeight: 700 }}>🟥 SUSPENDED ({p.suspension}w)</span>
+                                        : <span style={{ fontSize: '0.75rem', color: 'var(--success-color)', fontWeight: 700 }}>MATCH READY</span>}
+                            </td>
                         </tr>
                     ))}
                 </tbody>

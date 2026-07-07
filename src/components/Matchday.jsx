@@ -47,7 +47,12 @@ const Matchday = ({ club, nextMatch, week, day, schedule, onPlayMatch, autoAdvan
             <h2>Matchday</h2>
             <div className="hero-card">
                 <h3>Matchweek {week} — {matchDateStr}</h3>
-                <h2 className="hero-match-teams">{club.name} vs {nextMatch ? nextMatch.opponent : 'Season Complete'}</h2>
+                <h2 className="hero-match-teams">
+                    {nextMatch ? `${nextMatch.home || club.name} vs ${nextMatch.away || nextMatch.opponent}` : `${club.name} vs Season Complete`}
+                </h2>
+                {nextMatch?.roundName && (
+                    <p style={{ fontWeight: 800, color: 'var(--accent-color)', marginTop: '-8px' }}>{nextMatch.roundName}</p>
+                )}
                 <p style={{ fontWeight: 700 }}>
                     {matchAlreadyPlayed
                         ? 'This fixture has been played.'

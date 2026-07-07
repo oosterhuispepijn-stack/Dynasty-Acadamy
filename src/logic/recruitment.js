@@ -151,7 +151,7 @@ export function processPoachingThreats(academy, club, options = {}) {
 
     const poachingDefenseTraitBonus = staffTraitBonus(club, ['recruiter', 'mentor', 'headOfYouth'], 'poachingDefense') * 3;
     const updated = academy.map(player => {
-        const appeal = (player.potential - 60) + (player.skill - 40) / 2;
+        const appeal = ((player.dynamicPotential ?? player.potential) - 60) + (player.skill - 40) / 2;
         if (appeal < 5) return player;
         const protection = (player.homegrownAttachment || 50)
             + (player.protection?.loyaltyProgramme ? 10 : 0)

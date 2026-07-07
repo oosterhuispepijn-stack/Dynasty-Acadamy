@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FORMATIONS, PLAYING_STYLES, TEAM_TALKS, DNA_TYPES, CUSTOM_FORMATION_UNLOCK_LEVEL } from '../logic/constants';
+import { FORMATIONS, PLAYING_STYLES, TEAM_TALKS, DNA_TYPES, CUSTOM_FORMATION_UNLOCK_LEVEL, activeDnaTypes, maxDnaStrands } from '../logic/constants';
 import FormationPitch from './FormationPitch';
 import LineupPickerModal from './LineupPickerModal';
 import { buildAutoLineup, lineupSize, roleForSlotIndex, assignSlot, clearSlot } from '../logic/lineup';
@@ -30,8 +30,10 @@ const Tactics = ({ club, dna, squad, tactics, opponent, onChange, onDnaChange, o
     const bestEleven = [...squad].sort((a, b) => b.skill - a.skill).slice(0, 11);
     const formation = FORMATIONS[tactics.formation] || FORMATIONS['4-3-3'];
     const style = PLAYING_STYLES[tactics.style];
-    const dnaFitsFormation = formation.dnaFit?.includes(dna.type);
-    const styleFitsDna = style?.requires === dna.type;
+    const activeStrands = activeDnaTypes(dna, club?.academyLevel || 1);
+    const maxStrands = maxDnaStrands(club?.academyLevel || 1);
+    const dnaFitsFormation = formation.dnaFit?.some(type => activeStrands.includes(type));
+    const styleFitsDna = activeStrands.includes(style?.requires);
     const opponentStyle = opponent ? PLAYING_STYLES[opponent.tacticalProfile] : null;
 
     const currentLineup = Array.isArray(tactics.lineup) && tactics.lineup.length === lineupSize(tactics.formation)
@@ -47,6 +49,21 @@ const Tactics = ({ club, dna, squad, tactics, opponent, onChange, onDnaChange, o
         setEditingSlot(null);
     };
     const handleResetLineup = () => onChange('lineup', []);
+    const handleDnaClick = (id) => {
+        if (maxStrands <= 1) {
+            onDnaChange('type', id);
+            return;
+        }
+        if (id === dna.type) return;
+        const secondaryTypes = Array.isArray(dna.secondaryTypes) ? dna.secondaryTypes : [];
+        if (secondaryTypes.includes(id)) {
+            onDnaChange('secondaryTypes', secondaryTypes.filter(type => type !== id));
+            return;
+        }
+        if (activeStrands.length < maxStrands) {
+            onDnaChange('secondaryTypes', [...secondaryTypes, id]);
+        }
+    };
 
     return (
         <div>
@@ -191,21 +208,30 @@ const Tactics = ({ club, dna, squad, tactics, opponent, onChange, onDnaChange, o
                     <h3 style={{ marginBottom: '16px' }}>Academy DNA</h3>
                     <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '16px' }}>
                         Your DNA shapes the archetypes your academy produces and which formations/styles get a synergy bonus.
-                        It evolves the club's identity over seasons.
+                        Level 4 academies unlock a second strand; Level 5 unlocks a third.
                     </p>
+                    <div className="control-row" style={{ marginBottom: '12px' }}>
+                        <span>Active Strands</span>
+                        <strong>{activeStrands.map(id => DNA_TYPES[id]?.name || id).join(' / ')} ({activeStrands.length}/{maxStrands})</strong>
+                    </div>
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '24px' }}>
                         {Object.entries(DNA_TYPES).map(([id, type]) => (
                             <button
                                 key={id}
                                 className="table-action"
-                                title={type.description}
-                                style={dna.type === id ? { background: 'var(--accent-color)', color: '#0a0e17', fontWeight: 800 } : undefined}
-                                onClick={() => onDnaChange('type', id)}
+                                title={id === dna.type ? `Primary strand: ${type.description}` : type.description}
+                                style={activeStrands.includes(id) ? { background: id === dna.type ? 'var(--accent-color)' : 'rgba(45, 212, 191, 0.18)', color: id === dna.type ? '#0a0e17' : 'var(--secondary-color)', fontWeight: 800 } : undefined}
+                                onClick={() => handleDnaClick(id)}
                             >
-                                {type.name}
+                                {type.name}{id === dna.type ? ' Primary' : activeStrands.includes(id) ? ' Strand' : ''}
                             </button>
                         ))}
                     </div>
+                    {maxStrands > 1 && (
+                        <p style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', marginTop: '-12px' }}>
+                            Click an inactive DNA type to add it as a secondary strand. Click a secondary strand again to remove it.
+                        </p>
+                    )}
 
                     <label className="control-row">
                         <span>Academy Focus</span>

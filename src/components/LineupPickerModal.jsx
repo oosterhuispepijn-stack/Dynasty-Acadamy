@@ -30,7 +30,7 @@ const LineupPickerModal = ({ squad, role, lineupIds, currentPlayerId, onSelect, 
 
                 <h3 style={{ margin: '0 0 4px' }}>Select {ROLE_LABEL[role] || role}</h3>
                 <p style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', margin: '0 0 16px' }}>
-                    Choosing a player already in the lineup swaps the two.
+                    Choosing a player already in the lineup swaps the two. Injured, suspended, or loaned-out players will be automatically substituted on matchday.
                 </p>
 
                 {currentPlayerId && (
@@ -46,6 +46,14 @@ const LineupPickerModal = ({ squad, role, lineupIds, currentPlayerId, onSelect, 
                         const isElsewhere = slotOfPlayer !== -1 && !isHere;
                         const fitScore = positionFitScore(player.position, role);
                         const fitText = fitScore === 3 ? '' : fitScore > 0 ? ' (can cover)' : ' (out of position)';
+                        const isInjured = player.injury && player.injury.weeksOut > 0;
+                        const isSuspended = player.suspension > 0;
+                        const isLoaned = !!player.loanedTo;
+                        const unavailableText = isInjured
+                            ? `🤕 ${player.injury.type} (${player.injury.weeksOut}w)`
+                            : isSuspended
+                                ? `🟥 Suspended (${player.suspension}w)`
+                                : isLoaned ? '📤 On loan' : null;
                         return (
                             <button
                                 key={player.id}
@@ -64,6 +72,7 @@ const LineupPickerModal = ({ squad, role, lineupIds, currentPlayerId, onSelect, 
                                     </span>
                                 </span>
                                 <span style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.7rem' }}>
+                                    {unavailableText && <span style={{ color: 'var(--danger-color)', fontWeight: 700 }}>{unavailableText}</span>}
                                     {isHere && <span style={{ color: 'var(--accent-color)', fontWeight: 800 }}>HERE</span>}
                                     {isElsewhere && <span style={{ color: 'var(--text-secondary)' }}>starting elsewhere</span>}
                                     <strong>{player.skill} OVR</strong>

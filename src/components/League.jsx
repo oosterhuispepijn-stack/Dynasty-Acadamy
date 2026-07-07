@@ -227,8 +227,11 @@ const League = ({ schedule, clubName, currentWeek, leagueName }) => {
                         <p style={{ margin: '0 0 12px', fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
                             The {activeLeagueName} consists of 18 clubs playing in a 34-week tournament (double round-robin).
                         </p>
+                        <p style={{ margin: '0 0 12px', fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                            The top club at the end of Week 34 is crowned champion. In lower divisions, the top 3 are promoted. In every division except League Two, the bottom 3 are relegated.
+                        </p>
                         <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                            The season runs from September to June with winter and international breaks. The top club at the end of Week 34 will be crowned champion.
+                            Premier Division finishes decide Europe: 1st reaches the Champions League, 2nd-3rd reach the Europa League, and 4th-5th reach the Conference League.
                         </p>
                     </div>
                 </div>
