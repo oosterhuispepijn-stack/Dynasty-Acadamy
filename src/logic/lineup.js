@@ -1,36 +1,13 @@
-import { FORMATIONS } from './constants';
 import { MatchEngine } from './match';
-import { positionGroup } from './player';
-
-const ROLE_ORDER = ['GK', 'DEF', 'MID', 'FWD'];
-
-const roleCounts = (formationId) => {
-    const shape = FORMATIONS[formationId] || FORMATIONS['4-3-3'];
-    return { GK: 1, DEF: shape.DEF, MID: shape.MID, FWD: shape.FWD };
-};
-
-// Start index of each role band within the flat 11-slot lineup array, given
-// GK -> DEF -> MID -> FWD ordering (matches getFormationSlots and
-// MatchEngine.getBestEleven).
-const roleBands = (formationId) => {
-    const counts = roleCounts(formationId);
-    let cursor = 0;
-    const bands = {};
-    ROLE_ORDER.forEach(role => {
-        bands[role] = { start: cursor, count: counts[role] };
-        cursor += counts[role];
-    });
-    return bands;
-};
+import { getFormationSlots } from './formationLayouts';
+import { positionFitScore } from './player';
 
 export const lineupSize = (formationId) => {
-    const counts = roleCounts(formationId);
-    return counts.GK + counts.DEF + counts.MID + counts.FWD;
+    return getFormationSlots(formationId).length;
 };
 
 export const roleForSlotIndex = (formationId, index) => {
-    const bands = roleBands(formationId);
-    return ROLE_ORDER.find(role => index >= bands[role].start && index < bands[role].start + bands[role].count) || 'MID';
+    return getFormationSlots(formationId)[index]?.role || 'CM';
 };
 
 // The engine's own best-XI picker, flattened to a plain array of player ids
@@ -43,51 +20,47 @@ export function buildAutoLineup(squad, formationId) {
     return ids.slice(0, size);
 }
 
-// Carries a manually-built lineup across a formation change: players keep
-// their role band where possible (your back four stays your back four),
-// and any newly-opened slots are auto-filled with the best available player
-// for that band.
+// Carries a manually-built lineup across a formation change by matching each
+// new detailed slot with the best compatible player from the previous lineup,
+// then filling gaps from the rest of the squad.
 export function remapLineupForFormation(prevLineupIds, prevFormationId, newFormationId, squad) {
-    const prevBands = roleBands(prevFormationId);
-    const byBand = { GK: [], DEF: [], MID: [], FWD: [] };
-    (prevLineupIds || []).forEach((id, i) => {
-        if (!id) return;
-        const role = ROLE_ORDER.find(r => i >= prevBands[r].start && i < prevBands[r].start + prevBands[r].count);
-        if (role) byBand[role].push(id);
-    });
-
-    const newBands = roleBands(newFormationId);
+    const previousPlayers = (prevLineupIds || [])
+        .map((id, index) => ({ id, oldRole: roleForSlotIndex(prevFormationId, index) }))
+        .filter(entry => entry.id && squad.some(p => p.id === entry.id));
+    const squadById = new Map(squad.map(p => [p.id, p]));
+    const slots = getFormationSlots(newFormationId);
     const size = lineupSize(newFormationId);
     const result = new Array(size).fill(null);
     const used = new Set();
 
-    ROLE_ORDER.forEach(role => {
-        const { start, count } = newBands[role];
-        let filled = 0;
-        for (const id of byBand[role]) {
-            if (filled >= count) break;
-            if (used.has(id) || !squad.some(p => p.id === id)) continue;
-            result[start + filled] = id;
-            used.add(id);
-            filled++;
+    slots.forEach((slot, index) => {
+        const previousMatch = previousPlayers
+            .filter(entry => !used.has(entry.id))
+            .map(entry => {
+                const player = squadById.get(entry.id);
+                return {
+                    ...entry,
+                    player,
+                    score: positionFitScore(player.position, slot.role),
+                    oldSlotScore: entry.oldRole === slot.role ? 1 : 0
+                };
+            })
+            .sort((a, b) => b.score - a.score || b.oldSlotScore - a.oldSlotScore || b.player.skill - a.player.skill)[0];
+        if (previousMatch && previousMatch.score > 0) {
+            result[index] = previousMatch.id;
+            used.add(previousMatch.id);
         }
-        if (filled < count) {
-            const matching = squad.filter(p => !used.has(p.id) && positionGroup(p.position) === role).sort((a, b) => b.skill - a.skill);
-            for (const p of matching) {
-                if (filled >= count) break;
-                result[start + filled] = p.id;
-                used.add(p.id);
-                filled++;
-            }
-        }
-        if (filled < count) {
-            const rest = squad.filter(p => !used.has(p.id)).sort((a, b) => b.skill - a.skill);
-            for (const p of rest) {
-                if (filled >= count) break;
-                result[start + filled] = p.id;
-                used.add(p.id);
-                filled++;
-            }
+    });
+
+    slots.forEach((slot, index) => {
+        if (result[index]) return;
+        const best = squad
+            .filter(p => !used.has(p.id))
+            .map(player => ({ player, score: positionFitScore(player.position, slot.role) }))
+            .sort((a, b) => b.score - a.score || b.player.skill - a.player.skill)[0];
+        if (best) {
+            result[index] = best.player.id;
+            used.add(best.player.id);
         }
     });
 
@@ -127,6 +100,6 @@ export function resolveLineupEntries(squad, formationId, lineupIds) {
         const player = squad.find(p => p.id === id);
         if (!player) return null;
         const role = roleForSlotIndex(formationId, i);
-        return { player, naturalFit: positionGroup(player.position) === role };
+        return { player, naturalFit: player.position === role };
     });
 }

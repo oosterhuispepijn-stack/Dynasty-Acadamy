@@ -1,4 +1,5 @@
 import React from 'react';
+import { displayPositionForAge } from '../logic/player';
 
 const Scouting = ({ reports, onGenerateReports, onShortlist, transferTargets }) => {
     const shortlistedIds = new Set(transferTargets.map(p => p.id));
@@ -35,7 +36,7 @@ const Scouting = ({ reports, onGenerateReports, onShortlist, transferTargets }) 
                         {reports.map(player => (
                             <tr key={player.id}>
                                 <td><strong>{player.name}</strong></td>
-                                <td><span className="stat-badge">{player.position}</span></td>
+                                <td><span className="stat-badge">{displayPositionForAge(player.position, player.age)}</span></td>
                                 <td>{player.age}</td>
                                 <td>{player.scoutGrade}</td>
                                 <td>{player.potential}</td>

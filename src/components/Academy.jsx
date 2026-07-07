@@ -1,7 +1,7 @@
 import React from 'react';
 import { splitAcademyByAgeGroup, promotionCheck } from '../logic/youth';
 import { toGrade } from '../logic/constants';
-import { visibilityForAge } from '../logic/player';
+import { displayPositionForAge, visibilityForAge } from '../logic/player';
 
 const GROUP_DESCRIPTIONS = {
     U13: 'Partial visibility: raw grades only. Potential unknown.',
@@ -97,7 +97,7 @@ const Academy = ({ academy, onPlayerClick, onPromote, compareIds, onToggleCompar
                                                 {p.development?.lastMatchRating ? ` • Last match: ${p.development.lastMatchRating}` : ''}
                                             </div>
                                         </td>
-                                        <td><span className="stat-badge" style={{ background: 'rgba(45, 212, 191, 0.1)', color: 'var(--secondary-color)' }}>{p.position}</span></td>
+                                        <td><span className="stat-badge" style={{ background: 'rgba(45, 212, 191, 0.1)', color: 'var(--secondary-color)' }}>{displayPositionForAge(p.position, p.age)}</span></td>
                                         <td>{p.age}</td>
                                         <td><RatingCell player={p} /></td>
                                         <td><PotentialCell player={p} /></td>

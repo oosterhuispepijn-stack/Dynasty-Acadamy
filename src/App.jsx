@@ -23,7 +23,7 @@ import YouthCompetitions from './components/YouthCompetitions';
 import Competitions from './components/Competitions';
 import Legacy from './components/Legacy';
 import CalendarModal from './components/CalendarModal';
-import { generateRandomPlayer, marketValue, wageDemand } from './logic/player';
+import { generateRandomPlayer, isDefender, isGoalkeeper, marketValue, wageDemand } from './logic/player';
 import { MatchEngine } from './logic/match';
 import { createWorld, migrateGameState, processWeeklyTick, processSeasonEnd, applyInboxAction, difficultyConfig } from './logic/engine';
 import { teamsForTier, clubStrength, tableFromSchedule, sortTable } from './logic/league';
@@ -760,7 +760,7 @@ function App() {
             appearances: apps + 1,
             goals: p.stats.goals + goalsInMatch,
             assists: (p.stats.assists || 0) + assistsInMatch,
-            cleanSheets: (p.stats.cleanSheets || 0) + ((ourCleanSheet && (p.position === 'GK' || p.position === 'DEF')) ? 1 : 0),
+            cleanSheets: (p.stats.cleanSheets || 0) + ((ourCleanSheet && (isGoalkeeper(p.position) || isDefender(p.position))) ? 1 : 0),
             yellowCards: (p.stats.yellowCards || 0) + cardsForPlayer.filter(c => c.card === 'yellow').length,
             redCards: (p.stats.redCards || 0) + (redCard ? 1 : 0),
             avgRating: newAvg

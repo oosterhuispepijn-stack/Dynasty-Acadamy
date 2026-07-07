@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { wageDemand } from '../logic/player';
+import { displayPositionForAge, wageDemand } from '../logic/player';
 import { money } from '../logic/constants';
 
 const ContractRow = ({ player, club, onOffer, isAcademy }) => {
@@ -17,7 +17,7 @@ const ContractRow = ({ player, club, onOffer, isAcademy }) => {
                     {player.agent ? `Agent: ${player.agent.name}` : 'No agent'} • Goal: {player.careerGoal}
                 </div>
             </td>
-            <td><span className="stat-badge">{player.position}</span></td>
+            <td><span className="stat-badge">{displayPositionForAge(player.position, player.age)}</span></td>
             <td>{player.age}</td>
             <td>
                 {isScholar ? <span style={{ color: 'var(--accent-color)', fontSize: '0.75rem', fontWeight: 700 }}>SCHOLARSHIP</span> : `${money(player.contract.wage)}/w`}

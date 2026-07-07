@@ -3,7 +3,7 @@ import { setSeed } from '../../src/logic/rng';
 import {
     generateRandomPlayer, generateAcademyIntake, developPlayerAttributes, migratePlayer,
     marketValue, wageDemand, classifyIntake, calculatePlayerRating, generateAttributes,
-    positionGroup, positions
+    displayPositionForAge, positionFitScore, positions
 } from '../../src/logic/player';
 import { MatchEngine } from '../../src/logic/match';
 import { getDateForWeekAndDay } from '../../src/logic/dateUtils';
@@ -68,6 +68,7 @@ describe('player generation', () => {
         expect(migrated.attributes.stamina).toBeGreaterThan(0);
         expect(migrated.promises).toEqual([]);
         expect(migrated.stats.yellowCards).toBe(0);
+        expect(migrated.position).toBe('CM');
     });
 
     it('respects the dynamic potential cap in development', () => {
@@ -88,13 +89,15 @@ describe('player generation', () => {
         expect(wageDemand(p, 50)).toBeGreaterThan(400);
     });
 
-    it('uses detailed positions while preserving broad position groups', () => {
+    it('uses detailed positions and only shows broad position labels for U13 players', () => {
         expect(positions).toContain('RB');
         expect(positions).toContain('CDM');
         expect(positions).toContain('LW');
-        expect(positionGroup('CB')).toBe('DEF');
-        expect(positionGroup('CAM')).toBe('MID');
-        expect(positionGroup('ST')).toBe('FWD');
+        expect(displayPositionForAge('CB', 13)).toBe('DEF');
+        expect(displayPositionForAge('CB', 14)).toBe('CB');
+        expect(positionFitScore('CB', 'CB')).toBe(3);
+        expect(positionFitScore('RB', 'RWB')).toBe(2);
+        expect(positionFitScore('ST', 'CB')).toBe(0);
         const striker = generateRandomPlayer(1, 20, 20, false, { position: 'ST' });
         expect(striker.position).toBe('ST');
         expect(striker.skill).toBe(calculatePlayerRating('ST', striker.attributes));
@@ -120,12 +123,12 @@ describe('match engine', () => {
         expect(eleven.length).toBe(11);
     });
 
-    it('treats detailed positions as natural fits for broad formation slots', () => {
+    it('treats exact detailed positions as natural fits for formation slots', () => {
         const squad = [
             generateRandomPlayer(1, 25, 25, false, { position: 'GK' }),
-            ...['RB', 'CB', 'CB', 'LB'].map((position, i) => generateRandomPlayer(i + 2, 25, 25, false, { position })),
-            ...['CDM', 'CM', 'CAM'].map((position, i) => generateRandomPlayer(i + 6, 25, 25, false, { position })),
-            ...['RW', 'ST', 'LW'].map((position, i) => generateRandomPlayer(i + 9, 25, 25, false, { position }))
+            ...['LB', 'CB', 'CB', 'RB'].map((position, i) => generateRandomPlayer(i + 2, 25, 25, false, { position })),
+            ...['CM', 'CDM', 'CM'].map((position, i) => generateRandomPlayer(i + 6, 25, 25, false, { position })),
+            ...['LW', 'ST', 'RW'].map((position, i) => generateRandomPlayer(i + 9, 25, 25, false, { position }))
         ];
         const eleven = MatchEngine.getBestEleven(squad, '4-3-3');
         expect(eleven).toHaveLength(11);

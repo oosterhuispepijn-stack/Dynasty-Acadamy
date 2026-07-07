@@ -1,4 +1,5 @@
 import React from 'react';
+import { displayPositionForAge } from '../logic/player';
 
 const Squad = ({ squad, onPlayerClick, compareIds, onToggleCompare }) => {
     return (
@@ -30,7 +31,7 @@ const Squad = ({ squad, onPlayerClick, compareIds, onToggleCompare }) => {
                             <td>
                                 <div style={{ fontWeight: 700 }}>{p.name}</div>
                             </td>
-                            <td><span className="stat-badge">{p.position}</span></td>
+                            <td><span className="stat-badge">{displayPositionForAge(p.position, p.age)}</span></td>
                             <td>{p.age}</td>
                             <td>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>

@@ -46,7 +46,47 @@ export const POSITION_LABELS = {
 export const positions = ['GK', 'RB', 'CB', 'LB', 'RWB', 'LWB', 'CDM', 'CM', 'CAM', 'RM', 'LM', 'RW', 'LW', 'CF', 'ST'];
 
 export const positionGroup = (position) => POSITION_GROUPS[position] || position || 'MID';
-export const isGoalkeeper = (position) => positionGroup(position) === 'GK';
+export const isGoalkeeper = (position) => normalizeDetailedPosition(position) === 'GK';
+export const isDefender = (position) => ['RB', 'CB', 'LB', 'RWB', 'LWB'].includes(normalizeDetailedPosition(position));
+
+const POSITION_COMPATIBILITY = {
+    GK: ['GK'],
+    RB: ['RB', 'RWB', 'CB', 'LB'],
+    CB: ['CB', 'RB', 'LB', 'CDM'],
+    LB: ['LB', 'LWB', 'CB', 'RB'],
+    RWB: ['RWB', 'RB', 'RM', 'RW'],
+    LWB: ['LWB', 'LB', 'LM', 'LW'],
+    CDM: ['CDM', 'CM', 'CB'],
+    CM: ['CM', 'CDM', 'CAM', 'RM', 'LM'],
+    CAM: ['CAM', 'CM', 'CF'],
+    RM: ['RM', 'RW', 'CM', 'RWB'],
+    LM: ['LM', 'LW', 'CM', 'LWB'],
+    RW: ['RW', 'RM', 'LW', 'CF', 'ST'],
+    LW: ['LW', 'LM', 'RW', 'CF', 'ST'],
+    CF: ['CF', 'ST', 'CAM', 'RW', 'LW'],
+    ST: ['ST', 'CF', 'RW', 'LW']
+};
+
+export const positionFitsSlot = (playerPosition, slotPosition) => {
+    if (playerPosition === slotPosition) return true;
+    return (POSITION_COMPATIBILITY[slotPosition] || [slotPosition]).includes(playerPosition);
+};
+
+export const positionFitScore = (playerPosition, slotPosition) => {
+    if (playerPosition === slotPosition) return 3;
+    if (positionFitsSlot(playerPosition, slotPosition)) return 2;
+    return 0;
+};
+
+export const displayPositionForAge = (position, age) => age <= 13 ? positionGroup(position) : position;
+
+export const normalizeDetailedPosition = (position) => {
+    if (positions.includes(position)) return position;
+    if (position === 'DEF') return 'CB';
+    if (position === 'MID') return 'CM';
+    if (position === 'FWD') return 'ST';
+    return 'CM';
+};
 
 // Core attributes drive the overall rating; extended attributes add the
 // technical/physical/mental depth described in the GDD.
@@ -267,7 +307,8 @@ export class Player {
 export function migratePlayer(player) {
     if (!player) return player;
     const upgraded = { ...player };
-    upgraded.attributes = withExtendedAttributes(player.attributes || generateAttributes(player.position || 'MID', player.skill || 50));
+    upgraded.position = normalizeDetailedPosition(upgraded.position);
+    upgraded.attributes = withExtendedAttributes(player.attributes || generateAttributes(upgraded.position, player.skill || 50));
     if (upgraded.morale === undefined) upgraded.morale = upgraded.happiness ?? 75;
     if (upgraded.archetype === undefined) upgraded.archetype = null;
     if (!upgraded.personality) upgraded.personality = generatePersonality(upgraded.archetype);

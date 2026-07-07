@@ -1,6 +1,6 @@
 import React from 'react';
 import { ATTRIBUTE_GROUPS, toTwentyScale, money, STORY_ARCHETYPES } from '../logic/constants';
-import { isGoalkeeper, marketValue, potentialTier, visibilityForAge } from '../logic/player';
+import { displayPositionForAge, isGoalkeeper, marketValue, potentialTier, visibilityForAge } from '../logic/player';
 import { GROUP_LABELS, ATTRIBUTE_LABELS, PERSONALITY_LABELS, attrColor } from '../logic/playerDisplay';
 
 const SectionLabel = ({ children }) => (
@@ -45,6 +45,7 @@ const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare }) => {
     const visibility = visibilityForAge(player.age);
     const scoutLevel = player.scoutedLevel ?? 3;
     const hidden = player.hidden || {};
+    const displayPosition = displayPositionForAge(player.position, player.age);
     const isGK = isGoalkeeper(player.position);
     const columnGroups = [
         ['technical', ATTRIBUTE_GROUPS.technical],
@@ -68,7 +69,7 @@ const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare }) => {
                             display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0a0e17',
                             fontSize: '1.2rem', fontWeight: '900', flexShrink: 0
                         }}>
-                            {player.position}
+                            {displayPosition}
                         </div>
                         <div style={{ minWidth: 0 }}>
                             <h2 style={{ margin: 0, fontSize: '1.6rem', letterSpacing: '-0.5px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{player.name}</h2>

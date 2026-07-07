@@ -1,5 +1,5 @@
 import React from 'react';
-import { isGoalkeeper } from '../logic/player';
+import { displayPositionForAge, isGoalkeeper } from '../logic/player';
 
 const FOCUS_OPTIONS = [
     { value: '', label: 'Balanced' },
@@ -43,7 +43,7 @@ const Training = ({ club, onSetFocus, onSetMentor, mentors }) => {
                             <td>
                                 <div style={{ fontWeight: 700 }}>{p.name}</div>
                                 <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-                                    {p.position} • Work rate: {p.hidden?.workRate >= 70 ? 'High' : p.hidden?.workRate >= 40 ? 'Average' : 'Low'}
+                                    {displayPositionForAge(p.position, p.age)} • Work rate: {p.hidden?.workRate >= 70 ? 'High' : p.hidden?.workRate >= 40 ? 'Average' : 'Low'}
                                     {p.development?.lastMatchRating ? ` • Last youth rating: ${p.development.lastMatchRating}` : ''}
                                 </div>
                             </td>

@@ -1,6 +1,7 @@
 import { rand, randInt, chance, pick } from './rng';
 import { FORMATIONS, PLAYING_STYLES, TEAM_TALKS, DEFAULT_TACTICS } from './constants';
-import { positionGroup } from './player';
+import { getFormationSlots } from './formationLayouts';
+import { positionFitScore } from './player';
 
 const INJURY_TYPES = [
     { type: 'Bruised ankle', weeks: [1, 2] },
@@ -23,25 +24,21 @@ export const MatchEngine = {
         if (!squad || squad.length === 0) return [];
         const available = squad.filter(p => !(p.injury && p.injury.weeksOut > 0) && !(p.suspension > 0) && !p.loanedTo);
         const pool = available.length >= 11 ? available : squad.filter(p => !p.loanedTo);
-        const shape = FORMATIONS[formationId] || FORMATIONS['4-3-3'];
-        const byPosition = { GK: [], DEF: [], MID: [], FWD: [] };
-        [...pool].sort((a, b) => b.skill - a.skill).forEach(p => {
-            (byPosition[positionGroup(p.position)] || byPosition.MID).push(p);
-        });
-
+        const slots = getFormationSlots(formationId);
         const eleven = [];
-        const need = { GK: 1, DEF: shape.DEF, MID: shape.MID, FWD: shape.FWD };
-        Object.entries(need).forEach(([position, count]) => {
-            for (let i = 0; i < count; i++) {
-                const player = byPosition[position].shift();
-                if (player) {
-                    eleven.push({ player, naturalFit: true });
-                }
+        const used = new Set();
+        slots.forEach(slot => {
+            const best = pool
+                .filter(p => !used.has(p.id))
+                .map(player => ({ player, score: positionFitScore(player.position, slot.role) }))
+                .sort((a, b) => b.score - a.score || b.player.skill - a.player.skill)[0];
+            if (best) {
+                used.add(best.player.id);
+                eleven.push({ player: best.player, naturalFit: best.player.position === slot.role });
             }
         });
-        // Fill gaps with the best remaining players out of position.
-        const remaining = [...byPosition.GK, ...byPosition.DEF, ...byPosition.MID, ...byPosition.FWD]
-            .sort((a, b) => b.skill - a.skill);
+
+        const remaining = pool.filter(p => !used.has(p.id)).sort((a, b) => b.skill - a.skill);
         while (eleven.length < 11 && remaining.length > 0) {
             eleven.push({ player: remaining.shift(), naturalFit: false });
         }
@@ -95,13 +92,13 @@ export const MatchEngine = {
 
     pickScorer(elevenSlots) {
         const weighted = [];
+        const weights = {
+            ST: 11, CF: 9, RW: 8, LW: 8, CAM: 6, CM: 4, RM: 4, LM: 4,
+            CDM: 2, RB: 2, LB: 2, RWB: 2, LWB: 2, CB: 1, GK: 0
+        };
         elevenSlots.forEach(slot => {
             const p = slot.player;
-            let weight = 1;
-            const group = positionGroup(p.position);
-            if (group === 'FWD') weight = 10;
-            if (group === 'MID') weight = 5;
-            if (group === 'DEF') weight = 2;
+            const weight = weights[p.position] ?? 1;
             for (let i = 0; i < weight; i++) weighted.push(p);
         });
         return weighted.length ? pick(weighted) : null;
@@ -111,10 +108,13 @@ export const MatchEngine = {
         const candidates = elevenSlots.filter(s => s.player.id !== scorerId);
         if (candidates.length === 0 || chance(0.2)) return null; // some goals are unassisted
         const weighted = [];
+        const weights = {
+            CAM: 8, CM: 7, RW: 7, LW: 7, RM: 7, LM: 7, CF: 6, ST: 4,
+            RWB: 5, LWB: 5, RB: 4, LB: 4, CDM: 4, CB: 1, GK: 0
+        };
         candidates.forEach(slot => {
             const p = slot.player;
-            const group = positionGroup(p.position);
-            let weight = group === 'MID' ? 6 : group === 'FWD' ? 4 : 2;
+            const weight = weights[p.position] ?? 1;
             for (let i = 0; i < weight; i++) weighted.push(p);
         });
         return pick(weighted);

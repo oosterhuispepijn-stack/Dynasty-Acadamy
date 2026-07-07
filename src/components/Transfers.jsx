@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { money, TRANSFER_WINDOWS } from '../logic/constants';
-import { marketValue } from '../logic/player';
+import { displayPositionForAge, marketValue } from '../logic/player';
 
 const BidRow = ({ player, balance, onBid, windowOpen }) => {
     const [bid, setBid] = useState(player.askingPrice);
@@ -10,7 +10,7 @@ const BidRow = ({ player, balance, onBid, windowOpen }) => {
                 <strong>{player.name}</strong>
                 <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Career goal: {player.careerGoal || '—'}</div>
             </td>
-            <td><span className="stat-badge">{player.position}</span></td>
+            <td><span className="stat-badge">{displayPositionForAge(player.position, player.age)}</span></td>
             <td>{player.skill}</td>
             <td>{player.potential}</td>
             <td>{money(player.askingPrice)}</td>
@@ -57,7 +57,7 @@ const Transfers = ({
                     <h3>🕴 Agent Proposal</h3>
                     <p style={{ color: 'var(--text-secondary)' }}>{agentOffer.message}</p>
                     <p style={{ fontWeight: 700 }}>
-                        {agentOffer.player.name} — {agentOffer.player.position}, {agentOffer.player.age}, {agentOffer.player.skill} OVR → {agentOffer.player.potential} POT — asking {money(agentOffer.askingPrice)}
+                        {agentOffer.player.name} — {displayPositionForAge(agentOffer.player.position, agentOffer.player.age)}, {agentOffer.player.age}, {agentOffer.player.skill} OVR → {agentOffer.player.potential} POT — asking {money(agentOffer.askingPrice)}
                     </p>
                     <div style={{ display: 'flex', gap: '12px' }}>
                         <button className="table-action" disabled={!windowOpen || balance < agentOffer.askingPrice} onClick={() => onAgentOfferResponse(true)}>Sign him</button>
@@ -105,7 +105,7 @@ const Transfers = ({
                     {[...club.squad].sort((a, b) => b.skill - a.skill).map(p => (
                         <tr key={p.id}>
                             <td><strong>{p.name}</strong></td>
-                            <td><span className="stat-badge">{p.position}</span></td>
+                            <td><span className="stat-badge">{displayPositionForAge(p.position, p.age)}</span></td>
                             <td>{p.skill}</td>
                             <td>{money(marketValue(p))}</td>
                             <td>{listedIds.has(p.id) ? <span style={{ color: 'var(--accent-color)', fontWeight: 700, fontSize: '0.75rem' }}>LISTED</span> : <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>—</span>}</td>
@@ -129,7 +129,7 @@ const Transfers = ({
                 ))}
                 {loanable.map(p => (
                     <div key={p.id} className="control-row">
-                        <span>{p.name} — {p.position}, {p.age}, {p.skill} OVR</span>
+                        <span>{p.name} — {displayPositionForAge(p.position, p.age)}, {p.age}, {p.skill} OVR</span>
                         <button className="table-action" onClick={() => onLoanOut(p.id)}>Loan Out</button>
                     </div>
                 ))}

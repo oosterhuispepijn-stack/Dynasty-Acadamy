@@ -1,8 +1,14 @@
 import React from 'react';
 import { getFormationSlots } from '../logic/formationLayouts';
 import { resolveLineupEntries } from '../logic/lineup';
+import { displayPositionForAge } from '../logic/player';
 
-const ROLE_COLOR = { GK: '#f59e0b', DEF: '#2dd4bf', MID: '#06b6d4', FWD: '#ef4444' };
+const ROLE_COLOR = {
+    GK: '#f59e0b',
+    RB: '#2dd4bf', CB: '#2dd4bf', LB: '#2dd4bf', RWB: '#2dd4bf', LWB: '#2dd4bf',
+    CDM: '#06b6d4', CM: '#06b6d4', CAM: '#06b6d4', RM: '#06b6d4', LM: '#06b6d4',
+    RW: '#ef4444', LW: '#ef4444', CF: '#ef4444', ST: '#ef4444'
+};
 
 const PlayerToken = ({ slot, entry, onAssignClick, onNameClick }) => {
     if (!entry) {
@@ -30,7 +36,7 @@ const PlayerToken = ({ slot, entry, onAssignClick, onNameClick }) => {
             <div
                 className="formation-token-avatar"
                 onClick={onAssignClick}
-                title={`${player.name} (${player.position}) - ${player.skill} OVR${!naturalFit ? ' - out of position' : ''}. Click to change.`}
+                title={`${player.name} (${displayPositionForAge(player.position, player.age)}) - ${player.skill} OVR${!naturalFit ? ' - out of position' : ''}. Click to change.`}
                 style={{
                     width: '34px', height: '34px', borderRadius: '50%', margin: '0 auto', cursor: 'pointer',
                     background: naturalFit ? ROLE_COLOR[slot.role] : '#f97316',

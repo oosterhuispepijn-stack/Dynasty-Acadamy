@@ -1,15 +1,15 @@
 import React from 'react';
-import { positionGroup } from '../logic/player';
+import { POSITION_LABELS, positionFitScore } from '../logic/player';
 
-const ROLE_LABEL = { GK: 'Goalkeeper', DEF: 'Defender', MID: 'Midfielder', FWD: 'Forward' };
+const ROLE_LABEL = POSITION_LABELS;
 
 // Lets the manager pick who plays in a given pitch slot: shows the whole
 // squad, flags the natural-fit position, and shows where a player currently
 // starts (if anywhere) so it's clear a selection will trigger a swap.
 const LineupPickerModal = ({ squad, role, lineupIds, currentPlayerId, onSelect, onClear, onClose }) => {
     const sorted = [...squad].sort((a, b) => {
-        const aFit = positionGroup(a.position) === role ? 1 : 0;
-        const bFit = positionGroup(b.position) === role ? 1 : 0;
+        const aFit = positionFitScore(a.position, role);
+        const bFit = positionFitScore(b.position, role);
         if (aFit !== bFit) return bFit - aFit;
         return b.skill - a.skill;
     });
@@ -44,6 +44,8 @@ const LineupPickerModal = ({ squad, role, lineupIds, currentPlayerId, onSelect, 
                         const slotOfPlayer = (lineupIds || []).indexOf(player.id);
                         const isHere = player.id === currentPlayerId;
                         const isElsewhere = slotOfPlayer !== -1 && !isHere;
+                        const fitScore = positionFitScore(player.position, role);
+                        const fitText = fitScore === 3 ? '' : fitScore > 0 ? ' (can cover)' : ' (out of position)';
                         return (
                             <button
                                 key={player.id}
@@ -58,7 +60,7 @@ const LineupPickerModal = ({ squad, role, lineupIds, currentPlayerId, onSelect, 
                                 <span>
                                     <strong>{player.name}</strong>
                                     <span style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', marginLeft: '8px' }}>
-                                        {player.position}{positionGroup(player.position) === role ? '' : ' (out of position)'}
+                                        {player.position}{fitText}
                                     </span>
                                 </span>
                                 <span style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.7rem' }}>

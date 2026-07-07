@@ -1,6 +1,6 @@
 import React from 'react';
 import { ATTRIBUTE_GROUPS, toTwentyScale, money, STORY_ARCHETYPES } from '../logic/constants';
-import { isGoalkeeper, marketValue, potentialTier, visibilityForAge } from '../logic/player';
+import { displayPositionForAge, isGoalkeeper, marketValue, potentialTier, visibilityForAge } from '../logic/player';
 import { GROUP_LABELS, ATTRIBUTE_LABELS, PERSONALITY_LABELS, attrColor } from '../logic/playerDisplay';
 
 // One color per compared player, reused across the legend, radar chart, and
@@ -202,7 +202,7 @@ const PlayerCompareModal = ({ players, onClose, onRemove }) => {
                                 <span style={{ fontWeight: 800, fontSize: '0.9rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{player.name}</span>
                             </div>
                             <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
-                                {player.position} • {player.age}y • {potentialTier(player)}
+                                {displayPositionForAge(player.position, player.age)} • {player.age}y • {potentialTier(player)}
                             </div>
                         </div>
                     ))}

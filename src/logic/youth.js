@@ -2,7 +2,6 @@ import { rand, randInt, chance, pick } from './rng';
 import { YOUTH_COMPETITIONS, YOUTH_CUPS, toGrade, getAgeGroup } from './constants';
 import { MatchEngine } from './match';
 import { emptyTable, applyResult, sortTable, pairingsForRound } from './league';
-import { positionGroup } from './player';
 
 const RIVAL_ACADEMIES = ['Riverport Youth', 'Kings Academy', 'Northbridge U', 'Steelworks Juniors', 'Lakeside Colts', 'Victoria Cubs', 'Grand Union Youth'];
 
@@ -116,7 +115,7 @@ export function playYouthRound(academy, youth, week, clubName) {
                     updatedById.set(p.id, developFromMatch(updatedById.get(p.id) || p, won, drew));
                 });
                 // Attribute goals to attacking players.
-                const attackers = players.filter(p => ['FWD', 'MID'].includes(positionGroup(p.position)));
+                const attackers = players.filter(p => ['ST', 'CF', 'RW', 'LW', 'CAM', 'CM', 'RM', 'LM'].includes(p.position));
                 for (let g = 0; g < ourGoals && attackers.length > 0; g++) {
                     const scorer = pick(attackers);
                     const current = updatedById.get(scorer.id);

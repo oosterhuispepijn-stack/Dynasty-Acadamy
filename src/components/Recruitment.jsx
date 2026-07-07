@@ -1,6 +1,7 @@
 import React from 'react';
 import { RECRUIT_ACTIONS, PROTECTION_ACTIONS, canRecruitExternally, eliteStatus } from '../logic/recruitment';
 import { money } from '../logic/constants';
+import { displayPositionForAge } from '../logic/player';
 
 const Recruitment = ({ club, targets, onFindTargets, onRecruitAction, onProtectionAction, hasMentor, message }) => {
     const unlocked = canRecruitExternally(club);
@@ -42,7 +43,7 @@ const Recruitment = ({ club, targets, onFindTargets, onRecruitAction, onProtecti
                         <div key={target.player.id} className="card" style={{ marginBottom: '16px' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
                                 <div>
-                                    <h3 style={{ margin: 0 }}>{target.player.name} <span className="stat-badge">{target.player.position}</span> <span className="stat-badge" style={{ background: 'rgba(255,255,255,0.05)', color: 'var(--text-secondary)' }}>{target.player.age} yrs</span></h3>
+                                    <h3 style={{ margin: 0 }}>{target.player.name} <span className="stat-badge">{displayPositionForAge(target.player.position, target.player.age)}</span> <span className="stat-badge" style={{ background: 'rgba(255,255,255,0.05)', color: 'var(--text-secondary)' }}>{target.player.age} yrs</span></h3>
                                     <p style={{ color: 'var(--text-secondary)', margin: '8px 0 0', fontSize: '0.85rem' }}>
                                         Current club: {target.currentClub} • {target.distanceKm}km away
                                         {target.player.scoutedLevel >= 1 ? ` • Potential: ${target.player.potential}` : ' • Potential: unknown (observe him)'}

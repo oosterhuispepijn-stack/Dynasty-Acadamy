@@ -1,6 +1,6 @@
 import { randInt, chance, pick } from './rng';
 import { isTransferWindowOpen } from './constants';
-import { marketValue, wageDemand, generateRandomPlayer } from './player';
+import { displayPositionForAge, marketValue, wageDemand, generateRandomPlayer } from './player';
 import { staffTraitBonus } from './staff';
 
 export { isTransferWindowOpen };
@@ -93,7 +93,7 @@ export function generateAgentOffer(playerIdCounter, week) {
     return {
         player,
         askingPrice: Math.round(marketValue(player) * 0.85),
-        message: `${player.agent?.name || 'An agent'} is offering ${player.name} (${player.position}, ${player.age}) around the market.`
+        message: `${player.agent?.name || 'An agent'} is offering ${player.name} (${displayPositionForAge(player.position, player.age)}, ${player.age}) around the market.`
     };
 }
 
