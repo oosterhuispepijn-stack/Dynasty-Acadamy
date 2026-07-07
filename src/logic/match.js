@@ -1,5 +1,6 @@
 import { rand, randInt, chance, pick } from './rng';
 import { FORMATIONS, PLAYING_STYLES, TEAM_TALKS, DEFAULT_TACTICS } from './constants';
+import { positionGroup } from './player';
 
 const INJURY_TYPES = [
     { type: 'Bruised ankle', weeks: [1, 2] },
@@ -25,7 +26,7 @@ export const MatchEngine = {
         const shape = FORMATIONS[formationId] || FORMATIONS['4-3-3'];
         const byPosition = { GK: [], DEF: [], MID: [], FWD: [] };
         [...pool].sort((a, b) => b.skill - a.skill).forEach(p => {
-            (byPosition[p.position] || byPosition.MID).push(p);
+            (byPosition[positionGroup(p.position)] || byPosition.MID).push(p);
         });
 
         const eleven = [];
@@ -97,9 +98,10 @@ export const MatchEngine = {
         elevenSlots.forEach(slot => {
             const p = slot.player;
             let weight = 1;
-            if (p.position === 'FWD') weight = 10;
-            if (p.position === 'MID') weight = 5;
-            if (p.position === 'DEF') weight = 2;
+            const group = positionGroup(p.position);
+            if (group === 'FWD') weight = 10;
+            if (group === 'MID') weight = 5;
+            if (group === 'DEF') weight = 2;
             for (let i = 0; i < weight; i++) weighted.push(p);
         });
         return weighted.length ? pick(weighted) : null;
@@ -111,7 +113,8 @@ export const MatchEngine = {
         const weighted = [];
         candidates.forEach(slot => {
             const p = slot.player;
-            let weight = p.position === 'MID' ? 6 : p.position === 'FWD' ? 4 : 2;
+            const group = positionGroup(p.position);
+            let weight = group === 'MID' ? 6 : group === 'FWD' ? 4 : 2;
             for (let i = 0; i < weight; i++) weighted.push(p);
         });
         return pick(weighted);

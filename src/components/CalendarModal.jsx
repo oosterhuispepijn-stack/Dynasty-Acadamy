@@ -11,12 +11,12 @@ const monthNames = [
 const seasonMonths = [8, 9, 10, 11, 0, 1, 2, 3, 4, 5];
 
 const CalendarModal = ({ show, onClose, schedule, clubName, currentWeek, currentDay }) => {
-    if (!show) return null;
-
     const currentDate = getDateForWeekAndDay(currentWeek, currentDay);
-    
+
     // Default to the current month in the game
     const [selectedMonthIdx, setSelectedMonthIdx] = useState(currentDate.getMonth());
+
+    if (!show) return null;
 
     const year = selectedMonthIdx >= 8 ? 2026 : 2027;
 
@@ -112,22 +112,14 @@ const CalendarModal = ({ show, onClose, schedule, clubName, currentWeek, current
                     </div>
                     <button 
                         onClick={onClose}
+                        className="round-close-button"
                         style={{ 
-                            background: 'rgba(255,255,255,0.05)', 
-                            border: '1px solid rgba(255,255,255,0.1)', 
-                            color: 'var(--text-color)', 
-                            borderRadius: '50%', 
                             width: '40px', 
                             height: '40px', 
-                            cursor: 'pointer',
-                            fontSize: '1.2rem',
-                            fontWeight: 'bold',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center'
+                            fontSize: '1.2rem'
                         }}
                     >
-                        ×
+                        &times;
                     </button>
                 </header>
 

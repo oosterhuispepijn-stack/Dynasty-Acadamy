@@ -1,5 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { FORMATIONS, PLAYING_STYLES, TEAM_TALKS, DNA_TYPES, CUSTOM_FORMATION_UNLOCK_LEVEL } from '../logic/constants';
+import FormationPitch from './FormationPitch';
+import LineupPickerModal from './LineupPickerModal';
+import { buildAutoLineup, lineupSize, roleForSlotIndex, assignSlot, clearSlot } from '../logic/lineup';
 
 const average = (players, field) => {
     if (players.length === 0) return 0;
@@ -22,13 +25,28 @@ const strengthBand = (strength) => {
     return 'Weak';
 };
 
-const Tactics = ({ club, dna, squad, tactics, opponent, onChange, onDnaChange }) => {
+const Tactics = ({ club, dna, squad, tactics, opponent, onChange, onDnaChange, onPlayerClick }) => {
+    const [editingSlot, setEditingSlot] = useState(null);
     const bestEleven = [...squad].sort((a, b) => b.skill - a.skill).slice(0, 11);
     const formation = FORMATIONS[tactics.formation] || FORMATIONS['4-3-3'];
     const style = PLAYING_STYLES[tactics.style];
     const dnaFitsFormation = formation.dnaFit?.includes(dna.type);
     const styleFitsDna = style?.requires === dna.type;
     const opponentStyle = opponent ? PLAYING_STYLES[opponent.tacticalProfile] : null;
+
+    const currentLineup = Array.isArray(tactics.lineup) && tactics.lineup.length === lineupSize(tactics.formation)
+        ? tactics.lineup
+        : buildAutoLineup(squad, tactics.formation);
+
+    const handleSelectSlotPlayer = (playerId) => {
+        onChange('lineup', assignSlot(currentLineup, editingSlot, playerId));
+        setEditingSlot(null);
+    };
+    const handleClearSlot = () => {
+        onChange('lineup', clearSlot(currentLineup, editingSlot));
+        setEditingSlot(null);
+    };
+    const handleResetLineup = () => onChange('lineup', []);
 
     return (
         <div>
@@ -84,7 +102,21 @@ const Tactics = ({ club, dna, squad, tactics, opponent, onChange, onDnaChange })
                 </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '24px' }}>
+            {/* Live pitch: pick a formation on the right and see your best eleven slot into it. */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(260px, 380px) 1fr', gap: '24px', marginBottom: '24px', alignItems: 'start' }}>
+                <div className="card" style={{ padding: '16px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '12px' }}>
+                        <h3 style={{ margin: 0 }}>{tactics.formation} on the Pitch</h3>
+                        <button className="table-action" style={{ fontSize: '0.68rem', padding: '4px 10px' }} onClick={handleResetLineup}>
+                            Reset to Best XI
+                        </button>
+                    </div>
+                    <FormationPitch squad={squad} formationId={tactics.formation} lineupIds={currentLineup} onSlotClick={setEditingSlot} onPlayerClick={onPlayerClick} />
+                    <p style={{ color: 'var(--text-secondary)', fontSize: '0.72rem', marginTop: '12px', lineHeight: 1.4 }}>
+                        Click a player's circle to swap them out. Orange rings mark players out of their natural position; click a name for their full profile.
+                    </p>
+                </div>
+
                 <div className="card">
                     <h3 style={{ marginBottom: '16px' }}>Formation</h3>
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
@@ -132,7 +164,9 @@ const Tactics = ({ club, dna, squad, tactics, opponent, onChange, onDnaChange })
                         ))}
                     </div>
                 </div>
+            </div>
 
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '24px' }}>
                 <div className="card">
                     <h3 style={{ marginBottom: '20px' }}>Tactical Instructions</h3>
                     {SLIDERS.map(slider => (
@@ -183,6 +217,18 @@ const Tactics = ({ club, dna, squad, tactics, opponent, onChange, onDnaChange })
                     </p>
                 </div>
             </div>
+
+            {editingSlot !== null && (
+                <LineupPickerModal
+                    squad={squad}
+                    role={roleForSlotIndex(tactics.formation, editingSlot)}
+                    lineupIds={currentLineup}
+                    currentPlayerId={currentLineup[editingSlot]}
+                    onSelect={handleSelectSlotPlayer}
+                    onClear={handleClearSlot}
+                    onClose={() => setEditingSlot(null)}
+                />
+            )}
         </div>
     );
 };

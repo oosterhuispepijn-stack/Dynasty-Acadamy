@@ -9,7 +9,7 @@ import {
 } from './league';
 import { createYouthSeason, playYouthRound, playYouthCups, computeYouthAwards } from './youth';
 import { computeWeeklyFinances, settleBalance, generateSponsorOffers, boardConfidenceDelta } from './economy';
-import { generateStaffMarket, developStaff, hasStaff } from './staff';
+import { generateStaffMarket, developStaff, hasStaff, migrateStaffMember, staffTraitBonus } from './staff';
 import { generateIncomingOffers, generateAgentOffer } from './transfers';
 import { progressRecruitmentBattles, processPoachingThreats, maybeSelfApplication } from './recruitment';
 import {
@@ -64,7 +64,8 @@ export function migrateGameState(club, world) {
         tactics: null,
         ...club,
         squad: (club.squad || []).map(migratePlayer),
-        academy: (club.academy || []).map(migratePlayer)
+        academy: (club.academy || []).map(migratePlayer),
+        staffList: (club.staffList || []).map(migrateStaffMember)
     };
     if (!migratedClub.tactics) {
         migratedClub.tactics = {
@@ -88,7 +89,7 @@ export function migrateGameState(club, world) {
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
-function tickPlayerCondition(player) {
+function tickPlayerCondition(player, moraleBonus = 0) {
     let updated = player;
     if (player.injury && player.injury.weeksOut > 0) {
         const weeksOut = player.injury.weeksOut - 1;
@@ -98,7 +99,8 @@ function tickPlayerCondition(player) {
     }
     if (player.suspension > 0) updated = { ...updated, suspension: player.suspension - 1 };
     const moraleDrift = (updated.morale ?? 75) < 50 ? randInt(0, 2) : randInt(-1, 1);
-    updated = { ...updated, morale: clamp((updated.morale ?? 75) + moraleDrift, 5, 100), happiness: clamp((updated.morale ?? 75) + moraleDrift, 5, 100) };
+    const morale = clamp((updated.morale ?? 75) + moraleDrift + moraleBonus, 5, 100);
+    updated = { ...updated, morale, happiness: morale };
     return updated;
 }
 
@@ -117,21 +119,26 @@ export function processWeeklyTick({ club, world, week, season, playerIdCounter, 
 
     // 1. Condition: injuries heal, suspensions tick down, fitness/morale drift.
     const medicalBonus = hasStaff(nextClub, 'sportsScientist') ? 1 : 0;
+    const injuryRecoveryTraitBonus = staffTraitBonus(nextClub, 'sportsScientist', 'injury');
+    const recoveryChance = clamp(0.3 + injuryRecoveryTraitBonus * 0.05, 0.1, 0.75);
+    const moraleTraitBonus = Math.round(staffTraitBonus(nextClub, ['psychologist', 'mentor', 'coach'], 'morale') * 0.3);
     nextClub.squad = nextClub.squad.map(p => {
-        let ticked = tickPlayerCondition(p);
-        if (medicalBonus && ticked.injury && ticked.injury.weeksOut > 1 && chance(0.3)) {
+        let ticked = tickPlayerCondition(p, moraleTraitBonus);
+        if (medicalBonus && ticked.injury && ticked.injury.weeksOut > 1 && chance(recoveryChance)) {
             ticked = { ...ticked, injury: { ...ticked.injury, weeksOut: ticked.injury.weeksOut - 1 } };
         }
         return ticked;
     });
-    nextClub.academy = nextClub.academy.map(tickPlayerCondition);
+    nextClub.academy = nextClub.academy.map(p => tickPlayerCondition(p, moraleTraitBonus));
     nextClub.squad.filter(p => p.injury).forEach(p => report.injuries.push(`${p.name}: ${p.injury.type} (${p.injury.weeksOut}w left)`));
 
     // 2. Training development + dynamic potential evolution.
     const facilityQuality = ((nextClub.facilities?.trainingGround || 1) + (nextClub.academyLevel || 1)) / 10;
-    const seniorGrowth = 0.05 * config.growth * (1 + (nextClub.facilities?.trainingGround || 1) * 0.05);
+    const seniorGrowthTraitBonus = staffTraitBonus(nextClub, 'coach', 'seniorGrowth') * 0.004;
+    const youthGrowthTraitBonus = staffTraitBonus(nextClub, ['headOfYouth', 'mentor', 'coach'], 'youthGrowth') * 0.004;
+    const seniorGrowth = (0.05 * (1 + (nextClub.facilities?.trainingGround || 1) * 0.05) + seniorGrowthTraitBonus) * config.growth;
     const academyGrowth = (0.08 + (nextClub.dna?.academyFocus || 50) / 1000 + (nextClub.facilities?.youthCampus || 1) * 0.01
-        + (hasStaff(nextClub, 'mentor') ? 0.02 : 0)) * config.growth;
+        + (hasStaff(nextClub, 'mentor') ? 0.02 : 0) + youthGrowthTraitBonus) * config.growth;
     const beforeSkills = new Map([...nextClub.squad, ...nextClub.academy].map(p => [p.id, p.skill]));
     nextClub.squad = nextClub.squad.map(p => evolvePotential(developPlayerAttributes(p, seniorGrowth), { facilityQuality }));
     nextClub.academy = nextClub.academy.map(p => {

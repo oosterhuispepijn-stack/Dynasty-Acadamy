@@ -1,4 +1,5 @@
 import React from 'react';
+import { isGoalkeeper } from '../logic/player';
 
 const FOCUS_OPTIONS = [
     { value: '', label: 'Balanced' },
@@ -60,7 +61,7 @@ const Training = ({ club, onSetFocus, onSetMentor, mentors }) => {
                                     value={p.trainingFocus || ''}
                                     onChange={e => onSetFocus(p.id, e.target.value || null)}
                                 >
-                                    {FOCUS_OPTIONS.filter(o => o.value !== 'goalkeeping' || p.position === 'GK').map(o => (
+                                    {FOCUS_OPTIONS.filter(o => o.value !== 'goalkeeping' || isGoalkeeper(p.position)).map(o => (
                                         <option key={o.value} value={o.value}>{o.label}</option>
                                     ))}
                                 </select>

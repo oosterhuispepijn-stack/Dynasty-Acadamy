@@ -45,7 +45,7 @@ const RatingCell = ({ player }) => {
     );
 };
 
-const Academy = ({ academy, onPlayerClick, onPromote }) => {
+const Academy = ({ academy, onPlayerClick, onPromote, compareIds, onToggleCompare }) => {
     const groups = splitAcademyByAgeGroup(academy);
 
     return (
@@ -62,6 +62,7 @@ const Academy = ({ academy, onPlayerClick, onPromote }) => {
                     <table>
                         <thead>
                             <tr>
+                                <th></th>
                                 <th>Prospect</th>
                                 <th>Pos</th>
                                 <th>Age</th>
@@ -76,6 +77,14 @@ const Academy = ({ academy, onPlayerClick, onPromote }) => {
                                 const check = promotionCheck(p);
                                 return (
                                     <tr key={p.id} onClick={() => onPlayerClick(p)}>
+                                        <td onClick={e => e.stopPropagation()}>
+                                            <input
+                                                type="checkbox"
+                                                title="Add to comparison"
+                                                checked={compareIds?.includes(p.id) ?? false}
+                                                onChange={() => onToggleCompare(p.id)}
+                                            />
+                                        </td>
                                         <td>
                                             <div style={{ fontWeight: 700 }}>
                                                 {p.name}
@@ -100,6 +109,7 @@ const Academy = ({ academy, onPlayerClick, onPromote }) => {
                                         <td>
                                             <button
                                                 title={check.allowed ? 'Promote to first team' : check.reason}
+                                                disabled={!check.allowed}
                                                 style={{
                                                     background: check.allowed ? 'var(--accent-color)' : 'rgba(255,255,255,0.06)',
                                                     color: check.allowed ? '#0a0e17' : 'var(--text-secondary)',

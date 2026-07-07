@@ -88,6 +88,105 @@ test.describe('Dynasty Academy Manager smoke', () => {
         await expect(modal.getByText('Matchday').first()).toBeVisible();
     });
 
+    test('player profile fits on one screen without scrolling', async ({ page }) => {
+        await page.setViewportSize({ width: 1366, height: 768 });
+        await page.goto('/');
+        await page.getByRole('button', { name: 'Start New Save' }).click();
+        await page.getByRole('button', { name: 'Create Save' }).click();
+
+        await page.locator('#sidebar li', { hasText: 'Squad' }).first().click();
+        await page.locator('table tbody tr').first().click();
+
+        const modal = page.locator('.player-modal-content');
+        await expect(modal).toBeVisible();
+        await expect(modal.getByText('Technical')).toBeVisible();
+        await expect(modal.getByText('Personality')).toBeVisible();
+        await expect(modal.getByText('Season / Career')).toBeVisible();
+
+        const { scrollHeight, clientHeight } = await modal.evaluate(el => ({
+            scrollHeight: el.scrollHeight,
+            clientHeight: el.clientHeight
+        }));
+        expect(scrollHeight).toBeLessThanOrEqual(clientHeight);
+    });
+
+    test('players can be selected and compared side by side', async ({ page }) => {
+        await page.goto('/');
+        await page.getByRole('button', { name: 'Start New Save' }).click();
+        await page.getByRole('button', { name: 'Create Save' }).click();
+
+        await page.locator('#sidebar li', { hasText: 'Squad' }).first().click();
+        const checkboxes = page.locator('table tbody input[type="checkbox"]');
+        await checkboxes.nth(0).check();
+        await checkboxes.nth(1).check();
+
+        const compareBar = page.locator('.compare-bar');
+        await expect(compareBar).toBeVisible();
+        const compareButton = compareBar.getByRole('button', { name: /Compare \(2\)/ });
+        await expect(compareButton).toBeEnabled();
+        await compareButton.click();
+
+        const modal = page.locator('.compare-modal-content');
+        await expect(modal).toBeVisible();
+        await expect(modal.getByText('Compare Players')).toBeVisible();
+        await expect(modal.getByText('Overall')).toBeVisible();
+        await expect(modal.getByText('Personality')).toBeVisible();
+    });
+
+    test('the tactics pitch shows the formation and updates when it changes', async ({ page }) => {
+        await page.goto('/');
+        await page.getByRole('button', { name: 'Start New Save' }).click();
+        await page.getByRole('button', { name: 'Create Save' }).click();
+
+        await page.locator('#sidebar li', { hasText: 'Tactics' }).first().click();
+
+        await expect(page.getByText('4-3-3 on the Pitch')).toBeVisible();
+        await expect(page.locator('.formation-token')).toHaveCount(11);
+
+        await page.getByRole('button', { name: '4-4-2', exact: true }).click();
+        await expect(page.getByText('4-4-2 on the Pitch')).toBeVisible();
+        await expect(page.locator('.formation-token')).toHaveCount(11);
+
+        // Clicking a player's name opens that player's profile.
+        await page.locator('.formation-token-name').first().click();
+        await expect(page.locator('.player-modal-content')).toBeVisible();
+    });
+
+    test('players can be manually assigned and swapped on the tactics pitch', async ({ page }) => {
+        await page.goto('/');
+        await page.getByRole('button', { name: 'Start New Save' }).click();
+        await page.getByRole('button', { name: 'Create Save' }).click();
+
+        await page.locator('#sidebar li', { hasText: 'Tactics' }).first().click();
+
+        // Read full names off the avatar tooltip (not the on-pitch last-name label):
+        // with a small first/last name pool, two different squad players can easily
+        // share a surname, which would make last-name-only matching ambiguous.
+        const getFullName = async (index) => {
+            const title = await page.locator('.formation-token-avatar').nth(index).getAttribute('title');
+            return title.split(' (')[0];
+        };
+
+        const firstFullName = await getFullName(0);
+        const secondFullName = await getFullName(1);
+        expect(firstFullName).not.toBe(secondFullName);
+
+        await page.locator('.formation-token-avatar').nth(0).click();
+        const picker = page.locator('.modal-content', { hasText: 'Select' });
+        await expect(picker).toBeVisible();
+        await picker.getByRole('button', { name: secondFullName }).first().click();
+        await expect(picker).toBeHidden();
+
+        // The two slots should now have swapped occupants.
+        const firstShortName = firstFullName.split(' ').slice(-1)[0];
+        const secondShortName = secondFullName.split(' ').slice(-1)[0];
+        await expect(page.locator('.formation-token-name').nth(0)).toHaveText(secondShortName);
+        await expect(page.locator('.formation-token-name').nth(1)).toHaveText(firstShortName);
+
+        // Resetting restores the engine's own best-XI pick.
+        await page.getByRole('button', { name: 'Reset to Best XI' }).click();
+    });
+
     test('scouting and shortlisting works', async ({ page }) => {
         await page.goto('/');
         await page.getByRole('button', { name: 'Start New Save' }).click();
@@ -98,5 +197,18 @@ test.describe('Dynasty Academy Manager smoke', () => {
         await page.getByRole('button', { name: 'Shortlist' }).first().click();
         await page.locator('#sidebar li', { hasText: 'Transfers' }).first().click();
         await expect(page.getByRole('button', { name: /Bid|Window closed|No funds/ }).first()).toBeVisible();
+    });
+
+    test('staff market shows ratings, personality, traits, and fit', async ({ page }) => {
+        await page.goto('/');
+        await page.getByRole('button', { name: 'Start New Save' }).click();
+        await page.getByRole('button', { name: 'Create Save' }).click();
+
+        await page.locator('#sidebar li', { hasText: 'Staff' }).first().click();
+        await expect(page.getByRole('heading', { name: 'Staff Market' })).toBeVisible();
+        await expect(page.getByText('Positive traits').first()).toBeVisible();
+        await expect(page.getByText('Negative traits').first()).toBeVisible();
+        await expect(page.getByText('Ambition').first()).toBeVisible();
+        await expect(page.getByText(/Fit score/).first()).toBeVisible();
     });
 });

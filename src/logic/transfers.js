@@ -1,6 +1,7 @@
 import { randInt, chance, pick } from './rng';
 import { isTransferWindowOpen } from './constants';
 import { marketValue, wageDemand, generateRandomPlayer } from './player';
+import { staffTraitBonus } from './staff';
 
 export { isTransferWindowOpen };
 
@@ -49,7 +50,8 @@ export function evaluateContractOffer(player, club, wageOffer, years) {
         return { verdict: 'agent-block', demand, message: `${player.agent.name} is blocking the renewal - he wants a bigger club or a bigger fee.` };
     }
     const loyaltyBonus = ((player.personality?.loyalty ?? 10) - 10) * 0.02;
-    const threshold = demand * (1 - loyaltyBonus);
+    const negotiationBonus = staffTraitBonus(club, 'recruiter', 'negotiation') * 0.015;
+    const threshold = demand * (1 - loyaltyBonus - negotiationBonus);
     if (wageOffer >= threshold) {
         return { verdict: 'accept', demand, agentFee: player.agent ? player.agent.fee : 0 };
     }

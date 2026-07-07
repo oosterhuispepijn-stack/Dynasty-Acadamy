@@ -2,7 +2,8 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { setSeed } from '../../src/logic/rng';
 import {
     generateRandomPlayer, generateAcademyIntake, developPlayerAttributes, migratePlayer,
-    marketValue, wageDemand, classifyIntake, calculatePlayerRating, generateAttributes
+    marketValue, wageDemand, classifyIntake, calculatePlayerRating, generateAttributes,
+    positionGroup, positions
 } from '../../src/logic/player';
 import { MatchEngine } from '../../src/logic/match';
 import { getDateForWeekAndDay } from '../../src/logic/dateUtils';
@@ -13,6 +14,7 @@ import { createRecruitmentTarget, applyRecruitAction, applyProtectionAction, pro
 import { evaluateBid, evaluateContractOffer, playerAcceptsMove, isTransferWindowOpen } from '../../src/logic/transfers';
 import { splitAcademyByAgeGroup, promotionCheck, playYouthRound } from '../../src/logic/youth';
 import { DEFAULT_TACTICS } from '../../src/logic/constants';
+import { createStaffMember, migrateStaffMember, calculateStaffRating, staffFitForClub, staffTraitBonus, POSITIVE_STAFF_TRAITS, NEGATIVE_STAFF_TRAITS } from '../../src/logic/staff';
 
 beforeEach(() => setSeed(1234));
 
@@ -85,6 +87,18 @@ describe('player generation', () => {
         expect(marketValue(p)).toBeGreaterThan(10000);
         expect(wageDemand(p, 50)).toBeGreaterThan(400);
     });
+
+    it('uses detailed positions while preserving broad position groups', () => {
+        expect(positions).toContain('RB');
+        expect(positions).toContain('CDM');
+        expect(positions).toContain('LW');
+        expect(positionGroup('CB')).toBe('DEF');
+        expect(positionGroup('CAM')).toBe('MID');
+        expect(positionGroup('ST')).toBe('FWD');
+        const striker = generateRandomPlayer(1, 20, 20, false, { position: 'ST' });
+        expect(striker.position).toBe('ST');
+        expect(striker.skill).toBe(calculatePlayerRating('ST', striker.attributes));
+    });
 });
 
 describe('match engine', () => {
@@ -104,6 +118,18 @@ describe('match engine', () => {
         const squad = Array.from({ length: 20 }, (_, i) => generateRandomPlayer(i + 1, 20, 30));
         const eleven = MatchEngine.getBestEleven(squad, '4-3-3');
         expect(eleven.length).toBe(11);
+    });
+
+    it('treats detailed positions as natural fits for broad formation slots', () => {
+        const squad = [
+            generateRandomPlayer(1, 25, 25, false, { position: 'GK' }),
+            ...['RB', 'CB', 'CB', 'LB'].map((position, i) => generateRandomPlayer(i + 2, 25, 25, false, { position })),
+            ...['CDM', 'CM', 'CAM'].map((position, i) => generateRandomPlayer(i + 6, 25, 25, false, { position })),
+            ...['RW', 'ST', 'LW'].map((position, i) => generateRandomPlayer(i + 9, 25, 25, false, { position }))
+        ];
+        const eleven = MatchEngine.getBestEleven(squad, '4-3-3');
+        expect(eleven).toHaveLength(11);
+        expect(eleven.every(slot => slot.naturalFit)).toBe(true);
     });
 
     it('excludes injured and suspended players when possible', () => {
@@ -291,6 +317,65 @@ describe('transfers and contracts', () => {
         expect(isTransferWindowOpen(2)).toBe(true);
         expect(isTransferWindowOpen(10)).toBe(false);
         expect(isTransferWindowOpen(18)).toBe(true);
+    });
+});
+
+describe('staff market', () => {
+    it('creates staff with role attributes, personality, traits, and a derived rating', () => {
+        const coach = createStaffMember('coach', 70, 70);
+        expect(coach.attributes.coaching).toBeGreaterThan(0);
+        expect(coach.personality.ambition).toBeGreaterThan(0);
+        expect(coach.positiveTraits.length).toBeGreaterThan(0);
+        expect(coach.rating).toBe(calculateStaffRating(coach));
+        expect(coach.skill).toBe(coach.rating);
+    });
+
+    it('migrates old simple staff into the full model without losing compatibility', () => {
+        const migrated = migrateStaffMember({ id: 'old', name: 'Old Coach', role: 'coach', skill: 62, wage: 1200, age: 50 });
+        expect(migrated.attributes.coaching).toBeGreaterThan(0);
+        expect(migrated.personality.type).toBeTruthy();
+        expect(migrated.rating).toBeGreaterThan(0);
+        expect(migrated.skill).toBe(migrated.rating);
+    });
+
+    it('scores staff fit for the current club context', () => {
+        const club = makeClub();
+        const scout = createStaffMember('youthScout', 75, 75);
+        const fit = staffFitForClub(scout, club);
+        expect(fit.score).toBeGreaterThan(0);
+        expect(fit.verdict).toBeTruthy();
+    });
+
+    it('every catalogued trait is tagged so it can drive a real system', () => {
+        [...POSITIVE_STAFF_TRAITS, ...NEGATIVE_STAFF_TRAITS].forEach(trait => {
+            expect(trait.tag).toBeTruthy();
+            expect(trait.category).toBeTruthy();
+        });
+    });
+
+    it('sums tagged trait modifiers for staff in the requested role(s), ignoring other roles and tags', () => {
+        const club = makeClub({ staffList: [], staff: {} });
+        const sportsScientist = {
+            ...createStaffMember('sportsScientist', 60, 60),
+            positiveTraits: [{ id: 'elite-physio', name: 'Elite Physio', tag: 'injury', modifier: 3 }],
+            negativeTraits: []
+        };
+        const coach = {
+            ...createStaffMember('coach', 60, 60),
+            positiveTraits: [],
+            negativeTraits: [{ id: 'injury-risk', name: 'Risky Training Load', tag: 'injury', modifier: -4 }]
+        };
+        club.staffList = [sportsScientist, coach];
+
+        // Only the sports scientist's injury-tagged trait counts for that role.
+        expect(staffTraitBonus(club, 'sportsScientist', 'injury')).toBe(3);
+        // A coach's injury-tagged trait still counts when the coach role is asked for.
+        expect(staffTraitBonus(club, 'coach', 'injury')).toBe(-4);
+        // Combining roles sums across both.
+        expect(staffTraitBonus(club, ['sportsScientist', 'coach'], 'injury')).toBe(-1);
+        // Wrong tag or absent role yields zero.
+        expect(staffTraitBonus(club, 'sportsScientist', 'morale')).toBe(0);
+        expect(staffTraitBonus(club, 'psychologist', 'injury')).toBe(0);
     });
 });
 

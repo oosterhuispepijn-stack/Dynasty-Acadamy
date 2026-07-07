@@ -1,12 +1,13 @@
 import React from 'react';
 
-const Squad = ({ squad, onPlayerClick }) => {
+const Squad = ({ squad, onPlayerClick, compareIds, onToggleCompare }) => {
     return (
         <div>
             <h2>First Team Squad</h2>
             <table>
                 <thead>
                     <tr>
+                        <th></th>
                         <th>Player</th>
                         <th>Pos</th>
                         <th>Age</th>
@@ -18,6 +19,14 @@ const Squad = ({ squad, onPlayerClick }) => {
                 <tbody>
                     {squad.map(p => (
                         <tr key={p.id} onClick={() => onPlayerClick(p)}>
+                            <td onClick={e => e.stopPropagation()}>
+                                <input
+                                    type="checkbox"
+                                    title="Add to comparison"
+                                    checked={compareIds?.includes(p.id) ?? false}
+                                    onChange={() => onToggleCompare(p.id)}
+                                />
+                            </td>
                             <td>
                                 <div style={{ fontWeight: 700 }}>{p.name}</div>
                             </td>

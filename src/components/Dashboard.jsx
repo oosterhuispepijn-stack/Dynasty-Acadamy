@@ -41,13 +41,13 @@ const Dashboard = ({ club, nextMatch, week, day, dayPlan, tasks, completedTaskId
                 <div className="countdown-box">{nextMatch?.played ? 'OK' : daysToMatch === 0 ? 'TODAY' : `${daysToMatch}d`}</div>
                 <div style={{ display: 'flex', gap: '16px', marginTop: '32px' }}>
                     <button
-                        style={{ padding: '12px 24px', borderRadius: '14px', border: 'none', background: '#0a0e17', color: 'white', fontWeight: 800, cursor: 'pointer' }}
+                        className="hero-card-button primary"
                         onClick={() => onNavigate('squad')}
                     >
                         Manage Squad
                     </button>
                     <button
-                        style={{ padding: '12px 24px', borderRadius: '14px', border: '1px solid #0a0e17', background: 'transparent', color: '#0a0e17', fontWeight: 800, cursor: 'pointer' }}
+                        className="hero-card-button secondary"
                         onClick={() => onNavigate('matchday')}
                     >
                         Go To Matchday

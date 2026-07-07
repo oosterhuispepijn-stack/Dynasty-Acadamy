@@ -1,176 +1,199 @@
 import React from 'react';
 import { ATTRIBUTE_GROUPS, toTwentyScale, money, STORY_ARCHETYPES } from '../logic/constants';
-import { marketValue, potentialTier, visibilityForAge } from '../logic/player';
+import { isGoalkeeper, marketValue, potentialTier, visibilityForAge } from '../logic/player';
+import { GROUP_LABELS, ATTRIBUTE_LABELS, PERSONALITY_LABELS, attrColor } from '../logic/playerDisplay';
 
-const GROUP_LABELS = { technical: 'Technical', physical: 'Physical', mental: 'Mental', goalkeeping: 'Goalkeeping' };
-const ATTRIBUTE_LABELS = {
-    pace: 'Pace', shooting: 'Shooting', passing: 'Passing', dribbling: 'Dribbling', defending: 'Defending',
-    physical: 'Physicality', goalkeeping: 'Goalkeeping', mentality: 'Mentality', ballControl: 'Ball Control',
-    crossing: 'Crossing', stamina: 'Stamina', strength: 'Strength', agility: 'Agility', decisions: 'Decisions',
-    concentration: 'Concentration', bravery: 'Bravery', teamwork: 'Teamwork'
-};
-const PERSONALITY_LABELS = {
-    professionalism: 'Professionalism', ambition: 'Ambition', loyalty: 'Loyalty',
-    discipline: 'Discipline', leadership: 'Leadership', composure: 'Composure'
+const SectionLabel = ({ children }) => (
+    <h3 style={{ fontSize: '0.65rem', fontWeight: 800, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '1px', margin: '0 0 6px' }}>
+        {children}
+    </h3>
+);
+
+// `value` is on the engine's 1-99 scale and gets converted to 1-20; pass
+// `score` directly for data that's already 1-20 (e.g. personality traits).
+const AttrRow = ({ label, value, score }) => {
+    const displayScore = score ?? toTwentyScale(value);
+    return (
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '2px 0', fontSize: '0.76rem' }}>
+            <span style={{ color: 'var(--text-secondary)' }}>{label}</span>
+            <span style={{ fontWeight: 800, color: attrColor(displayScore), minWidth: '18px', textAlign: 'right' }}>{displayScore}</span>
+        </div>
+    );
 };
 
-const Bar = ({ label, value, max = 99, accent }) => (
-    <div>
-        <div className="progress-label">
-            <span>{label}</span>
-            <span style={{ fontWeight: 800, color: accent ? 'var(--accent-color)' : undefined }}>{toTwentyScale(value)}<small style={{ color: 'var(--text-secondary)', fontWeight: 400 }}>/20</small></span>
-        </div>
-        <div className="progress-bar">
-            <div className="progress-fill" style={{ width: `${(value / max) * 100}%`, background: accent ? 'var(--accent-color)' : undefined }}></div>
-        </div>
+const KeyFact = ({ label, value, accent }) => (
+    <div style={{ textAlign: 'center', padding: '6px 4px', background: 'rgba(255,255,255,0.02)', borderRadius: '10px' }}>
+        <p style={{ fontSize: '0.95rem', fontWeight: 800, margin: 0, color: accent ? 'var(--accent-color)' : 'var(--text-color)' }}>{value}</p>
+        <p style={{ fontSize: '0.58rem', color: 'var(--text-secondary)', margin: 0, textTransform: 'uppercase', letterSpacing: '0.5px' }}>{label}</p>
     </div>
 );
 
-const PlayerModal = ({ player, onClose }) => {
+const RatingDial = ({ label, value, display, accent }) => (
+    <div style={{
+        width: '64px', height: '64px', borderRadius: '16px',
+        background: accent ? 'var(--accent-gradient)' : 'rgba(255,255,255,0.05)',
+        display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', flexShrink: 0
+    }}>
+        <span style={{ fontSize: '1.3rem', fontWeight: 900, color: accent ? '#0a0e17' : 'var(--text-color)', lineHeight: 1 }}>{display}</span>
+        <span style={{ fontSize: '0.55rem', fontWeight: 700, color: accent ? '#0a0e17' : 'var(--text-secondary)', textTransform: 'uppercase', marginTop: '2px' }}>{label}</span>
+    </div>
+);
+
+const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare }) => {
     if (!player) return null;
     const attributes = player.attributes || {};
     const visibility = visibilityForAge(player.age);
     const scoutLevel = player.scoutedLevel ?? 3;
     const hidden = player.hidden || {};
-    const showGroups = Object.entries(ATTRIBUTE_GROUPS).filter(([group]) => group !== 'goalkeeping' || player.position === 'GK');
+    const isGK = isGoalkeeper(player.position);
+    const columnGroups = [
+        ['technical', ATTRIBUTE_GROUPS.technical],
+        ['physical', isGK ? [...ATTRIBUTE_GROUPS.physical, 'goalkeeping'] : ATTRIBUTE_GROUPS.physical],
+        ['mental', ATTRIBUTE_GROUPS.mental]
+    ];
+
+    const overallDisplay = visibility.showRating ? player.skill : '?';
+    const potentialDisplay = visibility.showPotential === true
+        ? (player.dynamicPotential ?? player.potential)
+        : visibility.showPotential === 'range' ? `~${Math.floor(player.potential / 10) * 10}` : '?';
 
     return (
         <div className="modal" onClick={onClose}>
-            <div className="modal-content" onClick={e => e.stopPropagation()}>
-                <button
-                    onClick={onClose}
-                    style={{
-                        position: 'absolute', right: '32px', top: '32px', background: 'rgba(255,255,255,0.05)',
-                        color: 'white', border: 'none', borderRadius: '50%', width: '40px', height: '40px', padding: 0,
-                        display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '24px', cursor: 'pointer'
-                    }}
-                >
-                    &times;
-                </button>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: '32px', marginBottom: '36px' }}>
-                    <div style={{
-                        width: '96px', height: '96px', borderRadius: '24px', background: 'var(--accent-gradient)',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0a0e17',
-                        fontSize: '2rem', fontWeight: '900'
-                    }}>
-                        {player.position}
+            <div className="modal-content player-modal-content" onClick={e => e.stopPropagation()}>
+                {/* Header: badge, name/tags, headline ratings, and the compare/close actions */}
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '20px', marginBottom: '14px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '16px', minWidth: 0 }}>
+                        <div style={{
+                            width: '56px', height: '56px', borderRadius: '16px', background: 'var(--accent-gradient)',
+                            display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0a0e17',
+                            fontSize: '1.2rem', fontWeight: '900', flexShrink: 0
+                        }}>
+                            {player.position}
+                        </div>
+                        <div style={{ minWidth: 0 }}>
+                            <h2 style={{ margin: 0, fontSize: '1.6rem', letterSpacing: '-0.5px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{player.name}</h2>
+                            <div style={{ display: 'flex', gap: '6px', marginTop: '6px', flexWrap: 'wrap' }}>
+                                <span className="stat-badge" style={{ padding: '2px 8px', fontSize: '0.65rem' }}>{player.age} YRS</span>
+                                <span className="stat-badge" style={{ padding: '2px 8px', fontSize: '0.65rem', background: 'rgba(6,182,212,0.12)' }}>{potentialTier(player).toUpperCase()}</span>
+                                {player.archetype && <span className="stat-badge" style={{ padding: '2px 8px', fontSize: '0.65rem', background: 'rgba(255,255,255,0.05)', color: 'var(--accent-color)' }}>{STORY_ARCHETYPES[player.archetype]?.name.toUpperCase()}</span>}
+                            </div>
+                        </div>
                     </div>
-                    <div>
-                        <h2 style={{ margin: 0, fontSize: '2.5rem', letterSpacing: '-1px' }}>{player.name}</h2>
-                        <div style={{ display: 'flex', gap: '12px', marginTop: '8px', flexWrap: 'wrap' }}>
-                            <span className="stat-badge">{player.age} YEARS</span>
-                            <span className="stat-badge" style={{ background: 'rgba(6,182,212,0.12)' }}>{potentialTier(player).toUpperCase()}</span>
-                            {player.archetype && <span className="stat-badge" style={{ background: 'rgba(255,255,255,0.05)', color: 'var(--accent-color)' }}>{STORY_ARCHETYPES[player.archetype]?.name.toUpperCase()}</span>}
-                            {player.careerGoal && <span className="stat-badge" style={{ background: 'rgba(255,255,255,0.05)', color: 'var(--text-secondary)' }}>GOAL: {player.careerGoal.toUpperCase()}</span>}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexShrink: 0 }}>
+                        <div style={{ display: 'flex', gap: '10px' }}>
+                            <RatingDial label="Overall" value={player.skill} display={overallDisplay} />
+                            <RatingDial label="Potential" value={player.potential} display={potentialDisplay} accent />
+                        </div>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                            {onToggleCompare && (
+                                <button
+                                    onClick={() => onToggleCompare(player.id)}
+                                    className="compare-toggle-button"
+                                    style={{
+                                        background: isInCompare ? 'var(--accent-color)' : 'rgba(255,255,255,0.05)',
+                                        color: isInCompare ? '#0a0e17' : 'var(--text-secondary)'
+                                    }}
+                                >
+                                    {isInCompare ? '✓ Compare' : '+ Compare'}
+                                </button>
+                            )}
+                            <button
+                                onClick={onClose}
+                                className="round-close-button"
+                                style={{
+                                    width: '28px', height: '28px', fontSize: '16px', alignSelf: 'flex-end'
+                                }}
+                            >
+                                &times;
+                            </button>
                         </div>
                     </div>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: '48px' }}>
-                    <div>
-                        <div style={{ marginBottom: '24px' }}>
-                            <div className="progress-label">
-                                <span>Overall Rating</span>
-                                <span style={{ fontWeight: 800 }}>{visibility.showRating ? player.skill : '?'}</span>
-                            </div>
-                            <div className="progress-bar" style={{ height: '10px' }}>
-                                <div className="progress-fill" style={{ width: `${visibility.showRating ? player.skill : 20}%` }}></div>
-                            </div>
-                        </div>
-                        <div style={{ marginBottom: '24px' }}>
-                            <div className="progress-label">
-                                <span>Potential {player.dynamicPotential !== player.potential ? '(dynamic)' : ''}</span>
-                                <span style={{ fontWeight: 800, color: 'var(--accent-color)' }}>
-                                    {visibility.showPotential === true ? (player.dynamicPotential ?? player.potential) : visibility.showPotential === 'range' ? '~' + Math.floor(player.potential / 10) * 10 : '?'}
-                                </span>
-                            </div>
-                            <div className="progress-bar" style={{ height: '10px', background: 'rgba(255,255,255,0.02)' }}>
-                                <div className="progress-fill" style={{ width: `${visibility.showPotential ? (player.dynamicPotential ?? player.potential) : 20}%`, background: 'var(--accent-color)' }}></div>
-                            </div>
-                        </div>
+                {/* Key facts strip */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '8px', marginBottom: '16px' }}>
+                    <KeyFact label="Value" value={money(marketValue(player))} accent />
+                    <KeyFact label={player.contract?.type === 'youth-scholarship' ? 'Scholarship' : 'Wage/wk'} value={player.contract?.type === 'youth-scholarship' ? '—' : money(player.contract?.wage || 0)} />
+                    <KeyFact label="Contract" value={`${player.contract?.years ?? 0}y`} />
+                    <KeyFact label="Form" value={player.form ?? 50} />
+                    <KeyFact label="Morale" value={player.morale ?? 75} />
+                    <KeyFact label="Fitness" value={player.fitness ?? 100} />
+                    <KeyFact label="Agent" value={player.agent ? player.agent.name.split(' ')[0] : 'None'} />
+                </div>
 
-                        {showGroups.map(([group, attrNames]) => (
-                            <div key={group} style={{ marginBottom: '24px' }}>
-                                <h3 style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '12px' }}>
-                                    {GROUP_LABELS[group]} <small style={{ fontWeight: 400 }}>(1-20 scale)</small>
-                                </h3>
-                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                                    {attrNames.map(key => (
-                                        <Bar key={key} label={ATTRIBUTE_LABELS[key]} value={attributes[key] || 1} />
-                                    ))}
-                                </div>
-                            </div>
-                        ))}
-
-                        <div style={{ padding: '24px', background: 'rgba(255,255,255,0.02)', borderRadius: '24px', border: '1px solid rgba(255,255,255,0.05)' }}>
-                            <h3 style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '12px' }}>Personal Story</h3>
-                            <p style={{ margin: 0, fontStyle: 'italic', lineHeight: 1.6 }}>"{player.story}"</p>
-                            {(player.storyLog || []).slice(-3).map((entry, i) => (
-                                <p key={i} style={{ margin: '10px 0 0', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>• {entry}</p>
+                {/* Attributes: dense FM-style columns */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr) 1.15fr', gap: '18px', marginBottom: '16px' }}>
+                    {columnGroups.map(([group, attrNames]) => (
+                        <div key={group}>
+                            <SectionLabel>{GROUP_LABELS[group]}</SectionLabel>
+                            {attrNames.map(key => (
+                                <AttrRow key={key} label={ATTRIBUTE_LABELS[key]} value={attributes[key] || 1} />
                             ))}
                         </div>
+                    ))}
+
+                    <div>
+                        <SectionLabel>Personality</SectionLabel>
+                        {Object.entries(PERSONALITY_LABELS).map(([key, label]) => (
+                            <AttrRow key={key} label={label} score={player.personality?.[key] ?? 1} />
+                        ))}
+                    </div>
+                </div>
+
+                {/* Hidden attributes + story + season stats footer */}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.3fr', gap: '18px' }}>
+                    <div>
+                        <SectionLabel>Hidden {scoutLevel < 3 ? `(scouting ${scoutLevel}/3)` : ''}</SectionLabel>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', padding: '2px 0' }}>
+                            <span style={{ color: 'var(--text-secondary)' }}>Work Rate</span>
+                            <strong>{scoutLevel >= 1 ? (hidden.workRate >= 70 ? 'High' : hidden.workRate >= 40 ? 'Average' : 'Low') : '???'}</strong>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', padding: '2px 0' }}>
+                            <span style={{ color: 'var(--text-secondary)' }}>Big Match</span>
+                            <strong>{scoutLevel >= 2 ? (hidden.bigMatchMentality >= 65 ? 'Thrives' : hidden.bigMatchMentality >= 40 ? 'Steady' : 'Shrinks') : '???'}</strong>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', padding: '2px 0' }}>
+                            <span style={{ color: 'var(--text-secondary)' }}>Injury Risk</span>
+                            <strong>{scoutLevel >= 2 ? (hidden.injurySusceptibility >= 65 ? 'Fragile' : hidden.injurySusceptibility >= 35 ? 'Normal' : 'Iron man') : '???'}</strong>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', padding: '2px 0' }}>
+                            <span style={{ color: 'var(--text-secondary)' }}>Chemistry</span>
+                            <strong>{scoutLevel >= 3 ? hidden.teamChemistry : '???'}</strong>
+                        </div>
+                        {player.injury && player.injury.weeksOut > 0 && (
+                            <p style={{ marginTop: '8px', fontSize: '0.72rem', color: 'var(--danger-color)', fontWeight: 700 }}>
+                                🤕 {player.injury.type} ({player.injury.weeksOut}w)
+                            </p>
+                        )}
+                        {(player.promises || []).length > 0 && (
+                            <p style={{ marginTop: '6px', fontSize: '0.72rem', color: 'var(--accent-color)' }}>
+                                📜 {player.promises.length} active promise(s)
+                            </p>
+                        )}
                     </div>
 
                     <div>
-                        <h3 style={{ fontSize: '0.875rem', fontWeight: 800, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '16px' }}>Personality</h3>
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '28px' }}>
-                            {Object.entries(PERSONALITY_LABELS).map(([key, label]) => (
-                                <div key={key} className="control-row" style={{ marginBottom: 0 }}>
-                                    <span style={{ fontSize: '0.8rem' }}>{label}</span>
-                                    <strong>{player.personality?.[key] ?? '?'}</strong>
-                                </div>
-                            ))}
-                        </div>
+                        <SectionLabel>Season / Career</SectionLabel>
+                        {[
+                            ['Apps', `${player.stats?.appearances ?? 0} / ${(player.careerStats?.appearances ?? 0) + (player.stats?.appearances ?? 0)}`],
+                            ['Goals', `${player.stats?.goals ?? 0} / ${(player.careerStats?.goals ?? 0) + (player.stats?.goals ?? 0)}`],
+                            ['Assists', `${player.stats?.assists ?? 0} / ${(player.careerStats?.assists ?? 0) + (player.stats?.assists ?? 0)}`],
+                            ['Avg Rating', player.stats?.avgRating || '—'],
+                            ['Cards', `${player.stats?.yellowCards ?? 0}🟨 ${player.stats?.redCards ?? 0}🟥`]
+                        ].map(([label, value]) => (
+                            <div key={label} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', padding: '2px 0' }}>
+                                <span style={{ color: 'var(--text-secondary)' }}>{label}</span>
+                                <strong>{value}</strong>
+                            </div>
+                        ))}
+                    </div>
 
-                        <h3 style={{ fontSize: '0.875rem', fontWeight: 800, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '16px' }}>
-                            Hidden Attributes {scoutLevel < 3 && <small style={{ fontWeight: 400 }}>(scouting level {scoutLevel}/3)</small>}
-                        </h3>
-                        <div style={{ marginBottom: '28px' }}>
-                            <div className="control-row"><span>Work Rate</span><strong>{scoutLevel >= 1 ? (hidden.workRate >= 70 ? 'High' : hidden.workRate >= 40 ? 'Average' : 'Low') : '???'}</strong></div>
-                            <div className="control-row"><span>Big Match Mentality</span><strong>{scoutLevel >= 2 ? (hidden.bigMatchMentality >= 65 ? 'Thrives' : hidden.bigMatchMentality >= 40 ? 'Steady' : 'Shrinks') : '???'}</strong></div>
-                            <div className="control-row"><span>Injury Susceptibility</span><strong>{scoutLevel >= 2 ? (hidden.injurySusceptibility >= 65 ? 'Fragile' : hidden.injurySusceptibility >= 35 ? 'Normal' : 'Iron man') : '???'}</strong></div>
-                            <div className="control-row"><span>Team Chemistry</span><strong>{scoutLevel >= 3 ? hidden.teamChemistry : '???'}</strong></div>
-                        </div>
-
-                        <h3 style={{ fontSize: '0.875rem', fontWeight: 800, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '16px' }}>Contract & Value</h3>
-                        <div className="card" style={{ background: 'rgba(255,255,255,0.02)', marginBottom: '12px' }}>
-                            <p style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', margin: 0 }}>{player.contract?.type === 'youth-scholarship' ? 'SCHOLARSHIP' : 'WEEKLY WAGE'}</p>
-                            <p style={{ margin: '4px 0 0', fontSize: '1.4rem', fontWeight: 800, color: 'var(--success-color)' }}>{money(player.contract?.wage || 0)}</p>
-                            <p style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', margin: '8px 0 0' }}>{player.contract?.years ?? 0} year(s) left {player.agent ? `• Agent: ${player.agent.name}` : ''}</p>
-                        </div>
-                        <div className="card" style={{ background: 'rgba(255,255,255,0.02)', marginBottom: '28px' }}>
-                            <p style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', margin: 0 }}>MARKET VALUE</p>
-                            <p style={{ margin: '4px 0 0', fontSize: '1.4rem', fontWeight: 800 }}>{money(marketValue(player))}</p>
-                        </div>
-
-                        <h3 style={{ fontSize: '0.875rem', fontWeight: 800, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '16px' }}>Season / Career</h3>
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px' }}>
-                            {[
-                                ['APPS', `${player.stats?.appearances ?? 0} / ${(player.careerStats?.appearances ?? 0) + (player.stats?.appearances ?? 0)}`],
-                                ['GOALS', `${player.stats?.goals ?? 0} / ${(player.careerStats?.goals ?? 0) + (player.stats?.goals ?? 0)}`],
-                                ['ASSISTS', `${player.stats?.assists ?? 0} / ${(player.careerStats?.assists ?? 0) + (player.stats?.assists ?? 0)}`],
-                                ['AVG RATING', player.stats?.avgRating || '—'],
-                                ['CARDS', `${player.stats?.yellowCards ?? 0}🟨 ${player.stats?.redCards ?? 0}🟥`],
-                                ['FORM', player.form ?? 50]
-                            ].map(([label, value]) => (
-                                <div key={label} style={{ textAlign: 'center', padding: '12px 6px', background: 'rgba(255,255,255,0.02)', borderRadius: '14px' }}>
-                                    <p style={{ fontSize: '1rem', fontWeight: 800, margin: 0 }}>{value}</p>
-                                    <p style={{ fontSize: '0.6rem', color: 'var(--text-secondary)', margin: 0 }}>{label}</p>
-                                </div>
-                            ))}
-                        </div>
-
-                        {(player.promises || []).length > 0 && (
-                            <p style={{ marginTop: '20px', fontSize: '0.8rem', color: 'var(--accent-color)' }}>
-                                📜 {player.promises.length} active promise(s) - break them and trust collapses.
-                            </p>
-                        )}
-                        {player.injury && player.injury.weeksOut > 0 && (
-                            <p style={{ marginTop: '12px', fontSize: '0.85rem', color: 'var(--danger-color)', fontWeight: 700 }}>
-                                🤕 {player.injury.type} — {player.injury.weeksOut} week(s) remaining
-                            </p>
-                        )}
+                    <div style={{ padding: '12px 16px', background: 'rgba(255,255,255,0.02)', borderRadius: '16px', border: '1px solid rgba(255,255,255,0.05)' }}>
+                        <SectionLabel>Personal Story</SectionLabel>
+                        <p style={{ margin: 0, fontStyle: 'italic', lineHeight: 1.4, fontSize: '0.78rem' }}>"{player.story}"</p>
+                        {(player.storyLog || []).slice(-2).map((entry, i) => (
+                            <p key={i} style={{ margin: '6px 0 0', fontSize: '0.7rem', color: 'var(--text-secondary)', lineHeight: 1.3 }}>• {entry}</p>
+                        ))}
                     </div>
                 </div>
             </div>

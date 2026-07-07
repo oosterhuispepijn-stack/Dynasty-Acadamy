@@ -4,13 +4,13 @@
 // matching both the app's own day counter and JS Date.getDay() once Sunday (0) is
 // remapped to 7.
 export const WEEKLY_FOCUS = [
-    { day: 1, name: 'Monday', focus: 'Training Centre', icon: '🏋️' },
-    { day: 2, name: 'Tuesday', focus: 'Scouting Day', icon: '🔭' },
-    { day: 3, name: 'Wednesday', focus: 'Academy Review', icon: '🏫' },
-    { day: 4, name: 'Thursday', focus: 'Tactics Day', icon: '📋' },
-    { day: 5, name: 'Friday', focus: 'Club Day', icon: '🏟️' },
-    { day: 6, name: 'Saturday', focus: 'Matchday', icon: '⚽' },
-    { day: 7, name: 'Sunday', focus: 'Weekly Report', icon: '📊' }
+    { day: 1, name: 'Monday', focus: 'Training Centre', icon: 'TRN' },
+    { day: 2, name: 'Tuesday', focus: 'Scouting Day', icon: 'SCT' },
+    { day: 3, name: 'Wednesday', focus: 'Academy Review', icon: 'ACD' },
+    { day: 4, name: 'Thursday', focus: 'Tactics Day', icon: 'TAC' },
+    { day: 5, name: 'Friday', focus: 'Club Day', icon: 'CLB' },
+    { day: 6, name: 'Saturday', focus: 'Matchday', icon: 'MTD' },
+    { day: 7, name: 'Sunday', focus: 'Weekly Report', icon: 'RPT' }
 ];
 
 export const gameDayFromDate = (date) => {

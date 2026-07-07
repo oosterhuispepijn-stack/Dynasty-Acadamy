@@ -1,7 +1,7 @@
 import { randInt, chance, pick } from './rng';
 import { generateRandomPlayer } from './player';
 import { poachingCompensation } from './transfers';
-import { staffSkill } from './staff';
+import { staffSkill, staffTraitBonus } from './staff';
 
 // ---------- Recruiting external youth talent (GDD #14) ----------
 
@@ -71,7 +71,9 @@ export function applyRecruitAction(target, actionId, club) {
         };
     }
 
-    const gain = randInt(action.interest[0], action.interest[1]) + Math.floor(staffSkill(club, 'recruiter') / 30);
+    const gain = randInt(action.interest[0], action.interest[1])
+        + Math.floor(staffSkill(club, 'recruiter') / 30)
+        + staffTraitBonus(club, ['recruiter', 'youthScout'], 'recruitment');
     const updated = {
         ...target,
         interest: Math.min(99, target.interest + gain),
@@ -147,6 +149,7 @@ export function processPoachingThreats(academy, club, options = {}) {
     let compensationIncome = 0;
     const poached = [];
 
+    const poachingDefenseTraitBonus = staffTraitBonus(club, ['recruiter', 'mentor', 'headOfYouth'], 'poachingDefense') * 3;
     const updated = academy.map(player => {
         const appeal = (player.potential - 60) + (player.skill - 40) / 2;
         if (appeal < 5) return player;
@@ -154,7 +157,8 @@ export function processPoachingThreats(academy, club, options = {}) {
             + (player.protection?.loyaltyProgramme ? 10 : 0)
             + (player.protection?.familySupport ? 8 : 0)
             + (player.protection?.wonderkidStatus ? 15 : 0)
-            + (player.mentorId ? 6 : 0);
+            + (player.mentorId ? 6 : 0)
+            + poachingDefenseTraitBonus;
         const threatChance = Math.max(0, (appeal - protection / 4) / 400) * multiplier;
 
         if (chance(threatChance * 3)) {

@@ -1,7 +1,52 @@
 import { rand, randInt, chance, pick, pickWeighted } from './rng';
 import { STORY_ARCHETYPES, CAREER_GOALS, DECISION_PROFILES, getAgeGroup } from './constants';
 
-export const positions = ['GK', 'DEF', 'MID', 'FWD'];
+export const POSITION_GROUPS = {
+    GK: 'GK',
+    RB: 'DEF',
+    CB: 'DEF',
+    LB: 'DEF',
+    RWB: 'DEF',
+    LWB: 'DEF',
+    CDM: 'MID',
+    CM: 'MID',
+    CAM: 'MID',
+    RM: 'MID',
+    LM: 'MID',
+    RW: 'FWD',
+    LW: 'FWD',
+    CF: 'FWD',
+    ST: 'FWD',
+    DEF: 'DEF',
+    MID: 'MID',
+    FWD: 'FWD'
+};
+
+export const POSITION_LABELS = {
+    GK: 'Goalkeeper',
+    RB: 'Right Back',
+    CB: 'Centre Back',
+    LB: 'Left Back',
+    RWB: 'Right Wing Back',
+    LWB: 'Left Wing Back',
+    CDM: 'Defensive Midfielder',
+    CM: 'Central Midfielder',
+    CAM: 'Attacking Midfielder',
+    RM: 'Right Midfielder',
+    LM: 'Left Midfielder',
+    RW: 'Right Winger',
+    LW: 'Left Winger',
+    CF: 'Centre Forward',
+    ST: 'Striker',
+    DEF: 'Defender',
+    MID: 'Midfielder',
+    FWD: 'Forward'
+};
+
+export const positions = ['GK', 'RB', 'CB', 'LB', 'RWB', 'LWB', 'CDM', 'CM', 'CAM', 'RM', 'LM', 'RW', 'LW', 'CF', 'ST'];
+
+export const positionGroup = (position) => POSITION_GROUPS[position] || position || 'MID';
+export const isGoalkeeper = (position) => positionGroup(position) === 'GK';
 
 // Core attributes drive the overall rating; extended attributes add the
 // technical/physical/mental depth described in the GDD.
@@ -35,6 +80,33 @@ const ratingWeights = {
     FWD: { shooting: 0.3, pace: 0.18, dribbling: 0.17, mentality: 0.12, physical: 0.1, passing: 0.08, defending: 0.04, goalkeeping: 0.01 }
 };
 
+const detailedRatingAdjustments = {
+    RB: { pace: 0.03, crossing: 0.04, stamina: 0.03, defending: -0.03, physical: -0.02 },
+    LB: { pace: 0.03, crossing: 0.04, stamina: 0.03, defending: -0.03, physical: -0.02 },
+    RWB: { pace: 0.05, crossing: 0.05, stamina: 0.04, defending: -0.06, shooting: -0.02 },
+    LWB: { pace: 0.05, crossing: 0.05, stamina: 0.04, defending: -0.06, shooting: -0.02 },
+    CB: { defending: 0.06, strength: 0.04, concentration: 0.03, pace: -0.04, dribbling: -0.03 },
+    CDM: { defending: 0.05, stamina: 0.03, teamwork: 0.03, shooting: -0.04, dribbling: -0.02 },
+    CM: { passing: 0.04, teamwork: 0.03, stamina: 0.03, shooting: -0.02 },
+    CAM: { passing: 0.05, decisions: 0.04, dribbling: 0.04, defending: -0.05, physical: -0.02 },
+    RM: { pace: 0.04, crossing: 0.04, stamina: 0.03, defending: -0.03 },
+    LM: { pace: 0.04, crossing: 0.04, stamina: 0.03, defending: -0.03 },
+    RW: { pace: 0.05, dribbling: 0.05, crossing: 0.04, defending: -0.04 },
+    LW: { pace: 0.05, dribbling: 0.05, crossing: 0.04, defending: -0.04 },
+    CF: { passing: 0.04, decisions: 0.04, ballControl: 0.04, physical: -0.02 },
+    ST: { shooting: 0.06, physical: 0.03, ballControl: 0.02, passing: -0.03 }
+};
+
+const weightsForPosition = (position) => {
+    const group = positionGroup(position);
+    const base = { ...(ratingWeights[group] || ratingWeights.MID) };
+    Object.entries(detailedRatingAdjustments[position] || {}).forEach(([attribute, adjustment]) => {
+        base[attribute] = Math.max(0.01, (base[attribute] || 0.03) + adjustment);
+    });
+    const total = Object.values(base).reduce((sum, value) => sum + value, 0);
+    return Object.fromEntries(Object.entries(base).map(([attribute, value]) => [attribute, value / total]));
+};
+
 // Extended attributes are derived from a related core attribute so the
 // player profile stays coherent.
 const extendedAttributeSources = {
@@ -61,7 +133,7 @@ export function randomName() {
 }
 
 export function calculatePlayerRating(position, attributes) {
-    const weights = ratingWeights[position] || ratingWeights.MID;
+    const weights = weightsForPosition(position);
     const weightedRating = Object.entries(weights).reduce((sum, [attribute, weight]) => {
         return sum + (attributes[attribute] || 1) * weight;
     }, 0);
@@ -69,8 +141,8 @@ export function calculatePlayerRating(position, attributes) {
 }
 
 export function generateAttributes(position, baseRating) {
-    const weights = ratingWeights[position] || ratingWeights.MID;
-    const attributes = attributeNames.reduce((acc, attribute) => {
+    const weights = weightsForPosition(position);
+    const attributes = [...attributeNames, ...extendedAttributeNames].reduce((acc, attribute) => {
         const positionalWeight = weights[attribute] || 0.05;
         const bonus = Math.round(positionalWeight * 30);
         const spread = randInt(-12, 12);
@@ -243,7 +315,7 @@ export function developPlayerAttributes(player, growthChance, options = {}) {
     }
 
     const currentAttributes = withExtendedAttributes(player.attributes || generateAttributes(player.position, player.skill || 50));
-    const weightedAttributes = Object.entries(ratingWeights[player.position] || ratingWeights.MID)
+    const weightedAttributes = Object.entries(weightsForPosition(player.position))
         .sort((a, b) => b[1] - a[1])
         .slice(0, 5)
         .map(([attribute]) => attribute);
@@ -394,11 +466,21 @@ export function pickCaptainCandidate(squad) {
 
 export function weightedPositionNeed(squad) {
     const counts = { GK: 0, DEF: 0, MID: 0, FWD: 0 };
-    (squad || []).forEach(p => { counts[p.position] = (counts[p.position] || 0) + 1; });
-    return pickWeighted([
+    (squad || []).forEach(p => {
+        const group = positionGroup(p.position);
+        counts[group] = (counts[group] || 0) + 1;
+    });
+    const group = pickWeighted([
         { value: 'GK', weight: Math.max(1, 3 - counts.GK) },
         { value: 'DEF', weight: Math.max(1, 7 - counts.DEF) },
         { value: 'MID', weight: Math.max(1, 7 - counts.MID) },
         { value: 'FWD', weight: Math.max(1, 5 - counts.FWD) }
     ]);
+    const byGroup = {
+        GK: ['GK'],
+        DEF: ['RB', 'CB', 'CB', 'LB', 'RWB', 'LWB'],
+        MID: ['CDM', 'CM', 'CM', 'CAM', 'RM', 'LM'],
+        FWD: ['RW', 'LW', 'CF', 'ST', 'ST']
+    };
+    return pick(byGroup[group]);
 }

@@ -5,6 +5,7 @@ import Squad from './components/Squad';
 import Academy from './components/Academy';
 import League from './components/League';
 import PlayerModal from './components/PlayerModal';
+import PlayerCompareModal from './components/PlayerCompareModal';
 import Scouting from './components/Scouting';
 import Tactics from './components/Tactics';
 import Matchday from './components/Matchday';
@@ -30,7 +31,8 @@ import { LEAGUE_TIERS, ACADEMY_LEVELS, DIFFICULTIES, DNA_TYPES, DEFAULT_TACTICS,
 import { evaluateBid, playerAcceptsMove, evaluateContractOffer, canLoanOut, loanDestination, isTransferWindowOpen } from './logic/transfers';
 import { createRecruitmentTarget, applyRecruitAction, applyProtectionAction, canRecruitExternally } from './logic/recruitment';
 import { computeWeeklyFinances, boardConfidenceDelta } from './logic/economy';
-import { scoutRevealLevel, hasStaff } from './logic/staff';
+import { scoutRevealLevel, hasStaff, staffTraitBonus } from './logic/staff';
+import { lineupSize, remapLineupForFormation } from './logic/lineup';
 import { getDateForWeekAndDay } from './logic/dateUtils';
 import { pick } from './logic/rng';
 import './App.css';
@@ -242,6 +244,8 @@ function App() {
   const [day, setDay] = useState(1);
   const [view, setView] = useState('dashboard');
   const [selectedPlayer, setSelectedPlayer] = useState(null);
+  const [compareIds, setCompareIds] = useState(() => []);
+  const [showCompareModal, setShowCompareModal] = useState(false);
   const [playerIdCounter, setPlayerIdCounter] = useState(1);
   const [showCalendarModal, setShowCalendarModal] = useState(false);
   const [scoutReports, setScoutReports] = useState([]);
@@ -432,6 +436,8 @@ function App() {
     setDay(1);
     setView('dashboard');
     setSelectedPlayer(null);
+    setCompareIds([]);
+    setShowCompareModal(false);
     setPlayerIdCounter(currentId);
     setShowCalendarModal(false);
     setScoutReports([]);
@@ -559,6 +565,8 @@ function App() {
       const loadedView = getSafeView(saveData.view ?? 'dashboard', loadedGameMode);
       setView(loadedView);
       setSelectedPlayer(null);
+      setCompareIds([]);
+      setShowCompareModal(false);
       setPlayerIdCounter(saveData.playerIdCounter ?? 1);
       setShowCalendarModal(false);
       setScoutReports(saveData.scoutReports ?? []);
@@ -643,6 +651,29 @@ function App() {
     });
   };
 
+  const MAX_COMPARE = 4;
+
+  const toggleCompareSelection = (playerId) => {
+    setCompareIds(prev => {
+      if (prev.includes(playerId)) return prev.filter(id => id !== playerId);
+      if (prev.length >= MAX_COMPARE) return prev;
+      return [...prev, playerId];
+    });
+  };
+
+  const removeFromCompare = (playerId) => {
+    setCompareIds(prev => {
+      const next = prev.filter(id => id !== playerId);
+      if (next.length < 2) setShowCompareModal(false);
+      return next;
+    });
+  };
+
+  const clearCompareSelection = () => {
+    setCompareIds([]);
+    setShowCompareModal(false);
+  };
+
   const playMatchday = () => {
     const currentWeekSchedule = schedule.find(m => m.week === week);
     if (!currentWeekSchedule) {
@@ -683,7 +714,8 @@ function App() {
     const awayTeamObj = isPlayerHome ? rivalTeam : playerTeam;
 
     const config = difficultyConfig(world);
-    const result = MatchEngine.simulate(homeTeamObj, awayTeamObj, { injuryMultiplier: config.injury });
+    const injuryTraitDiscount = Math.max(0.5, 1 - staffTraitBonus(club, 'sportsScientist', 'injury') * 0.05);
+    const result = MatchEngine.simulate(homeTeamObj, awayTeamObj, { injuryMultiplier: config.injury * injuryTraitDiscount });
 
     // Simulate the rest of the round using persistent AI strengths.
     const simulatedMatches = currentWeekSchedule.matches.map(m => {
@@ -1075,10 +1107,17 @@ function App() {
   };
 
   const updateTactics = (field, value) => {
-    setClub(prev => ({
-      ...prev,
-      tactics: { ...prev.tactics, [field]: value }
-    }));
+    setClub(prev => {
+      if (field === 'formation') {
+        const prevLineup = prev.tactics?.lineup;
+        const hadManualLineup = Array.isArray(prevLineup) && prevLineup.length === lineupSize(prev.tactics.formation) && prevLineup.some(id => id !== null);
+        const nextLineup = hadManualLineup
+          ? remapLineupForFormation(prevLineup, prev.tactics.formation, value, prev.squad)
+          : [];
+        return { ...prev, tactics: { ...prev.tactics, formation: value, lineup: nextLineup } };
+      }
+      return { ...prev, tactics: { ...prev.tactics, [field]: value } };
+    });
   };
 
   const updateDna = (field, value) => {
@@ -1141,6 +1180,11 @@ function App() {
   const unreadInbox = (world.inbox || []).filter(i => !i.read).length;
   const financesPreview = computeWeeklyFinances(club, world, { incomeMultiplier: difficultyConfig(world).income });
 
+  const allComparablePlayers = [...club.squad, ...club.academy];
+  const comparePlayers = compareIds
+    .map(id => allComparablePlayers.find(p => p.id === id))
+    .filter(Boolean);
+
   const playerSchedule = schedule.map(w => {
     if (!w.matches) return { week: w.week, opponent: null, played: false, result: null };
     const match = w.matches.find(m => m.home === club.name || m.away === club.name);
@@ -1180,7 +1224,15 @@ function App() {
 
     return (
       <div id="home-screen">
-        <h1>Dynasty Academy Manager</h1>
+        <div className="home-title-container">
+          <span className="home-subtitle">Football Academy Simulator</span>
+          <h1>Dynasty Academy Manager</h1>
+          <div className="home-title-divider">
+            <span className="divider-line"></span>
+            <span className="divider-ball">⚽</span>
+            <span className="divider-line"></span>
+          </div>
+        </div>
         {homeMode === 'menu' && (
           <div className="home-menu">
             <button className="home-menu-button" onClick={() => setHomeMode('load')} disabled={savedGames.length === 0}>
@@ -1349,8 +1401,8 @@ function App() {
 
         {view === 'dashboard' && <Dashboard club={club} nextMatch={currentWeekMatch} week={week} day={day} dayPlan={currentDayPlan} tasks={todaysTasks} completedTaskIds={completedTaskIds} recentForm={recentForm} scoutReportsCount={scoutReports.length} onNavigate={navigateToView} />}
         {view === 'inbox' && <Inbox inbox={world.inbox} onAction={handleInboxAction} />}
-        {view === 'squad' && <Squad squad={club.squad} onPlayerClick={setSelectedPlayer} />}
-        {view === 'academy' && <Academy academy={club.academy} onPlayerClick={setSelectedPlayer} onPromote={promotePlayer} />}
+        {view === 'squad' && <Squad squad={club.squad} onPlayerClick={setSelectedPlayer} compareIds={compareIds} onToggleCompare={toggleCompareSelection} />}
+        {view === 'academy' && <Academy academy={club.academy} onPlayerClick={setSelectedPlayer} onPromote={promotePlayer} compareIds={compareIds} onToggleCompare={toggleCompareSelection} />}
         {view === 'youth-competitions' && <YouthCompetitions youth={world.youth} academy={club.academy} clubName={club.name} />}
         {view === 'recruitment' && (
           <Recruitment
@@ -1366,7 +1418,7 @@ function App() {
         {view === 'league' && <League schedule={schedule} clubName={club.name} currentWeek={week} leagueName={LEAGUE_TIERS[world.playerTier - 1].name} />}
         {view === 'competitions' && <Competitions world={world} clubName={club.name} />}
         {view === 'scouting' && <Scouting reports={scoutReports} onGenerateReports={generateScoutReports} onShortlist={addScoutTarget} transferTargets={transferTargets} />}
-        {view === 'tactics' && <Tactics club={club} dna={club.dna} squad={club.squad} tactics={club.tactics || DEFAULT_TACTICS} opponent={upcomingOpponentClub} onChange={updateTactics} onDnaChange={updateDna} />}
+        {view === 'tactics' && <Tactics club={club} dna={club.dna} squad={club.squad} tactics={club.tactics || DEFAULT_TACTICS} opponent={upcomingOpponentClub} onChange={updateTactics} onDnaChange={updateDna} onPlayerClick={setSelectedPlayer} />}
         {view === 'training' && (
           <Training
             club={club}
@@ -1413,7 +1465,38 @@ function App() {
         {view === 'settings' && <Settings clubName={club.name} gameMode={club.gameMode} difficulty={world.difficulty} settings={settings} onClubNameChange={updateClubName} onSettingsChange={setSettings} />}
       </main>
 
-      <PlayerModal player={selectedPlayer} onClose={() => setSelectedPlayer(null)} />
+      {compareIds.length > 0 && !showCompareModal && (
+        <div className="compare-bar">
+          {comparePlayers.map(p => (
+            <div key={p.id} className="compare-bar-chip">
+              <span>{p.name}</span>
+              <button onClick={() => removeFromCompare(p.id)} title="Remove">&times;</button>
+            </div>
+          ))}
+          <button
+            className="compare-bar-btn primary"
+            disabled={compareIds.length < 2}
+            onClick={() => setShowCompareModal(true)}
+          >
+            📊 Compare ({compareIds.length})
+          </button>
+          <button className="compare-bar-btn secondary" onClick={clearCompareSelection}>Clear</button>
+        </div>
+      )}
+
+      <PlayerModal
+        player={selectedPlayer}
+        onClose={() => setSelectedPlayer(null)}
+        isInCompare={selectedPlayer ? compareIds.includes(selectedPlayer.id) : false}
+        onToggleCompare={toggleCompareSelection}
+      />
+      {showCompareModal && (
+        <PlayerCompareModal
+          players={comparePlayers}
+          onClose={() => setShowCompareModal(false)}
+          onRemove={removeFromCompare}
+        />
+      )}
       <CalendarModal
         show={showCalendarModal}
         onClose={() => setShowCalendarModal(false)}
