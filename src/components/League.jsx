@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 
-const teams = [
+const fallbackTeams = [
     "Dynasty FC",
     "United FC",
     "City United",
@@ -21,8 +21,12 @@ const teams = [
     "Apex United"
 ];
 
-const League = ({ schedule, clubName, currentWeek }) => {
+const League = ({ schedule, clubName, currentWeek, leagueName }) => {
     const [selectedWeek, setSelectedWeek] = useState(currentWeek || 1);
+    const activeLeagueName = leagueName || schedule[0]?.leagueName || 'League Championship';
+    const teams = schedule.length > 0
+        ? Array.from(new Set(schedule.flatMap(week => (week.matches || []).flatMap(match => [match.home, match.away]))))
+        : fallbackTeams;
 
     // Calculate standings dynamically
     const standings = teams.reduce((acc, team) => {
@@ -89,7 +93,7 @@ const League = ({ schedule, clubName, currentWeek }) => {
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <h2>League Championship</h2>
+                <h2>{activeLeagueName}</h2>
                 <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                     <button 
                         className="table-action" 
@@ -221,7 +225,7 @@ const League = ({ schedule, clubName, currentWeek }) => {
                     <div className="card" style={{ background: 'rgba(255,255,255,0.01)' }}>
                         <h3>League Info</h3>
                         <p style={{ margin: '0 0 12px', fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                            The League Championship consists of 18 clubs playing in a 34-week tournament (double round-robin).
+                            The {activeLeagueName} consists of 18 clubs playing in a 34-week tournament (double round-robin).
                         </p>
                         <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
                             The season runs from September to June with winter and international breaks. The top club at the end of Week 34 will be crowned champion.

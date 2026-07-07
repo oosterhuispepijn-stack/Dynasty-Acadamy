@@ -1,6 +1,12 @@
 import React, { useState } from 'react';
 
-const Settings = ({ clubName, settings, onClubNameChange, onSettingsChange }) => {
+const modeLabels = {
+    coach: 'Coach Mode',
+    founder: 'Founder Mode',
+    dynasty: 'Dynasty Mode'
+};
+
+const Settings = ({ clubName, gameMode, settings, onClubNameChange, onSettingsChange }) => {
     const [draftName, setDraftName] = useState(clubName);
 
     const toggle = (key) => {
@@ -15,6 +21,14 @@ const Settings = ({ clubName, settings, onClubNameChange, onSettingsChange }) =>
                 <div style={{ display: 'flex', gap: '12px' }}>
                     <input className="text-input" value={draftName} onChange={e => setDraftName(e.target.value)} />
                     <button className="primary-action" onClick={() => onClubNameChange(draftName)}>Save Name</button>
+                </div>
+            </div>
+
+            <div className="card" style={{ maxWidth: '720px', marginBottom: '24px' }}>
+                <h3>Save Mode</h3>
+                <div className="control-row" style={{ marginBottom: 0 }}>
+                    <span>{modeLabels[gameMode] || 'Dynasty Mode'}</span>
+                    {settings.hardcoreRules && <strong style={{ color: 'var(--danger-color)' }}>Hardcore Rules</strong>}
                 </div>
             </div>
 

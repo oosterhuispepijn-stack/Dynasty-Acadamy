@@ -1,7 +1,11 @@
 import React from 'react';
 import { getDateForWeekAndDay } from '../logic/dateUtils';
 
-const Sidebar = ({ week, season, day, activeView, onNavigate, onNextWeek, onOpenCalendar, onReturnHome, onSaveGame }) => {
+const Sidebar = ({ week, season, day, activeView, gameMode, availableViews, onNavigate, onNextWeek, onOpenCalendar, onReturnHome, onSaveGame }) => {
+    const modeLabels = {
+        coach: 'Coach Mode',
+        founder: 'Founder Mode'
+    };
     const navItems = [
         { id: 'dashboard', label: 'Dashboard', icon: '📊' },
         { id: 'squad', label: 'Squad', icon: '👥' },
@@ -15,6 +19,9 @@ const Sidebar = ({ week, season, day, activeView, onNavigate, onNextWeek, onOpen
         { id: 'facilities', label: 'Club Facilities', icon: '🏢' },
         { id: 'settings', label: 'Settings', icon: '⚙️' }
     ];
+    const visibleNavItems = availableViews
+        ? navItems.filter(item => availableViews.includes(item.id))
+        : navItems;
 
     const formattedDate = getDateForWeekAndDay(week, day).toLocaleDateString('en-US', {
         weekday: 'short',
@@ -25,12 +32,13 @@ const Sidebar = ({ week, season, day, activeView, onNavigate, onNextWeek, onOpen
     return (
         <aside id="sidebar">
             <div className="sidebar-actions">
+                {modeLabels[gameMode] && <div className="mode-badge">{modeLabels[gameMode]}</div>}
                 <button className="sidebar-control-button" onClick={onReturnHome}>Home</button>
                 <button className="sidebar-control-button" onClick={onSaveGame}>Save Game</button>
             </div>
             <nav style={{ flexGrow: 1 }}>
                 <ul>
-                    {navItems.map(item => (
+                    {visibleNavItems.map(item => (
                         <React.Fragment key={item.id}>
                             <li
                                 className={activeView === item.id ? 'active' : ''}

@@ -21,8 +21,47 @@ import './App.css';
 const LEGACY_SAVE_KEY = 'dynasty-academy-save';
 const SAVE_LIST_KEY = 'dynasty-academy-saves';
 
+const GAME_MODES = {
+  COACH: 'coach',
+  FOUNDER: 'founder',
+  DYNASTY: 'dynasty'
+};
+
+const COACH_MODE_VIEWS = ['dashboard', 'squad', 'league', 'tactics', 'matchday', 'settings'];
+
+const getAvailableViews = (gameMode) => (
+  gameMode === GAME_MODES.COACH ? COACH_MODE_VIEWS : null
+);
+
+const getSafeView = (targetView, gameMode) => {
+  const availableViews = getAvailableViews(gameMode);
+  if (!availableViews || availableViews.includes(targetView)) return targetView;
+  return 'dashboard';
+};
+
+const getModeLabel = (gameMode) => {
+  if (gameMode === GAME_MODES.COACH) return 'Coach Mode';
+  if (gameMode === GAME_MODES.FOUNDER) return 'Founder Mode';
+  return 'Dynasty Mode';
+};
+
+const createDefaultSettings = (gameMode = GAME_MODES.DYNASTY) => ({
+  autoAdvanceAfterMatch: false,
+  youthFocus: gameMode !== GAME_MODES.FOUNDER,
+  compactTables: false,
+  hardcoreRules: gameMode === GAME_MODES.FOUNDER
+});
+
+const createDefaultFacilities = () => ({
+  trainingGround: 1,
+  youthCampus: 1,
+  medicalCenter: 1,
+  dataHub: 1
+});
+
 const defaultNewSaveForm = {
   slotName: 'New Dynasty',
+  gameMode: GAME_MODES.DYNASTY,
   clubName: 'Dynasty FC',
   managerName: 'Academy Director',
   stadiumName: 'Dynasty Arena',
@@ -77,16 +116,16 @@ function App() {
   const [scoutReports, setScoutReports] = useState([]);
   const [transferTargets, setTransferTargets] = useState([]);
   const [settings, setSettings] = useState({
-    autoAdvanceAfterMatch: false,
-    youthFocus: true,
-    compactTables: false
+    ...createDefaultSettings()
   });
   const [club, setClub] = useState({
     name: "Dynasty FC",
+    gameMode: GAME_MODES.DYNASTY,
     balance: 1000000,
     reputation: 72,
     level: 8,
     prestige: 68,
+    academyLevel: 3,
     squad: [],
     academy: [],
     stadium: {
@@ -94,10 +133,7 @@ function App() {
       capacity: 2500,
     },
     facilities: {
-      trainingGround: 1,
-      youthCampus: 1,
-      medicalCenter: 1,
-      dataHub: 1
+      ...createDefaultFacilities()
     },
     staff: {
       headOfYouth: { name: "Marcus Thorne", skill: 75, wage: 5000 },
@@ -124,8 +160,8 @@ function App() {
     return { initialSquad, initialAcademy, currentId };
   }, []);
 
-  const generateSchedule = useCallback((seasonNum, playerClubName = 'Dynasty FC') => {
-    const teamsList = [
+  const generateSchedule = useCallback((seasonNum, playerClubName = 'Dynasty FC', leagueName = 'League Championship') => {
+    const standardTeams = [
       playerClubName,
       "United FC",
       "City United",
@@ -145,6 +181,27 @@ function App() {
       "Crown Rovers",
       "Apex United"
     ];
+    const leagueTwoTeams = [
+      playerClubName,
+      "Harbor Town",
+      "Ironbridge FC",
+      "Old Mill Athletic",
+      "Redbrick County",
+      "Canal Rovers",
+      "Stonefield United",
+      "Market Town",
+      "Ashford Vale",
+      "Borough Rangers",
+      "Northgate FC",
+      "Southport Borough",
+      "Eastmoor Athletic",
+      "Westhaven FC",
+      "Foundry United",
+      "Meadow Park",
+      "Riverside Borough",
+      "Kingswell Town"
+    ];
+    const teamsList = leagueName === 'League Two' ? leagueTwoTeams : standardTeams;
     const numTeams = teamsList.length;
     const newSchedule = [];
     
@@ -214,6 +271,7 @@ function App() {
       newSchedule.push({
         week: weekIndex++,
         season: seasonNum,
+        leagueName,
         matches: weekMatches
       });
     });
@@ -247,7 +305,29 @@ function App() {
     const { initialSquad, initialAcademy, currentId } = createStartingSquads();
     const clubName = newSaveForm.clubName.trim() || defaultNewSaveForm.clubName;
     const managerName = newSaveForm.managerName.trim() || defaultNewSaveForm.managerName;
-    const stadiumName = newSaveForm.stadiumName.trim() || defaultNewSaveForm.stadiumName;
+    const gameMode = newSaveForm.gameMode || defaultNewSaveForm.gameMode;
+    const isFounderMode = gameMode === GAME_MODES.FOUNDER;
+    const stadiumName = isFounderMode
+      ? (newSaveForm.stadiumName.trim() || `${clubName} Ground`)
+      : (newSaveForm.stadiumName.trim() || defaultNewSaveForm.stadiumName);
+    const startingBudget = isFounderMode
+      ? 0
+      : Number(newSaveForm.startingBudget) || defaultNewSaveForm.startingBudget;
+    const startingReputation = isFounderMode ? 12 : 72;
+    const startingLevel = isFounderMode ? 1 : 8;
+    const startingPrestige = isFounderMode ? 0 : 68;
+    const startingAcademyLevel = isFounderMode ? 1 : 3;
+    const startingFacilities = createDefaultFacilities();
+    const startingStaff = isFounderMode
+      ? {
+        headOfYouth: { name: "Part-Time Youth Lead", skill: 42, wage: 1200 },
+        coach: { name: "Local First-Team Coach", skill: 46, wage: 1500 },
+      }
+      : {
+        headOfYouth: { name: "Marcus Thorne", skill: 75, wage: 5000 },
+        coach: { name: "Elena Rodriguez", skill: 82, wage: 8000 },
+      };
+    const leagueName = isFounderMode ? 'League Two' : 'League Championship';
 
     setWeek(1);
     setSeason(1);
@@ -260,40 +340,40 @@ function App() {
     setTransferTargets([]);
     setActiveSaveId(null);
     setSaveMessage('');
-    setSettings({
-      autoAdvanceAfterMatch: false,
-      youthFocus: true,
-      compactTables: false
-    });
+    setSettings(createDefaultSettings(gameMode));
     setClub({
       name: clubName,
+      gameMode,
       managerName,
-      balance: Number(newSaveForm.startingBudget) || defaultNewSaveForm.startingBudget,
-      reputation: 72,
-      level: 8,
-      prestige: 68,
+      balance: startingBudget,
+      reputation: startingReputation,
+      level: startingLevel,
+      prestige: startingPrestige,
+      academyLevel: startingAcademyLevel,
+      leagueName,
+      foundedSeason: 1,
+      honors: [],
+      history: [],
+      hardcoreRules: isFounderMode ? {
+        reducedSponsorIncome: true,
+        reducedTicketYield: true,
+        expensiveFacilityUpgrades: true,
+        noInheritedPrestige: true
+      } : null,
       squad: initialSquad,
       academy: initialAcademy,
       stadium: {
         name: stadiumName,
         capacity: 2500,
       },
-      facilities: {
-        trainingGround: 1,
-        youthCampus: 1,
-        medicalCenter: 1,
-        dataHub: 1
-      },
-      staff: {
-        headOfYouth: { name: "Marcus Thorne", skill: 75, wage: 5000 },
-        coach: { name: "Elena Rodriguez", skill: 82, wage: 8000 },
-      },
+      facilities: startingFacilities,
+      staff: startingStaff,
       dna: {
-        academyFocus: Number(newSaveForm.academyFocus) || defaultNewSaveForm.academyFocus,
+        academyFocus: isFounderMode ? 45 : Number(newSaveForm.academyFocus) || defaultNewSaveForm.academyFocus,
         attackingStyle: Number(newSaveForm.attackingStyle) || defaultNewSaveForm.attackingStyle,
       }
     });
-    generateSchedule(1, clubName);
+    generateSchedule(1, clubName, leagueName);
     setGameStarted(true);
   };
 
@@ -364,18 +444,19 @@ function App() {
       setWeek(saveData.week ?? 1);
       setSeason(saveData.season ?? 1);
       setDay(saveData.day ?? 1);
-      setView(saveData.view === 'finances' ? 'dashboard' : saveData.view ?? 'dashboard');
+      const loadedClub = saveData.club;
+      const loadedGameMode = loadedClub?.gameMode || GAME_MODES.DYNASTY;
+      const loadedView = saveData.view === 'finances' ? 'dashboard' : saveData.view ?? 'dashboard';
+      setView(getSafeView(loadedView, loadedGameMode));
       setSelectedPlayer(null);
       setPlayerIdCounter(saveData.playerIdCounter ?? 1);
       setShowCalendarModal(false);
       setScoutReports(saveData.scoutReports ?? []);
       setTransferTargets(saveData.transferTargets ?? []);
       setSettings(saveData.settings ?? {
-        autoAdvanceAfterMatch: false,
-        youthFocus: true,
-        compactTables: false
+        ...createDefaultSettings(loadedGameMode)
       });
-      setClub(saveData.club);
+      setClub({ ...loadedClub, gameMode: loadedGameMode });
       setSchedule(saveData.schedule ?? []);
       setGameStarted(true);
       setActiveSaveId(saveRecord.id);
@@ -401,8 +482,9 @@ function App() {
 
   const processEconomy = useCallback(() => {
     const wages = calculateWageBill();
-    const ticketIncome = club.stadium.capacity * 25;
-    const sponsors = 15000;
+    const ticketYield = club.hardcoreRules?.reducedTicketYield ? 15 : 25;
+    const ticketIncome = club.stadium.capacity * ticketYield;
+    const sponsors = club.hardcoreRules?.reducedSponsorIncome ? 2500 : 15000;
     const totalIncome = ticketIncome + sponsors;
     setClub(prev => ({ ...prev, balance: prev.balance + totalIncome - wages }));
   }, [club, calculateWageBill]);
@@ -427,7 +509,7 @@ function App() {
       setWeek(1);
       const nextSeason = season + 1;
       setSeason(nextSeason);
-      generateSchedule(nextSeason, club.name);
+      generateSchedule(nextSeason, club.name, club.leagueName || 'League Championship');
 
       const intake = generateAcademyIntake(playerIdCounter, 5);
       setPlayerIdCounter(prev => prev + 5);
@@ -596,6 +678,10 @@ function App() {
     setSaveMessage('');
   };
 
+  const navigateToView = (targetView) => {
+    setView(getSafeView(targetView, club.gameMode));
+  };
+
   const addScoutTarget = (playerId) => {
     const target = scoutReports.find(p => p.id === playerId);
     if (!target || transferTargets.some(p => p.id === playerId)) return;
@@ -625,7 +711,8 @@ function App() {
 
   const upgradeFacility = (facilityKey) => {
     const currentLevel = club.facilities[facilityKey];
-    const cost = currentLevel * 75000;
+    const costMultiplier = club.hardcoreRules?.expensiveFacilityUpgrades ? 150000 : 75000;
+    const cost = currentLevel * costMultiplier;
     if (club.balance < cost || currentLevel >= 5) return;
     setClub(prev => ({
       ...prev,
@@ -724,6 +811,19 @@ function App() {
                 <input className="text-input" value={newSaveForm.slotName} onChange={event => setNewSaveForm(prev => ({ ...prev, slotName: event.target.value }))} />
               </label>
               <label>
+                Game Mode
+                <select className="text-input" value={newSaveForm.gameMode} onChange={event => setNewSaveForm(prev => ({
+                  ...prev,
+                  gameMode: event.target.value,
+                  startingBudget: event.target.value === GAME_MODES.FOUNDER ? 0 : (prev.startingBudget || defaultNewSaveForm.startingBudget),
+                  academyFocus: event.target.value === GAME_MODES.FOUNDER ? 45 : prev.academyFocus
+                }))}>
+                  <option value={GAME_MODES.DYNASTY}>Dynasty Mode - Full MVP</option>
+                  <option value={GAME_MODES.COACH}>Coach Mode - Squad, tactics, matchday</option>
+                  <option value={GAME_MODES.FOUNDER}>Founder Mode - League Two hardcore start</option>
+                </select>
+              </label>
+              <label>
                 Club Name
                 <input className="text-input" value={newSaveForm.clubName} onChange={event => setNewSaveForm(prev => ({ ...prev, clubName: event.target.value }))} />
               </label>
@@ -737,7 +837,8 @@ function App() {
               </label>
               <label>
                 Starting Budget
-                <select className="text-input" value={newSaveForm.startingBudget} onChange={event => setNewSaveForm(prev => ({ ...prev, startingBudget: Number(event.target.value) }))}>
+                <select className="text-input" value={newSaveForm.startingBudget} disabled={newSaveForm.gameMode === GAME_MODES.FOUNDER} onChange={event => setNewSaveForm(prev => ({ ...prev, startingBudget: Number(event.target.value) }))}>
+                  <option value={0}>Founder - $0</option>
                   <option value={500000}>Lean - $500,000</option>
                   <option value={1000000}>Standard - $1,000,000</option>
                   <option value={2500000}>Ambitious - $2,500,000</option>
@@ -745,7 +846,7 @@ function App() {
               </label>
               <label>
                 Academy Focus
-                <input type="range" min="40" max="95" value={newSaveForm.academyFocus} onChange={event => setNewSaveForm(prev => ({ ...prev, academyFocus: Number(event.target.value) }))} />
+                <input type="range" min="40" max="95" value={newSaveForm.academyFocus} disabled={newSaveForm.gameMode === GAME_MODES.FOUNDER} onChange={event => setNewSaveForm(prev => ({ ...prev, academyFocus: Number(event.target.value) }))} />
                 <span>{newSaveForm.academyFocus}</span>
               </label>
               <label>
@@ -770,7 +871,9 @@ function App() {
         season={season}
         day={day}
         activeView={view}
-        onNavigate={setView}
+        gameMode={club.gameMode}
+        availableViews={getAvailableViews(club.gameMode)}
+        onNavigate={navigateToView}
         onNextWeek={handleAdvanceDay}
         onOpenCalendar={() => setShowCalendarModal(true)}
         onReturnHome={returnHome}
@@ -781,7 +884,7 @@ function App() {
         <header className="topbar">
           <div className="topbar-left">
             <div className="manager-profile">
-                <p style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '4px' }}>Manager Level {club.level}</p>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '4px' }}>{club.gameMode === GAME_MODES.DYNASTY ? 'Manager Level ' + club.level : getModeLabel(club.gameMode)}</p>
                 <p style={{ fontWeight: 800, fontSize: '1.25rem' }}>{club.managerName || 'Academy Director'}</p>
                 {saveMessage && <p className="save-message">{saveMessage}</p>}
             </div>
@@ -795,17 +898,17 @@ function App() {
             </div>
         </header>
 
-        {view === 'dashboard' && <Dashboard club={club} nextMatch={currentWeekMatch} week={week} day={day} onNavigate={setView} />}
+        {view === 'dashboard' && <Dashboard club={club} nextMatch={currentWeekMatch} week={week} day={day} onNavigate={navigateToView} />}
         {view === 'squad' && <Squad squad={club.squad} onPlayerClick={setSelectedPlayer} />}
         {view === 'academy' && <Academy academy={club.academy} onPlayerClick={setSelectedPlayer} onPromote={promotePlayer} />}
-        {view === 'league' && <League schedule={schedule} clubName={club.name} currentWeek={week} />}
+        {view === 'league' && <League schedule={schedule} clubName={club.name} currentWeek={week} leagueName={club.leagueName} />}
         {view === 'scouting' && <Scouting reports={scoutReports} onGenerateReports={generateScoutReports} onShortlist={addScoutTarget} transferTargets={transferTargets} />}
         {view === 'tactics' && <Tactics dna={club.dna} squad={club.squad} onChange={updateTactics} />}
         {view === 'matchday' && <Matchday club={club} nextMatch={currentWeekMatch} week={week} day={day} schedule={playerSchedule} onPlayMatch={playMatchday} autoAdvance={settings.autoAdvanceAfterMatch} />}
         {view === 'transfers' && <Transfers targets={transferTargets} balance={club.balance} onSign={signTransferTarget} onScout={generateScoutReports} />}
         {view === 'analytics' && <Analytics club={club} schedule={playerSchedule} weeklyWageBill={calculateWageBill()} />}
-        {view === 'facilities' && <Facilities facilities={club.facilities} balance={club.balance} onUpgrade={upgradeFacility} />}
-        {view === 'settings' && <Settings clubName={club.name} settings={settings} onClubNameChange={updateClubName} onSettingsChange={setSettings} />}
+        {view === 'facilities' && <Facilities facilities={club.facilities} balance={club.balance} costMultiplier={club.hardcoreRules?.expensiveFacilityUpgrades ? 150000 : 75000} onUpgrade={upgradeFacility} />}
+        {view === 'settings' && <Settings clubName={club.name} gameMode={club.gameMode} settings={settings} onClubNameChange={updateClubName} onSettingsChange={setSettings} />}
       </main>
 
       {false && (

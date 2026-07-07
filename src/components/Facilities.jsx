@@ -14,13 +14,13 @@ const descriptions = {
     dataHub: 'Improves scouting and analysis quality.'
 };
 
-const Facilities = ({ facilities, balance, onUpgrade }) => {
+const Facilities = ({ facilities, balance, costMultiplier = 75000, onUpgrade }) => {
     return (
         <div>
             <h2>Club Facilities</h2>
             <div className="grid-container">
                 {Object.entries(facilities).map(([key, level]) => {
-                    const cost = level * 75000;
+                    const cost = level * costMultiplier;
                     const maxed = level >= 5;
                     return (
                         <div className="card" key={key}>

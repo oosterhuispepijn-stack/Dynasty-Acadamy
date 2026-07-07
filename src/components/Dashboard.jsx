@@ -2,12 +2,13 @@ import React from 'react';
 import { getDateForWeekAndDay } from '../logic/dateUtils';
 
 const Dashboard = ({ club, nextMatch, week, day, onNavigate }) => {
+    const isCoachMode = club.gameMode === 'coach';
     const prospects = club.academy.slice(0, 3);
     const matchDay = nextMatch ? nextMatch.matchDay : 6;
     const daysToMatch = Math.max(0, matchDay - day);
-    const mockTasks = [
-        { id: 1, title: 'U17 Development Session', description: 'Improve finishing for striker Lucas Moreira.', time: 'Wednesday - 60m' }
-    ];
+    const mockTasks = isCoachMode
+        ? [{ id: 1, title: 'Match Preparation', description: 'Review the squad and tune attacking style before matchday.', time: 'Thursday - 45m', view: 'tactics', action: 'Review Tactics' }]
+        : [{ id: 1, title: 'U17 Development Session', description: 'Improve finishing for striker Lucas Moreira.', time: 'Wednesday - 60m', view: 'academy', action: 'Complete Session' }];
 
     const matchDate = getDateForWeekAndDay(week, matchDay);
     const matchDateStr = matchDate.toLocaleDateString('en-US', {
@@ -89,9 +90,9 @@ const Dashboard = ({ club, nextMatch, week, day, onNavigate }) => {
                             <button
                                 className="stat-badge"
                                 style={{ border: 'none', cursor: 'pointer', padding: '8px 16px' }}
-                                onClick={() => onNavigate('academy')}
+                                onClick={() => onNavigate(task.view)}
                             >
-                                Complete Session
+                                {task.action}
                             </button>
                         </div>
                     ))}
