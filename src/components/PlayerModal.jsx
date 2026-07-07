@@ -1,7 +1,7 @@
 import React from 'react';
 import { ATTRIBUTE_GROUPS, toTwentyScale, money, STORY_ARCHETYPES } from '../logic/constants';
 import { displayPositionForAge, isGoalkeeper, marketValue, potentialTier, visibilityForAge } from '../logic/player';
-import { GROUP_LABELS, ATTRIBUTE_LABELS, PERSONALITY_LABELS, attrColor } from '../logic/playerDisplay';
+import { GROUP_LABELS, ATTRIBUTE_LABELS, PERSONALITY_LABELS, attrColor, deriveProsAndCons } from '../logic/playerDisplay';
 
 const SectionLabel = ({ children }) => (
     <h3 style={{ fontSize: '0.65rem', fontWeight: 800, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '1px', margin: '0 0 6px' }}>
@@ -53,6 +53,7 @@ const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare }) => {
         ['mental', ATTRIBUTE_GROUPS.mental]
     ];
 
+    const { pros, cons, note: prosConsNote } = deriveProsAndCons(player);
     const overallDisplay = visibility.showRating ? player.skill : '?';
     const potentialDisplay = visibility.showPotential === true
         ? (player.dynamicPotential ?? player.potential)
@@ -141,8 +142,8 @@ const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare }) => {
                     </div>
                 </div>
 
-                {/* Hidden attributes + story + season stats footer */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.3fr', gap: '18px' }}>
+                {/* Hidden attributes + pros/cons + season stats + story footer */}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.2fr 0.9fr', gap: '18px' }}>
                     <div>
                         <SectionLabel>Hidden {scoutLevel < 3 ? `(scouting ${scoutLevel}/3)` : ''}</SectionLabel>
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', padding: '2px 0' }}>
@@ -194,10 +195,29 @@ const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare }) => {
                     </div>
 
                     <div style={{ padding: '12px 16px', background: 'rgba(255,255,255,0.02)', borderRadius: '16px', border: '1px solid rgba(255,255,255,0.05)' }}>
+                        <SectionLabel>Pros &amp; Cons</SectionLabel>
+                        {prosConsNote ? (
+                            <p style={{ margin: 0, fontSize: '0.74rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>{prosConsNote}</p>
+                        ) : (
+                            <>
+                                {pros.length === 0 && cons.length === 0 && (
+                                    <p style={{ margin: 0, fontSize: '0.74rem', color: 'var(--text-secondary)' }}>A steady, unremarkable profile — nothing stands out either way.</p>
+                                )}
+                                {pros.map((text, i) => (
+                                    <p key={`pro-${i}`} style={{ margin: '0 0 4px', fontSize: '0.76rem', color: 'var(--success-color)', fontWeight: 600 }}>+ {text}</p>
+                                ))}
+                                {cons.map((text, i) => (
+                                    <p key={`con-${i}`} style={{ margin: '0 0 4px', fontSize: '0.76rem', color: 'var(--danger-color)', fontWeight: 600 }}>− {text}</p>
+                                ))}
+                            </>
+                        )}
+                    </div>
+
+                    <div style={{ padding: '12px 16px', background: 'rgba(255,255,255,0.02)', borderRadius: '16px', border: '1px solid rgba(255,255,255,0.05)' }}>
                         <SectionLabel>Personal Story</SectionLabel>
-                        <p style={{ margin: 0, fontStyle: 'italic', lineHeight: 1.4, fontSize: '0.78rem' }}>"{player.story}"</p>
+                        <p style={{ margin: 0, fontStyle: 'italic', lineHeight: 1.35, fontSize: '0.72rem' }}>"{player.story}"</p>
                         {(player.storyLog || []).slice(-2).map((entry, i) => (
-                            <p key={i} style={{ margin: '6px 0 0', fontSize: '0.7rem', color: 'var(--text-secondary)', lineHeight: 1.3 }}>• {entry}</p>
+                            <p key={i} style={{ margin: '6px 0 0', fontSize: '0.65rem', color: 'var(--text-secondary)', lineHeight: 1.3 }}>• {entry}</p>
                         ))}
                     </div>
                 </div>

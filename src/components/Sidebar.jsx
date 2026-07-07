@@ -31,6 +31,7 @@ const NAV_SECTIONS = [
         title: 'Business',
         items: [
             { id: 'scouting', label: 'Scouting', icon: '🔍' },
+            { id: 'shortlist', label: 'Shortlist', icon: '📌' },
             { id: 'transfers', label: 'Transfers', icon: '💸' },
             { id: 'contracts', label: 'Contracts', icon: '📝' },
             { id: 'staff', label: 'Staff', icon: '🧑‍💼' },

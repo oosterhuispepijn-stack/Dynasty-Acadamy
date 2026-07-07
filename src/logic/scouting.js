@@ -1,0 +1,32 @@
+// Senior-transfer scouting accuracy: purely time-based, never a cash cost.
+// A prospect's grade/potential estimate sharpens automatically every week
+// they stay on the scouting list or shortlist - no ongoing fee, no relation
+// to the academy poaching system (recruitment.js), which is deliberately
+// left untouched so this never affects poaching odds or costs.
+
+export function scoutAccuracy(watchedWeeks = 1) {
+    return Math.min(100, 30 + (Math.max(1, watchedWeeks) - 1) * 14);
+}
+
+export function accuracyTier(accuracy) {
+    if (accuracy >= 85) return 'Excellent';
+    if (accuracy >= 50) return 'Good';
+    return 'Rough';
+}
+
+// Renders a widening/narrowing range around the true value rather than ever
+// fabricating a wrong number - the range collapses to the exact value once
+// accuracy is high enough (long-term tracking pays off).
+export function scoutedEstimate(trueValue, accuracy) {
+    const margin = Math.round((100 - accuracy) / 6);
+    if (margin <= 0) return { label: `${trueValue}`, exact: true };
+    const low = Math.max(1, trueValue - margin);
+    const high = Math.min(99, trueValue + margin);
+    return { label: `${low}-${high}`, exact: false };
+}
+
+// Called once per week for every tracked report/shortlist entry - additive
+// only, so leaving a prospect alone is all it takes to learn more about him.
+export function progressScouting(list) {
+    return (list || []).map(entry => ({ ...entry, watched: (entry.watched || 1) + 1 }));
+}

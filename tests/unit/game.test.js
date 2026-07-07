@@ -15,6 +15,8 @@ import { evaluateBid, evaluateContractOffer, playerAcceptsMove, isTransferWindow
 import { splitAcademyByAgeGroup, promotionCheck, playYouthRound } from '../../src/logic/youth';
 import { DEFAULT_TACTICS } from '../../src/logic/constants';
 import { createStaffMember, migrateStaffMember, calculateStaffRating, staffFitForClub, staffTraitBonus, POSITIVE_STAFF_TRAITS, NEGATIVE_STAFF_TRAITS } from '../../src/logic/staff';
+import { scoutAccuracy, accuracyTier, scoutedEstimate, progressScouting } from '../../src/logic/scouting';
+import { deriveProsAndCons } from '../../src/logic/playerDisplay';
 
 beforeEach(() => setSeed(1234));
 
@@ -407,5 +409,59 @@ describe('youth system', () => {
         if (reports.length > 0) {
             expect(after.some(p => p.youthStats?.matches > 0)).toBe(true);
         }
+    });
+});
+
+describe('time-based scouting', () => {
+    it('accuracy rises with weeks watched and caps at 100', () => {
+        expect(scoutAccuracy(1)).toBeLessThan(scoutAccuracy(3));
+        expect(scoutAccuracy(3)).toBeLessThan(scoutAccuracy(6));
+        expect(scoutAccuracy(50)).toBe(100);
+    });
+
+    it('labels accuracy tiers consistently with scoutAccuracy', () => {
+        expect(accuracyTier(scoutAccuracy(1))).toBe('Rough');
+        expect(accuracyTier(scoutAccuracy(6))).toBe('Excellent');
+    });
+
+    it('narrows the estimate range as accuracy improves, collapsing to the exact value at 100%', () => {
+        const rough = scoutedEstimate(70, scoutAccuracy(1));
+        const sharp = scoutedEstimate(70, scoutAccuracy(6));
+        expect(rough.exact).toBe(false);
+        expect(sharp.exact).toBe(true);
+        expect(sharp.label).toBe('70');
+    });
+
+    it('progressScouting only ever increments watched, never touching true values', () => {
+        const list = [{ id: 1, watched: 1, skill: 55, potential: 70 }];
+        const next = progressScouting(list);
+        expect(next[0].watched).toBe(2);
+        expect(next[0].skill).toBe(55);
+        expect(next[0].potential).toBe(70);
+    });
+});
+
+describe('pros and cons', () => {
+    it('gives a young grades-only prospect a note instead of fabricated detail', () => {
+        const young = generateRandomPlayer(1, 12, 12, true);
+        const { pros, cons, note } = deriveProsAndCons(young);
+        expect(note).toBeDefined();
+        expect(pros).toEqual([]);
+        expect(cons).toEqual([]);
+    });
+
+    it('surfaces standout attributes as pros for an adult player', () => {
+        const star = { ...generateRandomPlayer(2, 25, 25), position: 'ST' };
+        star.attributes = { ...star.attributes, shooting: 95, pace: 95 };
+        const { pros, note } = deriveProsAndCons(star);
+        expect(note).toBeUndefined();
+        expect(pros).toContain('Clinical Finisher');
+    });
+
+    it('gates hidden-attribute pros/cons behind scoutedLevel like the rest of the modal', () => {
+        const unscouted = { ...generateRandomPlayer(3, 24, 24), scoutedLevel: 0, hidden: { workRate: 95, bigMatchMentality: 95, injurySusceptibility: 90, teamChemistry: 90, controversy: 5 } };
+        const { pros: hiddenPros, cons: hiddenCons } = deriveProsAndCons(unscouted);
+        expect(hiddenPros).not.toContain('Tireless Work Rate');
+        expect(hiddenCons).not.toContain('Injury Prone');
     });
 });

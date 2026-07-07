@@ -7,6 +7,7 @@ import League from './components/League';
 import PlayerModal from './components/PlayerModal';
 import PlayerCompareModal from './components/PlayerCompareModal';
 import Scouting from './components/Scouting';
+import Shortlist from './components/Shortlist';
 import Tactics from './components/Tactics';
 import Matchday from './components/Matchday';
 import Transfers from './components/Transfers';
@@ -32,6 +33,7 @@ import { evaluateBid, playerAcceptsMove, evaluateContractOffer, canLoanOut, loan
 import { createRecruitmentTarget, applyRecruitAction, applyProtectionAction, canRecruitExternally } from './logic/recruitment';
 import { computeWeeklyFinances, boardConfidenceDelta, stadiumExpansionCost, stadiumExpansionSeats } from './logic/economy';
 import { scoutRevealLevel, hasStaff, staffTraitBonus } from './logic/staff';
+import { progressScouting } from './logic/scouting';
 import { lineupSize, remapLineupForFormation } from './logic/lineup';
 import { previewYouthFixture, splitAcademyByAgeGroup } from './logic/youth';
 import { getDateForWeekAndDay } from './logic/dateUtils';
@@ -52,13 +54,13 @@ const GAME_MODES = {
 const COACH_MODE_VIEWS = ['dashboard', 'inbox', 'squad', 'league', 'tactics', 'training', 'matchday', 'analytics', 'settings'];
 const MANAGER_MODE_VIEWS = [
   'dashboard', 'inbox', 'squad', 'tactics', 'training', 'league', 'competitions', 'matchday',
-  'academy', 'youth-competitions', 'recruitment', 'scouting', 'transfers', 'contracts', 'staff',
+  'academy', 'youth-competitions', 'recruitment', 'scouting', 'shortlist', 'transfers', 'contracts', 'staff',
   'finances', 'facilities', 'analytics', 'legacy', 'settings'
 ];
 
 const ALL_VIEWS = [
   'dashboard', 'inbox', 'squad', 'league', 'tactics', 'training', 'matchday', 'analytics', 'settings',
-  'competitions', 'academy', 'youth-competitions', 'recruitment', 'scouting', 'transfers', 'contracts',
+  'competitions', 'academy', 'youth-competitions', 'recruitment', 'scouting', 'shortlist', 'transfers', 'contracts',
   'staff', 'finances', 'facilities', 'legacy'
 ];
 
@@ -657,6 +659,10 @@ function App() {
     setPlayerIdCounter(idCounter);
     setClub(nextClub);
     setWorld(nextWorld);
+    // Scouting accuracy is purely time-based - another week watched is
+    // another week sharper, at no cost.
+    setScoutReports(prev => progressScouting(prev));
+    setTransferTargets(prev => progressScouting(prev));
   }, [club, world, week, season, playerIdCounter, settings, schedule, generateSchedule]);
 
   const advanceDay = () => {
@@ -1002,10 +1008,15 @@ function App() {
     };
   };
 
+  const MAX_TRACKED_SCOUT_REPORTS = 16;
+
   const generateScoutReports = () => {
-    const academyBiasCount = settings.youthFocus ? 3 : 1;
+    const capacity = Math.max(0, MAX_TRACKED_SCOUT_REPORTS - scoutReports.length);
+    if (capacity === 0) return;
+    const count = Math.min(4, capacity);
+    const academyBiasCount = settings.youthFocus ? Math.min(3, count) : Math.min(1, count);
     const reveal = scoutRevealLevel(club);
-    const reports = Array.from({ length: 4 }, (_, index) => {
+    const newReports = Array.from({ length: count }, (_, index) => {
       const player = generateRandomPlayer(playerIdCounter + index, 15, 22, index < academyBiasCount, { scoutedLevel: reveal });
       return {
         ...player,
@@ -1014,8 +1025,15 @@ function App() {
         watched: 1
       };
     });
-    setPlayerIdCounter(prev => prev + reports.length);
-    setScoutReports(reports);
+    setPlayerIdCounter(prev => prev + newReports.length);
+    setScoutReports(prev => [...prev, ...newReports]);
+  };
+
+  // Removes a player from consideration entirely - "say no" - independent of
+  // the academy poaching system, which tracks its own separate target list.
+  const dismissScoutedPlayer = (playerId) => {
+    setScoutReports(prev => prev.filter(p => p.id !== playerId));
+    setTransferTargets(prev => prev.filter(p => p.id !== playerId));
   };
 
   const handleAdvanceDay = () => {
@@ -1646,7 +1664,8 @@ function App() {
         )}
         {view === 'league' && <League schedule={schedule} clubName={club.name} currentWeek={week} leagueName={LEAGUE_TIERS[world.playerTier - 1].name} />}
         {view === 'competitions' && <Competitions world={world} clubName={club.name} />}
-        {view === 'scouting' && <Scouting reports={scoutReports} onGenerateReports={generateScoutReports} onShortlist={addScoutTarget} transferTargets={transferTargets} />}
+        {view === 'scouting' && <Scouting reports={scoutReports} onGenerateReports={generateScoutReports} onShortlist={addScoutTarget} onDismiss={dismissScoutedPlayer} transferTargets={transferTargets} />}
+        {view === 'shortlist' && <Shortlist targets={transferTargets} balance={club.balance} week={week} onBid={bidOnTarget} onDismiss={dismissScoutedPlayer} />}
         {view === 'tactics' && <Tactics club={club} dna={club.dna} squad={club.squad} tactics={club.tactics || DEFAULT_TACTICS} opponent={upcomingOpponentClub} onChange={updateTactics} onDnaChange={updateDna} onPlayerClick={setSelectedPlayer} />}
         {view === 'training' && (
           <Training
@@ -1660,11 +1679,8 @@ function App() {
         {view === 'transfers' && (
           <Transfers
             club={club}
-            targets={transferTargets}
             balance={club.balance}
             week={week}
-            onBid={bidOnTarget}
-            onScout={generateScoutReports}
             incomingOffers={world.incomingOffers || []}
             onRespondOffer={respondToOffer}
             transferList={club.transferList || []}
