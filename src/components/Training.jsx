@@ -1,0 +1,87 @@
+import React from 'react';
+
+const FOCUS_OPTIONS = [
+    { value: '', label: 'Balanced' },
+    { value: 'pace', label: 'Pace' },
+    { value: 'shooting', label: 'Shooting' },
+    { value: 'passing', label: 'Passing' },
+    { value: 'dribbling', label: 'Dribbling' },
+    { value: 'defending', label: 'Defending' },
+    { value: 'physical', label: 'Physical' },
+    { value: 'mentality', label: 'Mentality' },
+    { value: 'goalkeeping', label: 'Goalkeeping' }
+];
+
+const Training = ({ club, onSetFocus, onSetMentor, mentors }) => {
+    const trainees = [...club.academy, ...club.squad.filter(p => p.age <= 23)];
+    const seniorLeaders = club.squad.filter(p => (p.personality?.leadership ?? 0) >= 13 && p.age >= 28);
+    const mentorOptions = [...(mentors || []), ...seniorLeaders.map(p => ({ id: `player-${p.id}`, name: `${p.name} (senior player)` }))];
+
+    return (
+        <div>
+            <h2 style={{ marginBottom: '8px' }}>Training Centre</h2>
+            <p style={{ color: 'var(--text-secondary)', marginBottom: '24px' }}>
+                Individual development plans: a focus attribute speeds up targeted growth; mentors boost growth and loyalty.
+                Injured players do not train.
+            </p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Player</th>
+                        <th>Age</th>
+                        <th>OVR → POT</th>
+                        <th>Condition</th>
+                        <th>Individual Focus</th>
+                        <th>Mentor</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {trainees.map(p => (
+                        <tr key={p.id}>
+                            <td>
+                                <div style={{ fontWeight: 700 }}>{p.name}</div>
+                                <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                                    {p.position} • Work rate: {p.hidden?.workRate >= 70 ? 'High' : p.hidden?.workRate >= 40 ? 'Average' : 'Low'}
+                                    {p.development?.lastMatchRating ? ` • Last youth rating: ${p.development.lastMatchRating}` : ''}
+                                </div>
+                            </td>
+                            <td>{p.age}</td>
+                            <td style={{ fontWeight: 700 }}>{p.skill} <span style={{ color: 'var(--accent-color)' }}>→ {p.dynamicPotential ?? p.potential}</span></td>
+                            <td>
+                                {p.injury && p.injury.weeksOut > 0
+                                    ? <span style={{ color: 'var(--danger-color)', fontSize: '0.75rem', fontWeight: 700 }}>🤕 {p.injury.type} ({p.injury.weeksOut}w)</span>
+                                    : <span style={{ fontSize: '0.75rem', color: (p.fitness ?? 100) < 60 ? 'var(--danger-color)' : 'var(--success-color)' }}>Fitness {p.fitness ?? 100}%</span>}
+                            </td>
+                            <td>
+                                <select
+                                    className="text-input"
+                                    style={{ padding: '6px 10px', maxWidth: '160px' }}
+                                    value={p.trainingFocus || ''}
+                                    onChange={e => onSetFocus(p.id, e.target.value || null)}
+                                >
+                                    {FOCUS_OPTIONS.filter(o => o.value !== 'goalkeeping' || p.position === 'GK').map(o => (
+                                        <option key={o.value} value={o.value}>{o.label}</option>
+                                    ))}
+                                </select>
+                            </td>
+                            <td>
+                                <select
+                                    className="text-input"
+                                    style={{ padding: '6px 10px', maxWidth: '200px' }}
+                                    value={p.mentorId || ''}
+                                    onChange={e => onSetMentor(p.id, e.target.value || null)}
+                                >
+                                    <option value="">No mentor</option>
+                                    {mentorOptions.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+                                </select>
+                            </td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+    );
+};
+
+export default Training;

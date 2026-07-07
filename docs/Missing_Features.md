@@ -1,6 +1,8 @@
 # Missing Features
 
-This document compares the current React/Vite MVP against every Markdown file in `docs/`.
+This document compares the current React/Vite app against every Markdown file in `docs/`.
+
+**Status: all 35 feature areas now have a working (MVP-level) implementation.** The sections below describe what was built and what depth is still missing versus the full GDD vision.
 
 Docs reviewed:
 
@@ -11,626 +13,201 @@ Docs reviewed:
 - `docs/# Youth Matches & Competitions.md` (actual filename includes a soccer-ball emoji)
 - `docs/# Talent Poaching & Recruitment.md` (actual filename includes a soccer-ball emoji)
 
-Current implemented baseline:
-
-- Single client-only React app with local saves.
-- One 18-team senior league schedule with standings and match results.
-- Basic player generation, attributes, potential, story text, contracts, and season stats.
-- Basic match simulation from best-eleven average strength.
-- Basic academy list, random youth intake, player development, and promotion.
-- Basic scouting reports, shortlist, and direct signing.
-- Basic facilities upgrades, club balance, wages, ticket income, and fixed sponsorship income.
-- Basic tactics screen with only `attackingStyle` and `academyFocus` sliders.
-- Basic dashboard, calendar, matchday, analytics, and settings screens.
+Key modules:
 
-## 1. Game Modes
+- `src/logic/constants.js` — formations, styles, difficulties, DNA types, academy levels, competitions, windows
+- `src/logic/player.js` — full player model (extended attributes, personality, hidden attributes, stories, agents)
+- `src/logic/match.js` — minute-based match engine with events, cards, injuries, momentum, xG, ratings
+- `src/logic/league.js` — four-tier pyramid, promotion/relegation, cups, continental football, AI clubs
+- `src/logic/youth.js` — age-group teams, youth leagues/cups, development ratings, awards
+- `src/logic/engine.js` — weekly tick and season rollover orchestration, save migration
+- `src/logic/{economy,transfers,recruitment,events,staff,legacy,rng}.js` — the remaining systems
 
-Missing:
+## 1. Game Modes — IMPLEMENTED
 
-- Manager Mode.
-- Complete mode-specific feature gating, tutorials, difficulty, and progression beyond Coach Mode.
+- Dynasty, Manager, Coach, and Founder modes with view gating per mode.
+- Five difficulty levels chosen at save creation (see #26).
+- Still missing: mode-specific tutorials.
 
-Current state:
+## 2. Weekly Gameplay Loop — IMPLEMENTED
 
-- New saves allow club name, manager name, stadium name, starting budget, academy focus, and attacking style.
-- New saves can choose Coach Mode, which limits navigation to coach-scope screens.
-- The existing full MVP remains available through Dynasty Mode.
-- New saves can choose Founder Mode, which starts in League Two with $0 balance, Level 1 facilities, a 2,500-seat stadium, no honors/history, low reputation/prestige, and hardcore economy/facility costs.
+- Individual development sessions (training focus) and mentor assignments (Training screen).
+- Injury and recovery management (weekly healing, sports scientist speeds recovery).
+- Press conferences, contract negotiations, sponsor meetings, family/welfare conversations (Inbox).
+- Youth fixtures simulate weekly; full weekly report (development, finance, transfers, injuries, youth, alerts).
+- Still missing: a dedicated trial-invitation flow for senior signings (youth trials exist in Recruitment).
 
-## 2. Weekly Gameplay Loop
+## 3. League Universe And Competitions — IMPLEMENTED
 
-Missing:
+- Four-tier pyramid (Premier Division, Championship, League One, League Two) with 3-up/3-down promotion and relegation.
+- National Cup (32 teams) and League Cup (16 teams) knockout brackets with per-round prize money.
+- Champions/Europa/Conference League qualification from Premier Division finishing position, with group + knockout campaign.
+- League prize money by final position; trophy history in Legacy.
+- Still missing: Super Cup; interactive cup matchdays (ties auto-simulate on cup weeks using your tactics).
 
-- Individual development sessions.
-- Mentor assignments.
-- Injury and recovery management.
-- Full training schedule planning.
-- Trial invitation workflow.
-- Press conferences.
-- Contract negotiations.
-- Sponsor meetings.
-- Family conversations.
-- Youth fixtures.
-- Full weekly reports with development, finance, transfers, and injury summaries.
+## 4. Youth Teams And Youth Competitions — IMPLEMENTED
 
-Current state:
+- U13/U15/U17/U19/U21 age groups derived from player age, each with its own league table (8-team round robin).
+- National Youth Cup, Elite Academy Cup (Academy Level 3+), Youth Champions League (Prestige 70+).
+- Per-match development ratings, tactical and mental growth grades, youth goals/appearances.
+- Season-end awards: Best Prospect, Most Improved, Academy Star, Academy Player of the Year, First Team Ready Award.
+- Still missing: manual youth-match tactics/lineups; per-match youth simulation modes (instant only).
 
-- The app tracks `day`, `week`, and `season`.
-- Monday through Sunday now have named focus areas and routed dashboard activities.
-- The sidebar shows the current day focus and summary.
-- Advancing days only gates senior match timing and triggers weekly economy/development on day 7.
+## 5. Academy DNA — IMPLEMENTED
 
-## 3. League Universe And Competitions
+- Six DNA types (Technique, Pace, Mentality, Creativity, Athleticism, Goalkeeping) selectable at save creation and on the Tactics screen.
+- DNA biases intake archetype attributes and gives formation/style synergy hints.
+- Still missing: multi-strand DNA at high academy levels; DNA-driven media reputation lines.
 
-Missing:
+## 6. Youth Academy Structure — IMPLEMENTED
 
-- Four-tier professional pyramid: Premier Division, Championship, League One, League Two.
-- Promotion and relegation.
-- Champions League, Europa League, and Conference League.
-- National Cup, League Cup, and Super Cup.
-- Prize money, qualifiers, cup draws, knockout brackets, groups, and trophy history.
+- U13 shows A–F grades only; U15 reveals potential as a range; U17+ shows full values.
+- U17+ loans, mentoring, and specialist training; U19 professional contracts; promotion gated on age 17+, pro contract, and 45+ rating.
 
-Current state:
+## 7. Player Attribute Model — IMPLEMENTED
 
-- One 18-team double round-robin league with 34 matchweeks.
-- No cup or continental competition layer.
+- Extended attributes: Ball Control, Crossing, Stamina, Strength, Agility, Decisions, Concentration, Bravery, Teamwork.
+- Grouped Technical/Physical/Mental/Goalkeeping views in the player modal with the documented 1–20 display scale (engine stays 1–99 internally).
 
-## 4. Youth Teams And Youth Competitions
+## 8. Personality System — IMPLEMENTED
 
-Missing:
+- Professionalism, Ambition, Loyalty, Discipline, Leadership, Composure (1–20).
+- Affects training growth, wage demands, contract acceptance, card risk, event frequency, and free-agent retention.
 
-- Separate U13, U15, U17, U19, and U21/reserve teams.
-- Age-group rosters and eligibility.
-- U13 regional league.
-- U15 regional league.
-- U17 regional league.
-- U19 national championship.
-- U21 reserve league.
-- National Youth Cup.
-- Elite Academy Cup.
-- Youth Champions League.
-- Youth league tables, fixtures, tactical setups, staff, stats, and awards.
-- Youth match simulation modes: instant result, highlights, full match.
-- Match development ratings per youth player.
-- Tactical growth grades and mental growth grades from youth matches.
-- Youth awards such as Best Prospect, Most Improved, Academy Star, Academy Player of the Year, and First Team Ready Award.
+## 9. Hidden Attributes — IMPLEMENTED
 
-Current state:
+- Work Rate, Big Match Mentality, Injury Susceptibility, Team Chemistry; hidden dynamic potential.
+- Revealed progressively by scout/analyst staff skill (scouting levels 0–3).
 
-- All academy players are stored in one flat `academy` array.
-- There are no youth fixtures or youth competitions.
+## 10. Dynamic Potential Depth — IMPLEMENTED
 
-## 5. Academy DNA
+- Potential rises/falls weekly from facilities, professionalism, and morale; late-developer spikes.
+- Outcome tiers (World Class → Failed Talent Risk) shown on player profiles; story/life events move potential.
 
-Missing:
+## 11. School And Private Life — IMPLEMENTED
 
-- DNA types: Technique, Pace, Mentality, Creativity, Athleticism, Goalkeeping.
-- DNA-based player archetype production.
-- DNA evolution over many seasons based on coaching decisions and transfer philosophy.
-- DNA influence on recruitment and development fit.
-- Multiple DNA strands at higher academy levels.
-- Club reputation such as "the club that produces Europe's finest midfielders."
+- Homesickness, failing academics (study leave/tutor), social media controversy, family disputes, burnout.
+- Response options: psychologist, mentor/family contact, discipline, meetings — each with different effects.
 
-Current state:
+## 12. Wonderkid Story Engine — IMPLEMENTED
 
-- Club DNA only includes numeric `academyFocus` and `attackingStyle`.
-- `academyFocus` increases academy growth chance.
-- `attackingStyle` affects match chance conversion.
+- Six archetypes (Son of a Legend, Refugee, Street Footballer, Village Prodigy, Late Developer, Sibling of a Pro) with mechanical effects and ongoing generated story events logged per player.
 
-## 6. Youth Academy Structure
+## 13. Golden Generation System — IMPLEMENTED
 
-Missing:
+- Every intake classified golden/strong/standard with media coverage, prestige bonuses, and legacy entries for golden cohorts.
+- Still missing: explicit "golden generation wars" rival-scout event chain (regular poaching still applies).
 
-- U13 partial-visibility attributes with A-F grades.
-- U15 potential reveal and personality activation.
-- U17 mentoring, loan deals, and specialist training.
-- U19 professional contracts, B-team integration, and first-team readiness.
-- Age-stage progression rules.
-- Player visibility rules by age group.
+## 14. Talent Recruitment And Poaching — IMPLEMENTED
 
-Current state:
+- External recruitment unlocks at Academy Level 3.
+- Actions: observe, contact family, invite to trial, facility tour, meet agent, offer scholarship — driving a hidden interest score built from prestige, academy level, pathway, distance, DNA fit, family, and agent factors.
+- Rival clubs enter recruitment battles and can steal targets; escalating alerts (interest → battle → threat → critical).
+- Academy raids by big clubs with training + development compensation and retained sell-on; illegal approaches produce fines.
+- Elite Academy Status at Prestige 90+: self-applications and 50% cheaper actions.
 
-- Academy players are generated from ages 14-16 and always show full rating, potential, and attributes.
-- Promotion is available directly from the academy list without readiness or contract rules.
+## 15. Anti-Poaching Protection — IMPLEMENTED
 
-## 7. Player Attribute Model
+- Loyalty Programme, Family Support, Academy Promises, Mentor Assignment raising a Homegrown Attachment score that resists poaching.
+- Still missing: promise-deadline tracking with trust damage on broken promises (promises currently only raise attachment).
 
-Missing:
+## 16. Player Decisions And Transfer Motivation — IMPLEMENTED
 
-- The documented 1-20 attribute scale.
-- Technical attributes: Ball Control and Crossing.
-- Physical attributes: Stamina, Strength, and Agility as separate values.
-- Mental attributes: Decision-making, Concentration, Bravery, and Teamwork as separate values.
-- Category-specific views and development rules.
+- Decision profiles (ambitious, loyal, professional, financial) and career goals drive whether players accept transfers and contracts.
+- Players can reject a move even after a fee is agreed.
 
-Current state:
+## 17. Formations And Tactics — IMPLEMENTED
 
-- Players use a 1-99 scale.
-- Attributes are `pace`, `shooting`, `passing`, `dribbling`, `defending`, `physical`, `goalkeeping`, and `mentality`.
+- All ten documented formations with counter relationships; six playing styles; five tactical sliders (Pressing Height, Team Width, Tempo, Pass Risk, Defensive Line); pre-match team talks.
+- Formation-aware lineup selection with out-of-position penalties; DNA synergy indicators.
+- Still missing: per-player role assignments, set-piece prep, custom formation editor.
 
-## 8. Personality System
+## 18. Match Engine And Matchday Presentation — IMPLEMENTED
 
-Missing:
+- Minute-based simulation: goals with assists, big chances, yellow/red cards, injuries, per-player ratings, clean sheets.
+- Match report with event timeline, possession/shots/on-target/xG stat bars, 15-minute momentum chart, man of the match.
+- Still missing: 2D live pitch view, in-match substitutions/tactic changes, half-time team talks.
 
-- Professionalism.
-- Ambition.
-- Loyalty.
-- Discipline.
-- Leadership.
-- Composure.
-- Personality impact on training, match performance, contracts, discipline, morale, transfer requests, captaincy, and pressure moments.
+## 19. Transfer Market — IMPLEMENTED
 
-Current state:
+- Summer (weeks 1–5) and winter (weeks 17–20) windows; bids with accept/counter/reject negotiation; personal-terms acceptance.
+- Transfer listing, incoming AI offers (with sell-on clauses), sales, loans for 17+ academy players, market values.
 
-- Players have `happiness`, `form`, `fitness`, and a contract goal string.
-- No personality trait model exists.
+## 20. Agent System — IMPLEMENTED
 
-## 9. Hidden Attributes
+- Every 16+ player has an agent with aggression and fees; aggressive agents can block renewals; unsolicited agent proposals push players at you.
 
-Missing:
+## 21. Economy System — IMPLEMENTED
 
-- Work Rate.
-- Big Match Mentality.
-- Injury Susceptibility.
-- Development Ceiling as a hidden value.
-- Team Chemistry.
-- Scout ability gates for revealing hidden attributes.
-- Discovery uncertainty and risk during scouting or signing.
+- Weekly balance sheet: tickets (attendance scales with reputation), merchandise, tier-based broadcast money, negotiable sponsorships, prize money, compensation.
+- Costs: player/academy/staff wages, stadium and facility maintenance, academy running costs, scouting network, debt interest.
+- Debt accrues at 0.5%/week when the balance goes negative; board alarm on high debt; stadium expansion over 8 weeks.
 
-Current state:
+## 22. Academy Infrastructure — IMPLEMENTED
 
-- Potential and dynamic potential are visible/stored directly.
-- No hidden attributes are modeled.
+- Five documented levels (Local Sports Pitch → Global Talent Centre) with capital costs, multi-week construction, and unlocks, separate from general club facilities.
 
-## 10. Dynamic Potential Depth
+## 23. Academy Prestige — IMPLEMENTED
 
-Missing:
+- Milestones at 50/70/90/100 (recruitment reach, Youth Champions League invite, Elite Status, global legacy).
+- Prestige moves with trophies, youth cups, golden generations, facility work, and Ballon d'Or winners; drives recruitment costs and self-applications.
 
-- Potential rising or falling from training quality, personality, environment, and life events.
-- Outcome tiers such as world class, international starter, solid professional, and failed talent.
-- Potential shocks, setbacks, and late-developer spikes.
-- Long-term potential story arcs.
+## 24. Staff — IMPLEMENTED
 
-Current state:
+- Hireable roles: recruiters, youth scouts, talent analysts, sports scientists, club psychologist, club-legend mentors, coaches.
+- Rotating job market; staff skills grow slowly; each role feeds a system (reveals, injuries, welfare, recruitment odds, growth).
 
-- `dynamicPotential` is initialized, but player development only improves attributes up to that cap.
-- Potential does not meaningfully fall, rise, or respond to events.
+## 25. Career And Reputation — IMPLEMENTED
 
-## 11. School And Private Life
+- Manager Reputation 0–100 driven by titles, promotion/relegation, homegrown debuts, and debt; per-season career history in Legacy.
+- Board confidence reacts to results, league position, and finances.
 
-Missing:
+## 26. Difficulty Settings — IMPLEMENTED
 
-- Academic performance.
-- Study leave.
-- Homesickness.
-- Social media controversy.
-- Family disputes over playing time or contracts.
-- Burnout and mental fatigue.
-- Club psychologist action.
-- Senior mentor action.
-- Personal manager meetings.
-- Disciplinary action.
-- Family contact.
+- Youth Coach, Academy Director, Dynasty Architect, Football Genius, and Legend Mode with growth/income/injury/AI/poaching modifiers.
+- Legend Mode ends the save when board confidence collapses.
 
-Current state:
+## 27. Legacy System And Endgame — IMPLEMENTED
 
-- No school, family, private-life, or disruption event systems exist.
+- Hall of Fame (retirements with career thresholds), club records (goals, apps, assists, clean sheets), trophy cabinet, Ballon d'Or winners, preserved golden intakes, season-by-season history, and a Legacy Score.
 
-## 12. Wonderkid Story Engine
+## 28. Analytics And Reporting — IMPLEMENTED
 
-Missing:
+- Weekly report: development gains, youth results, transfer activity, injury list, poaching alerts, finance summary.
+- Development trend mini-charts from youth match ratings.
 
-- Archetype-based player stories: Son of a Legend, Refugee, Street Footballer, Village Prodigy, Late Developer, Sibling of a Pro.
-- Story effects on pressure, resilience, loyalty, tactical adaptation, ambition, and development timing.
-- Generated career events that continue after intake.
-- Club legend story arcs.
+## 29. Injuries, Fitness, Morale, And Discipline — IMPLEMENTED
 
-Current state:
+- Match and burnout injuries with typed recovery timelines influenced by hidden susceptibility; medical staff accelerate healing.
+- Fitness drops with matches and recovers weekly; morale reacts to results, events, and conversations; cards bring suspensions.
 
-- Each player gets one simple static background sentence.
-- Stories do not affect mechanics.
+## 30. Contracts — IMPLEMENTED
 
-## 13. Golden Generation System
+- Youth scholarships vs professional contracts (17+); negotiation with wage/years offers vs personality/agent-driven demands; agent fees and blocking; contract expiries at season end with loyalty-based retention.
 
-Missing:
+## 31. Loans And B-Team Integration — IMPLEMENTED
 
-- 8-15 year golden generation frequency.
-- Strong intake vs standard year vs golden generation classification.
-- Golden generation media coverage.
-- Prestige bonus from rare cohorts.
-- Legacy entries for exceptional intakes.
-- Golden generation wars with rival scouts and recruitment pressure.
+- 17+ academy players can be loaned to lower-tier clubs (+40% development, returns at season end).
+- Still missing: a distinct B-team/reserve matchday separate from the U21 league; temporary first-team call-ups.
 
-Current state:
+## 32. Media, Notifications, And Events — IMPLEMENTED
 
-- A fixed-size academy intake is generated at season rollover.
-- There is no rare cohort classification or media/recruitment event layer.
+- Inbox with media stories, press conferences (with answer choices), poaching/recruitment alerts, golden generation announcements, board messages, cup results, and player life events.
 
-## 14. Talent Recruitment And Poaching
+## 33. AI Clubs And Opponent Squads — IMPLEMENTED
 
-Missing:
+- 71 persistent AI clubs across four tiers with strength, prestige, tactical profiles, and transfer aggression.
+- AI strengths drift season to season; AI clubs bid for your players and poach your academy.
+- Still missing: fully persistent AI squads (opponent elevens are generated per match around the club's persistent strength).
 
-- Academy Level 3 unlock for external academy recruitment.
-- U13-U15 trial sessions, family meetings, scholarship offers, and showcase tournaments.
-- U16-U19 youth transfers, academy competition recruitment, and agent-brokered deals.
-- Recruitment department with recruiters, youth scouts, and talent analysts.
-- Discovery, monitoring, contact, recruitment battle, and decision workflow.
-- Per-club hidden Interest Score.
-- Interest factors: prestige, academy prestige, playing pathway, distance from home, friendships, facilities, DNA fit, family preference, and agent influence.
-- Active poaching actions: observe player, contact family, invite to trial, offer scholarship, facility tour, meet agent.
-- Rival clubs poaching the player's academy prospects.
-- Academy raids by large clubs.
-- Recruitment alerts: scout interest, recruitment battle, transfer threat, critical alert.
-- Compensation for lost academy players: training compensation, development compensation, sell-on clauses.
-- Elite Academy Status at Prestige 90+ with self-applications and lower recruitment costs.
+## 34. UI And UX Screens — IMPLEMENTED
 
-Current state:
+- New screens: Inbox, Training Centre, Contracts, Staff, Recruitment & Poaching, Youth Competitions, Cups & Europe, Finances, Legacy & History.
+- Grouped sidebar navigation with unread-inbox badge; difficulty/DNA/mode selection at save creation.
 
-- Scouting generates random external players instantly.
-- Players can be shortlisted and signed directly if the club has enough balance.
-- No rival academy ownership, competition, family, agent, or interest system exists.
+## 35. Technical And Test Coverage — IMPLEMENTED
 
-## 15. Anti-Poaching Protection
-
-Missing:
-
-- Loyalty Programme.
-- Family Support.
-- Academy Promises.
-- Mentor Assignment.
-- Homegrown Attachment score.
-- Promise breaking and trust damage.
-- Wonderkid Protection Status.
-- Illegal approaches, investigations, fines, and reputation loss.
-
-Current state:
-
-- There is no poaching threat, so protection mechanics do not exist.
-
-## 16. Player Decisions And Transfer Motivation
-
-Missing:
-
-- Player decision profiles: ambitious, loyal, professional, financial.
-- Career goals such as Champions League football, first-team playing time, home proximity, financial security, and legacy at one club.
-- Player agency in accepting or rejecting offers.
-- Development-stall transfer requests.
-- Contract behavior driven by personality and career goals.
-
-Current state:
-
-- Transfer targets sign automatically when the user clicks sign and has enough budget.
-- Contract goals are static text and do not drive behavior.
-
-## 17. Formations And Tactics
-
-Missing:
-
-- Selectable formations: 4-3-3, 4-2-3-1, 4-4-2, 3-5-2, 5-3-2, 4-1-2-1-2 Diamond, 4-5-1, 4-3-1-2, 3-4-3, 4-2-2-2.
-- Custom formations unlocked at Manager Level 5+.
-- Formation counters and matchup effects.
-- Formation recommendations by Academy DNA.
-- Playing styles: Tiki-Taka, Gegenpressing, Possession Play, Counter-Attack, Direct Play, Defensive Block.
-- Tactical sliders: Pressing Height, Team Width, Tempo, Pass Risk, Defensive Line.
-- Player roles and positional fit.
-- Set-piece preparation.
-- Opponent analysis.
-- Dynamic tactical adjustments.
-
-Current state:
-
-- Tactics screen only exposes `attackingStyle` and `academyFocus`.
-- Match engine ignores formation, roles, width, tempo, defensive line, and player fit.
-
-## 18. Match Engine And Matchday Presentation
-
-Missing:
-
-- 2D live match view.
-- Live position heatmaps.
-- Real-time momentum indicator.
-- Swing events.
-- Possession zone visualisation.
-- Live statistics panel with shots, passes, duels, and xG.
-- Highlight-reel replays.
-- In-match formation changes.
-- Role adjustments.
-- Pressing instructions by zone.
-- Team talks.
-- Time-wasting.
-- All-out attack.
-- Half-time and in-game morale effects.
-- Substitutions, injuries, cards, assists, clean sheets, and detailed event logs.
-
-Current state:
-
-- Matchday is a single button that simulates a final score.
-- Match engine uses average best-eleven strength and attacking bias.
-- Only appearances and goals are updated for player stats.
-
-## 19. Transfer Market
-
-Missing:
-
-- Full transfer windows.
-- Negotiation stages.
-- Wage negotiation.
-- Contract renewals.
-- Loans.
-- Add-ons and sell-on clauses.
-- Player sales.
-- Incoming and outgoing offers.
-- Market values.
-- Clubs competing for the same target.
-- Career-goal based transfer acceptance.
-
-Current state:
-
-- The player can buy generated targets for a fixed asking price.
-- There is no selling, loaning, negotiation, or window timing.
-
-## 20. Agent System
-
-Missing:
-
-- Agents for players.
-- Wage increase demands.
-- Contract renewal blocking.
-- Transfer demands.
-- Unsolicited player offers.
-- Multi-club agent relationships.
-- Agent pressure in youth recruitment.
-
-Current state:
-
-- No agent data or interactions exist.
-
-## 21. Economy System
-
-Missing:
-
-- Merchandise income.
-- Broadcast and TV rights.
-- Commercial sponsorship negotiation.
-- Prize money from competitions.
-- Transfer sales and add-ons.
-- Stadium expansion and maintenance.
-- Scouting network costs.
-- Training equipment costs.
-- Academy infrastructure upgrade timing and capital requirements.
-- Debt, financial mismanagement, and financial difficulty settings.
-
-Current state:
-
-- Weekly economy is fixed ticket income plus fixed sponsorship minus wages.
-- Facilities upgrades are instant and cost `currentLevel * 75000`.
-
-## 22. Academy Infrastructure
-
-Missing:
-
-- Documented academy levels and names: Local Sports Pitch, Training Centre, Elite Academy, World-Class Centre, Global Talent Centre.
-- Unlocks by academy level: scouts, sports scientist, video analysis, international scouting, performance lab, global pipeline.
-- Upgrade time and large capital cost bands.
-- Recruitment reach and self-sustaining prestige from infrastructure.
-- Dedicated academy infrastructure separate from general club facilities.
-
-Current state:
-
-- Facilities are Training Ground, Youth Campus, Medical Center, and Data Hub.
-- Each can be upgraded instantly from Level 1 to Level 5.
-
-## 23. Academy Prestige
-
-Missing:
-
-- Prestige milestones at 50+, 70+, 90+, and 100.
-- Prestige changes from titles, senior internationals, academy player sales, club legends, and Ballon d'Or winners.
-- Prestige impact on recruitment reach, sponsor investment, self-applications, and global legacy status.
-- Academy Prestige Wars.
-
-Current state:
-
-- Club has a `prestige` value.
-- Facility upgrades add small prestige increments.
-- Prestige does not drive recruitment, offers, sponsorship, or awards.
-
-## 24. Staff
-
-Missing:
-
-- Recruitment department staff: recruiters, youth scouts, talent analysts.
-- Sports scientists.
-- Club psychologist.
-- Mentors or club legends assigned to youth players.
-- Staff hiring, firing, skill growth, and impact modeling.
-
-Current state:
-
-- Club has static `headOfYouth` and `coach` staff entries with wage and skill.
-- Staff do not provide interactions beyond wage bill inclusion.
-
-## 25. Career And Reputation
-
-Missing:
-
-- Manager Reputation 0-100 as the main long-term success measure.
-- Reputation gains from titles, homegrown professionals, self-developed starters, internationals, and Ballon d'Or contenders.
-- Reputation losses from relegation, debt, sustained poor results, scandals, and dressing room breakdown.
-- No-sacking challenge consequences.
-- Manager level progression beyond a displayed number.
-
-Current state:
-
-- Club has `reputation` and `level`.
-- Match results can slightly change club reputation.
-- There is no career history or manager reputation system.
-
-## 26. Difficulty Settings
-
-Missing:
-
-- Youth Coach difficulty.
-- Academy Director difficulty.
-- Dynasty Architect difficulty.
-- Football Genius difficulty.
-- Legend Mode.
-- Difficulty-specific growth, finance, injury, transfer, AI, and tutorial rules.
-
-Current state:
-
-- Settings only include auto-advance after match, youth-first board policy, compact tables, and club name editing.
-
-## 27. Legacy System And Endgame
-
-Missing:
-
-- Hall of Fame.
-- Club records for goals, appearances, assists, and clean sheets.
-- Historic trophy cabinet.
-- Ballon d'Or winners.
-- Preserved best youth intakes.
-- Club Museum.
-- Manager legacy history.
-- Legacy Score after 100 seasons.
-- Permanent cumulative history across eras.
-- Club legends.
-- 100+ season endgame presentation.
-
-Current state:
-
-- Saves persist current state only.
-- Player season stats exist for appearances and goals, but there are no all-time records or historical archives.
-
-## 28. Analytics And Reporting
-
-Missing:
-
-- Weekly report screen.
-- Player development reports.
-- Financial reports by revenue/expenditure category.
-- Injury reports.
-- Transfer window reports.
-- Academy ranking and prestige reports.
-- Youth match reports.
-- Player development trend charts.
-
-Current state:
-
-- Analytics shows record, wage bill, average age, top scorer, and top potential indicators.
-
-## 29. Injuries, Fitness, Morale, And Discipline
-
-Missing:
-
-- Injury events and recovery timelines.
-- Injury susceptibility effects.
-- Fitness loss and recovery through training/match load.
-- Discipline incidents.
-- Burnout and fatigue.
-- Dressing room breakdowns.
-- Morale from team talks, playing time, form, and promises.
-
-Current state:
-
-- Players have `fitness`, `form`, and `happiness` values.
-- Fitness and happiness are not actively used.
-- Form changes slightly after first-team match results.
-
-## 30. Contracts
-
-Missing:
-
-- Youth scholarships.
-- Professional contract eligibility for U19 players.
-- Contract negotiations.
-- Wage demands based on personality, loyalty, and career goals.
-- Promises tied to contracts.
-- Renewal logic.
-- Agent-mediated negotiations.
-
-Current state:
-
-- Players are generated with wage, years, and a static goal.
-- Contracts are displayed but cannot be negotiated.
-
-## 31. Loans And B-Team Integration
-
-Missing:
-
-- U17 loan preparation.
-- U19 B-team integration.
-- U21/reserve bridge to senior football.
-- Loan updates.
-- First-team call-ups separate from permanent promotion.
-
-Current state:
-
-- Academy players can only be promoted permanently to the first-team squad.
-
-## 32. Media, Notifications, And Events
-
-Missing:
-
-- Media coverage.
-- Press conferences.
-- Recruitment warnings.
-- Golden generation announcements.
-- Wonderkid publicity.
-- Scandal and investigation events.
-- Family relocation and best-friend story events.
-- Agent pressure events.
-- Boyhood fan decisions.
-
-Current state:
-
-- The app only shows simple save and match result messages.
-
-## 33. AI Clubs And Opponent Squads
-
-Missing:
-
-- Persistent AI club squads.
-- AI academy systems.
-- AI transfer behavior.
-- AI recruitment and poaching behavior.
-- AI tactical profiles.
-- AI finances and prestige progression.
-
-Current state:
-
-- Opponent teams are names in the schedule.
-- Opponent match squads are generated temporarily at match time.
-
-## 34. UI And UX Screens
-
-Missing:
-
-- Dedicated finances navigation despite an unused `Finances.jsx` component.
-- Dedicated training center screen.
-- Dedicated contracts screen.
-- Dedicated staff screen.
-- Dedicated recruitment/poaching dashboard.
-- Dedicated youth competitions screen.
-- Dedicated legacy/history screen.
-- Dedicated difficulty/new-game mode selection.
-- Dedicated notifications/inbox screen.
-- Dedicated player development plan screen.
-
-Current state:
-
-- Sidebar includes Dashboard, Squad, Academy, League, Scouting, Tactics, Matchday, Transfers, Analytics, Facilities, and Settings.
-
-## 35. Technical And Test Coverage
-
-Missing:
-
-- Test suite.
-- Playwright config despite `@playwright/test` being installed.
-- Unit tests for player generation, match simulation, date offsets, economy, and save migration.
-- E2E smoke tests for starting/loading saves, advancing days, matchday, scouting, transfers, academy promotion, and facilities.
-- Deterministic random seed support for reproducible tests and simulations.
-
-Current state:
-
-- `npm run build` is the only reliable verification command.
+- Vitest unit suite (`npm test`): player generation/migration, match engine, dates, round-robin pairing, economy/debt, weekly tick, season rollover, a 3-season simulation, recruitment, transfers, contracts, youth rules.
+- Playwright e2e suite (`npm run test:e2e`): new-save flow, all screens render, matchday with report, weekly tick, scouting/shortlist.
+- Deterministic seedable RNG (`src/logic/rng.js`, `setSeed`) used across all game logic.
+- `npm run build` remains the production verification command.

@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
 
+import { DIFFICULTIES } from '../logic/constants';
+
 const modeLabels = {
     coach: 'Coach Mode',
     founder: 'Founder Mode',
-    dynasty: 'Dynasty Mode'
+    dynasty: 'Dynasty Mode',
+    manager: 'Manager Mode'
 };
 
-const Settings = ({ clubName, gameMode, settings, onClubNameChange, onSettingsChange }) => {
+const Settings = ({ clubName, gameMode, difficulty, settings, onClubNameChange, onSettingsChange }) => {
     const [draftName, setDraftName] = useState(clubName);
 
     const toggle = (key) => {
@@ -26,10 +29,17 @@ const Settings = ({ clubName, gameMode, settings, onClubNameChange, onSettingsCh
 
             <div className="card" style={{ maxWidth: '720px', marginBottom: '24px' }}>
                 <h3>Save Mode</h3>
-                <div className="control-row" style={{ marginBottom: 0 }}>
+                <div className="control-row">
                     <span>{modeLabels[gameMode] || 'Dynasty Mode'}</span>
                     {settings.hardcoreRules && <strong style={{ color: 'var(--danger-color)' }}>Hardcore Rules</strong>}
                 </div>
+                <div className="control-row" style={{ marginBottom: 0 }}>
+                    <span>Difficulty</span>
+                    <strong>{DIFFICULTIES[difficulty]?.name || 'Academy Director'}</strong>
+                </div>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', margin: '12px 0 0' }}>
+                    {DIFFICULTIES[difficulty]?.description || ''} Difficulty is fixed when a save is created.
+                </p>
             </div>
 
             <div className="card" style={{ maxWidth: '720px' }}>

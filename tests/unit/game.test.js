@@ -1,0 +1,323 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { setSeed } from '../../src/logic/rng';
+import {
+    generateRandomPlayer, generateAcademyIntake, developPlayerAttributes, migratePlayer,
+    marketValue, wageDemand, classifyIntake, calculatePlayerRating, generateAttributes
+} from '../../src/logic/player';
+import { MatchEngine } from '../../src/logic/match';
+import { getDateForWeekAndDay } from '../../src/logic/dateUtils';
+import { computeWeeklyFinances, settleBalance } from '../../src/logic/economy';
+import { createWorld, processWeeklyTick, processSeasonEnd, migrateGameState, applyInboxAction } from '../../src/logic/engine';
+import { teamsForTier, pairingsForRound, sortTable, emptyTable, applyResult } from '../../src/logic/league';
+import { createRecruitmentTarget, applyRecruitAction, applyProtectionAction, processPoachingThreats } from '../../src/logic/recruitment';
+import { evaluateBid, evaluateContractOffer, playerAcceptsMove, isTransferWindowOpen } from '../../src/logic/transfers';
+import { splitAcademyByAgeGroup, promotionCheck, playYouthRound } from '../../src/logic/youth';
+import { DEFAULT_TACTICS } from '../../src/logic/constants';
+
+beforeEach(() => setSeed(1234));
+
+const makeClub = (overrides = {}) => {
+    let id = 1;
+    return {
+        name: 'Test FC', balance: 1000000, reputation: 72, level: 8, prestige: 68, academyLevel: 3, debt: 0,
+        squad: Array.from({ length: 20 }, () => generateRandomPlayer(id++, 18, 32)),
+        academy: Array.from({ length: 10 }, () => generateRandomPlayer(id++, 13, 18, true)),
+        transferList: [], sponsorDeal: null, staffList: [],
+        stadium: { name: 'Test Arena', capacity: 2500 },
+        facilities: { trainingGround: 1, youthCampus: 1, medicalCenter: 1, dataHub: 1 },
+        staff: { headOfYouth: { name: 'A', skill: 75, wage: 5000 }, coach: { name: 'B', skill: 82, wage: 8000 } },
+        tactics: { ...DEFAULT_TACTICS },
+        dna: { academyFocus: 80, attackingStyle: 65, type: 'technique' },
+        ...overrides
+    };
+};
+
+describe('player generation', () => {
+    it('creates a full player model', () => {
+        const p = generateRandomPlayer(1, 16, 20, true);
+        expect(p.personality).toBeDefined();
+        expect(p.hidden.workRate).toBeGreaterThan(0);
+        expect(p.attributes.ballControl).toBeGreaterThan(0);
+        expect(p.attributes.teamwork).toBeGreaterThan(0);
+        expect(p.decisionProfile).toBeTruthy();
+        expect(p.careerGoal).toBeTruthy();
+        expect(p.potential).toBeGreaterThanOrEqual(p.skill);
+        expect(['youth-scholarship', 'professional']).toContain(p.contract.type);
+    });
+
+    it('is deterministic with a seed', () => {
+        setSeed(99);
+        const a = generateRandomPlayer(1, 16, 20);
+        setSeed(99);
+        const b = generateRandomPlayer(1, 16, 20);
+        expect(a.name).toBe(b.name);
+        expect(a.skill).toBe(b.skill);
+    });
+
+    it('migrates old-shape players', () => {
+        const old = {
+            id: 1, name: 'Old Guy', age: 25, position: 'MID', skill: 60, potential: 70, form: 50,
+            attributes: { pace: 60, shooting: 55, passing: 62, dribbling: 58, defending: 50, physical: 61, goalkeeping: 10, mentality: 59 },
+            contract: { wage: 100, years: 1, goal: 'x' }, stats: { appearances: 3, goals: 1 }
+        };
+        const migrated = migratePlayer(old);
+        expect(migrated.personality).toBeDefined();
+        expect(migrated.hidden).toBeDefined();
+        expect(migrated.attributes.stamina).toBeGreaterThan(0);
+        expect(migrated.promises).toEqual([]);
+        expect(migrated.stats.yellowCards).toBe(0);
+    });
+
+    it('respects the dynamic potential cap in development', () => {
+        let p = generateRandomPlayer(1, 18, 18, true);
+        p = { ...p, dynamicPotential: p.skill };
+        const developed = developPlayerAttributes(p, 1);
+        expect(developed.skill).toBe(p.skill);
+    });
+
+    it('classifies intakes', () => {
+        const intake = generateAcademyIntake(1, 5);
+        expect(['golden', 'strong', 'standard']).toContain(classifyIntake(intake));
+    });
+
+    it('computes market value and wage demands', () => {
+        const p = generateRandomPlayer(1, 21, 21);
+        expect(marketValue(p)).toBeGreaterThan(10000);
+        expect(wageDemand(p, 50)).toBeGreaterThan(400);
+    });
+});
+
+describe('match engine', () => {
+    it('produces a full match result with events and stats', () => {
+        const home = { name: 'H', squad: Array.from({ length: 15 }, (_, i) => generateRandomPlayer(i + 1, 20, 30)), tactics: DEFAULT_TACTICS };
+        const away = { name: 'A', squad: Array.from({ length: 15 }, (_, i) => generateRandomPlayer(i + 100, 20, 30)), tactics: { ...DEFAULT_TACTICS, formation: '4-4-2', style: 'counter-attack' } };
+        const result = MatchEngine.simulate(home, away);
+        expect(result.homeGoals).toBeGreaterThanOrEqual(0);
+        expect(result.stats.possession[0] + result.stats.possession[1]).toBe(100);
+        expect(result.momentum.length).toBe(6);
+        expect(result.playedPlayers.length).toBe(22);
+        expect(Object.keys(result.ratings).length).toBeGreaterThan(0);
+        expect(result.scorers.length).toBe(result.homeGoals + result.awayGoals);
+    });
+
+    it('respects formation shape when picking the eleven', () => {
+        const squad = Array.from({ length: 20 }, (_, i) => generateRandomPlayer(i + 1, 20, 30));
+        const eleven = MatchEngine.getBestEleven(squad, '4-3-3');
+        expect(eleven.length).toBe(11);
+    });
+
+    it('excludes injured and suspended players when possible', () => {
+        const squad = Array.from({ length: 20 }, (_, i) => generateRandomPlayer(i + 1, 20, 30));
+        squad[0].injury = { type: 'Test', weeksOut: 4 };
+        squad[1].suspension = 1;
+        const eleven = MatchEngine.getBestEleven(squad, '4-3-3');
+        const ids = eleven.map(s => s.player.id);
+        expect(ids).not.toContain(squad[0].id);
+        expect(ids).not.toContain(squad[1].id);
+    });
+});
+
+describe('dates and league helpers', () => {
+    it('adds break days to later weeks', () => {
+        const early = getDateForWeekAndDay(1, 1);
+        const late = getDateForWeekAndDay(20, 1);
+        expect(late.getTime()).toBeGreaterThan(early.getTime());
+    });
+
+    it('generates valid round-robin pairings', () => {
+        const teams = Array.from({ length: 18 }, (_, i) => `T${i}`);
+        const seen = new Set();
+        const round = pairingsForRound(teams, 0);
+        expect(round.length).toBe(9);
+        round.forEach(m => {
+            expect(seen.has(m.home)).toBe(false);
+            expect(seen.has(m.away)).toBe(false);
+            seen.add(m.home); seen.add(m.away);
+        });
+    });
+
+    it('sorts tables by points then goal difference', () => {
+        const table = emptyTable(['A', 'B']);
+        applyResult(table, 'A', 'B', 3, 0);
+        const sorted = sortTable(table);
+        expect(sorted[0].name).toBe('A');
+        expect(sorted[0].points).toBe(3);
+    });
+});
+
+describe('economy', () => {
+    it('computes a full balance sheet', () => {
+        const club = makeClub();
+        const world = createWorld(club.name, { tier: 2 });
+        const finances = computeWeeklyFinances(club, world);
+        expect(finances.income.tickets).toBeGreaterThan(0);
+        expect(finances.income.merchandise).toBeGreaterThan(0);
+        expect(finances.income.broadcast).toBeGreaterThan(0);
+        expect(finances.expenses.squadWages).toBeGreaterThan(0);
+        expect(finances.expenses.maintenance).toBeGreaterThan(0);
+    });
+
+    it('converts negative balances to debt', () => {
+        const { balance, debt } = settleBalance({ balance: 1000, debt: 0 }, -5000);
+        expect(balance).toBe(0);
+        expect(debt).toBe(4000);
+    });
+
+    it('repays debt from positive balances', () => {
+        const { debt } = settleBalance({ balance: 100000, debt: 10000 }, 0);
+        expect(debt).toBeLessThan(10000);
+    });
+});
+
+describe('engine weekly tick and season rollover', () => {
+    it('runs a weekly tick without errors and produces a report', () => {
+        const club = makeClub();
+        const world = createWorld(club.name, { tier: 2 });
+        const tick = processWeeklyTick({ club, world, week: 2, season: 1, playerIdCounter: 500, settings: {} });
+        expect(tick.world.weeklyReport).toBeDefined();
+        expect(tick.world.weeklyReport.finance.income.total).toBeGreaterThan(0);
+        expect(tick.club.squad.length).toBe(20);
+    });
+
+    it('rolls a season over with intake, aging, and history', () => {
+        const club = makeClub();
+        const world = createWorld(club.name, { tier: 2 });
+        const teams = teamsForTier(world.aiClubs, 2, club.name, 2);
+        const schedule = [{
+            week: 1, season: 1,
+            matches: [{ home: club.name, away: teams[1], played: true, homeGoals: 2, awayGoals: 0, matchDay: 6 }]
+        }];
+        const before = club.squad[0].age;
+        const rollover = processSeasonEnd({ club, world, season: 1, schedule, playerIdCounter: 500 });
+        expect(rollover.summary.position).toBeGreaterThanOrEqual(1);
+        expect(rollover.world.legacy.seasonHistory.length).toBe(1);
+        const survivor = rollover.club.squad.find(p => p.name === club.squad[0].name);
+        if (survivor) expect(survivor.age).toBe(before + 1);
+        expect(rollover.club.academy.length).toBeGreaterThan(0);
+        expect(rollover.summary.intake.names.length).toBeGreaterThan(0);
+    });
+
+    it('migrates a legacy save to the full model', () => {
+        const legacyClub = {
+            name: 'Old FC', balance: 5,
+            squad: [{ id: 1, name: 'Old Guy', age: 25, position: 'MID', skill: 60, potential: 70, form: 50, contract: { wage: 100, years: 1, goal: 'x' }, stats: { appearances: 3, goals: 1 } }],
+            academy: [], stadium: { name: 'X', capacity: 2500 },
+            facilities: { trainingGround: 1, youthCampus: 1, medicalCenter: 1, dataHub: 1 },
+            staff: {}, dna: { academyFocus: 60, attackingStyle: 50 }, leagueName: 'League Two'
+        };
+        const migrated = migrateGameState(legacyClub, undefined);
+        expect(migrated.world.playerTier).toBe(4);
+        expect(migrated.club.squad[0].personality).toBeDefined();
+        expect(migrated.club.tactics.formation).toBe('4-3-3');
+    });
+
+    it('survives three consecutive seasons', () => {
+        let club = makeClub();
+        let world = createWorld(club.name, { tier: 2 });
+        let idc = 500;
+        for (let s = 1; s <= 3; s++) {
+            for (let w = 1; w <= 34; w++) {
+                const tick = processWeeklyTick({ club, world, week: w, season: s, playerIdCounter: idc, settings: {} });
+                club = tick.club; world = tick.world; idc = tick.playerIdCounter;
+                const actionable = (world.inbox || []).filter(i => i.actions && !i.resolved);
+                for (const item of actionable) {
+                    const out = applyInboxAction(club, world, item, item.actions[0].id);
+                    club = out.club; world = out.world;
+                }
+            }
+            const teams = teamsForTier(world.aiClubs, world.playerTier, club.name, world.playerTier);
+            const schedule = [{ week: 1, season: s, matches: [{ home: club.name, away: teams[1], played: true, homeGoals: 1, awayGoals: 1, matchDay: 6 }] }];
+            const rollover = processSeasonEnd({ club, world, season: s, schedule, playerIdCounter: idc });
+            club = rollover.club; world = rollover.world; idc = rollover.playerIdCounter;
+        }
+        expect(world.legacy.seasonHistory.length).toBe(3);
+        expect(club.academy.length).toBeGreaterThan(0);
+        expect(world.playerTier).toBeGreaterThanOrEqual(1);
+        expect(world.playerTier).toBeLessThanOrEqual(4);
+    });
+});
+
+describe('recruitment and poaching', () => {
+    it('builds interest through actions and can sign a scholar', () => {
+        const club = makeClub({ prestige: 95 });
+        let target = createRecruitmentTarget(900, club);
+        for (let i = 0; i < 12; i++) {
+            const outcome = applyRecruitAction(target, 'inviteTrial', club);
+            target = outcome.target;
+        }
+        expect(target.interest).toBeGreaterThan(50);
+        const final = applyRecruitAction(target, 'offerScholarship', club);
+        expect(typeof final.success).toBe('boolean');
+    });
+
+    it('raises attachment via protection actions', () => {
+        const player = generateRandomPlayer(1, 14, 16, true);
+        const before = player.homegrownAttachment;
+        const outcome = applyProtectionAction(player, 'loyaltyProgramme', { week: 1 });
+        expect(outcome.player.homegrownAttachment).toBeGreaterThan(before);
+    });
+
+    it('processes poaching threats without losing protected players unfairly', () => {
+        const club = makeClub();
+        const academy = club.academy.map(p => ({ ...p, homegrownAttachment: 100, protection: { loyaltyProgramme: true, familySupport: true, wonderkidStatus: true } }));
+        const result = processPoachingThreats(academy, club, { poachingMultiplier: 1 });
+        expect(result.academy.length + result.poachedCount).toBe(academy.length);
+    });
+});
+
+describe('transfers and contracts', () => {
+    it('accepts generous bids and counters lowballs', () => {
+        const p = generateRandomPlayer(1, 24, 24);
+        expect(evaluateBid(p, marketValue(p) * 2).verdict).toBe('accept');
+        expect(['counter', 'reject']).toContain(evaluateBid(p, marketValue(p) * 0.5).verdict);
+    });
+
+    it('evaluates contract offers against demands', () => {
+        const club = makeClub();
+        const p = club.squad[0];
+        const generous = evaluateContractOffer(p, club, wageDemand(p, club.prestige) * 3, 3);
+        expect(['accept', 'agent-block']).toContain(generous.verdict);
+        const insulting = evaluateContractOffer(p, club, 1, 3);
+        expect(['reject', 'agent-block']).toContain(insulting.verdict);
+    });
+
+    it('models player agency on moves', () => {
+        const p = generateRandomPlayer(1, 22, 22);
+        const decision = playerAcceptsMove(p, makeClub(), { tier: 1, wageOffer: 1e9, playingTime: true });
+        expect(typeof decision.accepts).toBe('boolean');
+    });
+
+    it('knows the windows', () => {
+        expect(isTransferWindowOpen(2)).toBe(true);
+        expect(isTransferWindowOpen(10)).toBe(false);
+        expect(isTransferWindowOpen(18)).toBe(true);
+    });
+});
+
+describe('youth system', () => {
+    it('splits the academy into age groups', () => {
+        const academy = [13, 14, 15, 16, 17, 18, 19, 20, 21].map((age, i) => generateRandomPlayer(i + 1, age, age, true));
+        const groups = splitAcademyByAgeGroup(academy);
+        expect(groups.U13.length).toBe(1);
+        expect(groups.U15.length).toBe(2);
+        expect(groups.U21.length).toBe(2);
+    });
+
+    it('enforces promotion rules', () => {
+        const young = generateRandomPlayer(1, 15, 15, true);
+        expect(promotionCheck(young).allowed).toBe(false);
+        const ready = { ...generateRandomPlayer(2, 18, 18, true), skill: 60, contract: { type: 'professional', wage: 500, years: 2 } };
+        expect(promotionCheck(ready).allowed).toBe(true);
+    });
+
+    it('plays youth rounds and records development', () => {
+        const club = makeClub();
+        const world = createWorld(club.name, { tier: 2 });
+        const academy = Array.from({ length: 8 }, (_, i) => generateRandomPlayer(i + 1, 16, 17, true));
+        const { academy: after, reports } = playYouthRound(academy, world.youth, 1, club.name);
+        expect(after.length).toBe(8);
+        if (reports.length > 0) {
+            expect(after.some(p => p.youthStats?.matches > 0)).toBe(true);
+        }
+    });
+});

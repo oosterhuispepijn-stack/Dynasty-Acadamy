@@ -1,0 +1,195 @@
+import { randInt, chance, pick } from './rng';
+import { generateRandomPlayer } from './player';
+import { poachingCompensation } from './transfers';
+import { staffSkill } from './staff';
+
+// ---------- Recruiting external youth talent (GDD #14) ----------
+
+export const RECRUIT_ACTIONS = {
+    observe: { name: 'Observe Player', cost: 500, interest: [1, 3], reveals: true },
+    contactFamily: { name: 'Contact Family', cost: 2000, interest: [3, 8] },
+    inviteTrial: { name: 'Invite to Trial', cost: 5000, interest: [5, 12] },
+    facilityTour: { name: 'Facility Tour', cost: 3000, interest: [4, 10], needsFacilities: true },
+    meetAgent: { name: 'Meet the Agent', cost: 8000, interest: [6, 14], needsAgent: true },
+    offerScholarship: { name: 'Offer Scholarship', cost: 15000, decisive: true }
+};
+
+export function eliteStatus(club) {
+    return (club.prestige || 0) >= 90;
+}
+
+export function canRecruitExternally(club) {
+    return (club.academyLevel || 1) >= 3;
+}
+
+// Interest starts from the structural factors in the GDD; actions move it.
+export function createRecruitmentTarget(id, club, options = {}) {
+    const player = generateRandomPlayer(id, options.minAge ?? 13, options.maxAge ?? 18, true, {
+        scoutedLevel: 0,
+        qualityBonus: options.qualityBonus ?? Math.floor(staffSkill(club, 'youthScout') / 25)
+    });
+    const distance = randInt(5, 400);
+    const factors = {
+        clubPrestige: (club.prestige || 50) / 5,
+        academyLevel: (club.academyLevel || 1) * 3,
+        pathway: randInt(0, 10),
+        distance: Math.max(0, 12 - distance / 40),
+        dnaFit: chance(0.4) ? 6 : 0,
+        familyPreference: randInt(-5, 8),
+        agentInfluence: player.agent ? randInt(-6, 4) : 0
+    };
+    const interest = Math.max(5, Math.min(60, Math.round(Object.values(factors).reduce((a, b) => a + b, 0))));
+    return {
+        player,
+        interest,
+        factors,
+        distanceKm: distance,
+        rivalBidder: null,
+        rivalInterest: 0,
+        actionsTaken: [],
+        currentClub: pick(['Local grassroots', 'Riverport Youth', 'Kings Academy', 'Northbridge U', 'Unattached', 'School team']),
+        status: 'monitoring' // monitoring -> battle -> signed/lost
+    };
+}
+
+export function applyRecruitAction(target, actionId, club) {
+    const action = RECRUIT_ACTIONS[actionId];
+    if (!action) return { target, message: 'Unknown action.' };
+    const discount = eliteStatus(club) ? 0.5 : 1;
+    const cost = Math.round(action.cost * discount);
+
+    if (actionId === 'offerScholarship') {
+        const threshold = 60 - staffSkill(club, 'recruiter') / 10;
+        const success = target.interest + randInt(-8, 8) >= threshold;
+        return {
+            target: { ...target, status: success ? 'signed' : 'monitoring', interest: success ? 100 : Math.max(5, target.interest - 10) },
+            cost,
+            success,
+            message: success
+                ? `${target.player.name} has accepted your scholarship offer!`
+                : `${target.player.name}'s family rejected the scholarship - build more interest first.`
+        };
+    }
+
+    const gain = randInt(action.interest[0], action.interest[1]) + Math.floor(staffSkill(club, 'recruiter') / 30);
+    const updated = {
+        ...target,
+        interest: Math.min(99, target.interest + gain),
+        actionsTaken: [...target.actionsTaken, actionId],
+        player: action.reveals ? { ...target.player, scoutedLevel: Math.min(3, target.player.scoutedLevel + 1) } : target.player
+    };
+    return { target: updated, cost, success: true, message: `${action.name}: interest +${gain} (now ${updated.interest}).` };
+}
+
+// Rival clubs escalate recruitment battles each week.
+export function progressRecruitmentBattles(targets) {
+    const alerts = [];
+    const updated = targets.map(target => {
+        if (target.status !== 'monitoring' && target.status !== 'battle') return target;
+        let next = { ...target };
+        if (!next.rivalBidder && chance(0.12)) {
+            next.rivalBidder = pick(['Capital City', 'Kings Athletic', 'Imperial FC', 'Riverport FC']);
+            next.rivalInterest = randInt(20, 45);
+            next.status = 'battle';
+            alerts.push({ level: 'battle', text: `Recruitment battle: ${next.rivalBidder} are now chasing ${next.player.name}.` });
+        } else if (next.rivalBidder) {
+            next.rivalInterest = Math.min(99, next.rivalInterest + randInt(2, 8));
+            if (next.rivalInterest >= 75 && chance(0.35)) {
+                next.status = 'lost';
+                alerts.push({ level: 'critical', text: `${next.player.name} has signed for ${next.rivalBidder}.` });
+            } else if (next.rivalInterest >= 55) {
+                alerts.push({ level: 'threat', text: `Transfer threat: ${next.rivalBidder} are close to signing ${next.player.name}.` });
+            }
+        }
+        // Interest decays if ignored.
+        if (chance(0.3)) next.interest = Math.max(5, next.interest - randInt(1, 3));
+        return next;
+    });
+    return { targets: updated, alerts };
+}
+
+// ---------- Protecting your own academy (GDD #14/#15) ----------
+
+export const PROTECTION_ACTIONS = {
+    loyaltyProgramme: { name: 'Loyalty Programme', cost: 10000, attachment: [8, 15] },
+    familySupport: { name: 'Family Support Package', cost: 6000, attachment: [5, 12] },
+    academyPromise: { name: 'Promise: First-Team Pathway', cost: 0, attachment: [10, 18], promise: true },
+    assignMentor: { name: 'Assign Mentor', cost: 0, attachment: [6, 10], needsMentor: true }
+};
+
+export function applyProtectionAction(player, actionId, context = {}) {
+    const action = PROTECTION_ACTIONS[actionId];
+    if (!action) return { player, message: 'Unknown action.' };
+    if (action.needsMentor && !context.hasMentor) {
+        return { player, cost: 0, success: false, message: 'You need a Club Legend Mentor on staff first.' };
+    }
+    const gain = randInt(action.attachment[0], action.attachment[1]);
+    const updated = {
+        ...player,
+        homegrownAttachment: Math.min(100, (player.homegrownAttachment || 50) + gain),
+        protection: {
+            ...player.protection,
+            loyaltyProgramme: player.protection?.loyaltyProgramme || actionId === 'loyaltyProgramme',
+            familySupport: player.protection?.familySupport || actionId === 'familySupport'
+        },
+        mentorId: actionId === 'assignMentor' ? (context.mentorId || 'club-mentor') : player.mentorId,
+        promises: action.promise
+            ? [...(player.promises || []), { type: 'first-team-pathway', madeWeek: context.week, deadlineSeasonWeek: 30, kept: null }]
+            : player.promises
+    };
+    return { player: updated, cost: action.cost, success: true, message: `${action.name}: attachment +${gain} (now ${updated.homegrownAttachment}).` };
+}
+
+// Weekly rival poaching pressure on your best prospects.
+export function processPoachingThreats(academy, club, options = {}) {
+    const multiplier = options.poachingMultiplier ?? 1;
+    const alerts = [];
+    let compensationIncome = 0;
+    const poached = [];
+
+    const updated = academy.map(player => {
+        const appeal = (player.potential - 60) + (player.skill - 40) / 2;
+        if (appeal < 5) return player;
+        const protection = (player.homegrownAttachment || 50)
+            + (player.protection?.loyaltyProgramme ? 10 : 0)
+            + (player.protection?.familySupport ? 8 : 0)
+            + (player.protection?.wonderkidStatus ? 15 : 0)
+            + (player.mentorId ? 6 : 0);
+        const threatChance = Math.max(0, (appeal - protection / 4) / 400) * multiplier;
+
+        if (chance(threatChance * 3)) {
+            const rival = pick(['Capital City', 'Kings Athletic', 'Imperial FC', 'Steelworks United', 'Royal Oak']);
+            if (chance(0.12) ) {
+                // Illegal approach - reported and fined (GDD #15).
+                compensationIncome += 25000;
+                alerts.push({ level: 'investigation', text: `${rival} made an illegal approach for ${player.name}. They were fined - you receive $25,000 and he stays.` });
+                return { ...player, homegrownAttachment: Math.min(100, (player.homegrownAttachment || 50) + 5) };
+            }
+            if (chance(threatChance) && protection < 70) {
+                const comp = poachingCompensation(player);
+                compensationIncome += comp.total;
+                poached.push(player.id);
+                alerts.push({
+                    level: 'critical',
+                    text: `ACADEMY RAID: ${rival} poached ${player.name}. Compensation: $${comp.total.toLocaleString()} (training + development, ${comp.sellOn}% sell-on retained).`
+                });
+                return player; // filtered out below
+            }
+            alerts.push({ level: protection < 50 ? 'threat' : 'interest', text: `${rival} scouts were spotted watching ${player.name}. Attachment: ${player.homegrownAttachment || 50}.` });
+        }
+        return player;
+    });
+
+    return {
+        academy: updated.filter(p => !poached.includes(p.id)),
+        alerts,
+        compensationIncome,
+        poachedCount: poached.length
+    };
+}
+
+// Elite academies receive self-applications (GDD #14/#23).
+export function maybeSelfApplication(club, playerIdCounter) {
+    if (!eliteStatus(club) || !chance(0.15)) return null;
+    return generateRandomPlayer(playerIdCounter, 14, 17, true, { qualityBonus: 6, scoutedLevel: 2 });
+}

@@ -1,4 +1,5 @@
 import React from 'react';
+import { ACADEMY_LEVELS, money } from '../logic/constants';
 
 const labels = {
     trainingGround: 'Training Ground',
@@ -14,10 +15,42 @@ const descriptions = {
     dataHub: 'Improves scouting and analysis quality.'
 };
 
-const Facilities = ({ facilities, balance, costMultiplier = 75000, onUpgrade }) => {
+const Facilities = ({ facilities, balance, costMultiplier = 75000, onUpgrade, academyLevel, academyUpgrade, onUpgradeAcademy }) => {
+    const currentAcademy = ACADEMY_LEVELS[(academyLevel || 1) - 1];
+    const nextAcademy = ACADEMY_LEVELS[academyLevel] || null;
+
     return (
         <div>
             <h2>Club Facilities</h2>
+
+            <div className="card" style={{ marginBottom: '32px', borderColor: 'var(--accent-color)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
+                    <div>
+                        <h3 style={{ margin: 0 }}>🎓 Academy Infrastructure — Level {academyLevel}: {currentAcademy.name}</h3>
+                        <p style={{ color: 'var(--text-secondary)', margin: '8px 0 0', fontSize: '0.85rem' }}>
+                            Current unlocks: {currentAcademy.unlocks}
+                        </p>
+                        {nextAcademy && (
+                            <p style={{ color: 'var(--text-secondary)', margin: '4px 0 0', fontSize: '0.85rem' }}>
+                                Next: <strong style={{ color: 'var(--text-color)' }}>{nextAcademy.name}</strong> — unlocks {nextAcademy.unlocks} ({money(nextAcademy.cost)}, {nextAcademy.upgradeWeeks} weeks of construction)
+                            </p>
+                        )}
+                    </div>
+                    {academyUpgrade ? (
+                        <span style={{ color: 'var(--accent-color)', fontWeight: 800 }}>🏗 Upgrading — {academyUpgrade.weeksLeft} week(s) left</span>
+                    ) : nextAcademy ? (
+                        <button className="primary-action" disabled={balance < nextAcademy.cost} onClick={onUpgradeAcademy}>
+                            {balance < nextAcademy.cost ? `Need ${money(nextAcademy.cost)}` : `Begin Upgrade — ${money(nextAcademy.cost)}`}
+                        </button>
+                    ) : (
+                        <span style={{ color: 'var(--success-color)', fontWeight: 800 }}>🌍 Global Talent Centre — maxed</span>
+                    )}
+                </div>
+                <div className="progress-bar" style={{ marginTop: '20px' }}>
+                    <div className="progress-fill" style={{ width: `${(academyLevel / 5) * 100}%` }}></div>
+                </div>
+            </div>
+
             <div className="grid-container">
                 {Object.entries(facilities).map(([key, level]) => {
                     const cost = level * costMultiplier;
@@ -35,7 +68,7 @@ const Facilities = ({ facilities, balance, costMultiplier = 75000, onUpgrade }) 
                                 disabled={maxed || balance < cost}
                                 onClick={() => onUpgrade(key)}
                             >
-                                {maxed ? 'Max Level' : `Upgrade $${cost.toLocaleString()}`}
+                                {maxed ? 'Max Level' : `Upgrade ${money(cost)}`}
                             </button>
                         </div>
                     );

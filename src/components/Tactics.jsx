@@ -1,13 +1,25 @@
 import React from 'react';
+import { FORMATIONS, PLAYING_STYLES, TEAM_TALKS, DNA_TYPES, CUSTOM_FORMATION_UNLOCK_LEVEL } from '../logic/constants';
 
 const average = (players, field) => {
     if (players.length === 0) return 0;
     return Math.round(players.reduce((sum, player) => sum + player[field], 0) / players.length);
 };
 
-const Tactics = ({ dna, squad, onChange }) => {
+const SLIDERS = [
+    { key: 'pressingHeight', label: 'Pressing Height', low: 'Deep', high: 'High press' },
+    { key: 'teamWidth', label: 'Team Width', low: 'Narrow', high: 'Wide' },
+    { key: 'tempo', label: 'Tempo', low: 'Slow build-up', high: 'Fast' },
+    { key: 'passRisk', label: 'Pass Risk', low: 'Safe', high: 'Killer balls' },
+    { key: 'defensiveLine', label: 'Defensive Line', low: 'Low block', high: 'High line' }
+];
+
+const Tactics = ({ club, dna, squad, tactics, onChange, onDnaChange }) => {
     const bestEleven = [...squad].sort((a, b) => b.skill - a.skill).slice(0, 11);
-    const attackingPlayers = bestEleven.filter(p => p.position === 'MID' || p.position === 'FWD').length;
+    const formation = FORMATIONS[tactics.formation] || FORMATIONS['4-3-3'];
+    const style = PLAYING_STYLES[tactics.style];
+    const dnaFitsFormation = formation.dnaFit?.includes(dna.type);
+    const styleFitsDna = style?.requires === dna.type;
 
     return (
         <div>
@@ -16,32 +28,123 @@ const Tactics = ({ dna, squad, onChange }) => {
                 <div className="card">
                     <h3>Best XI Average Rating</h3>
                     <p className="stat-value">{average(bestEleven, 'skill')}</p>
-                    <p style={{ color: 'var(--text-secondary)', fontSize: '0.8rem' }}>Used by the match engine.</p>
                 </div>
                 <div className="card">
-                    <h3>Attacking Core</h3>
-                    <p className="stat-value">{attackingPlayers}/11</p>
-                    <p style={{ color: 'var(--text-secondary)', fontSize: '0.8rem' }}>MID and FWD players in your best eleven.</p>
+                    <h3>Formation Shape</h3>
+                    <p className="stat-value">{tactics.formation}</p>
+                    <p style={{ color: 'var(--text-secondary)', fontSize: '0.8rem' }}>
+                        Counters: {formation.counters?.join(', ') || 'none'}
+                    </p>
+                </div>
+                <div className="card">
+                    <h3>DNA Synergy</h3>
+                    <p className="stat-value">{dnaFitsFormation || styleFitsDna ? '✓' : '—'}</p>
+                    <p style={{ color: 'var(--text-secondary)', fontSize: '0.8rem' }}>
+                        {dnaFitsFormation ? 'Formation fits your academy DNA. ' : ''}
+                        {styleFitsDna ? 'Playing style fits your DNA.' : ''}
+                        {!dnaFitsFormation && !styleFitsDna ? 'No DNA bonus with this setup.' : ''}
+                    </p>
                 </div>
             </div>
 
-            <div className="card" style={{ maxWidth: '760px' }}>
-                <h3>Club DNA</h3>
-                <label className="control-row">
-                    <span>Attacking Style</span>
-                    <strong>{dna.attackingStyle}</strong>
-                </label>
-                <input type="range" min="20" max="95" value={dna.attackingStyle} onChange={e => onChange('attackingStyle', e.target.value)} />
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '24px' }}>
+                <div className="card">
+                    <h3 style={{ marginBottom: '16px' }}>Formation</h3>
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                        {Object.keys(FORMATIONS).map(id => (
+                            <button
+                                key={id}
+                                className="table-action"
+                                style={tactics.formation === id ? { background: 'var(--accent-color)', color: '#0a0e17', fontWeight: 800 } : undefined}
+                                onClick={() => onChange('formation', id)}
+                            >
+                                {id}
+                            </button>
+                        ))}
+                    </div>
+                    <p style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', marginTop: '16px' }}>
+                        Custom formations unlock at Manager Level {CUSTOM_FORMATION_UNLOCK_LEVEL}+ {club?.level >= CUSTOM_FORMATION_UNLOCK_LEVEL ? '(unlocked - use sliders to fully customise your shape\'s behaviour)' : `(you are level ${club?.level ?? 1})`}.
+                    </p>
 
-                <label className="control-row" style={{ marginTop: '28px' }}>
-                    <span>Academy Focus</span>
-                    <strong>{dna.academyFocus}</strong>
-                </label>
-                <input type="range" min="20" max="100" value={dna.academyFocus} onChange={e => onChange('academyFocus', e.target.value)} />
+                    <h3 style={{ margin: '24px 0 16px' }}>Playing Style</h3>
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                        {Object.entries(PLAYING_STYLES).map(([id, s]) => (
+                            <button
+                                key={id}
+                                className="table-action"
+                                title={`Fits ${DNA_TYPES[s.requires]?.name} DNA`}
+                                style={tactics.style === id ? { background: 'var(--accent-color)', color: '#0a0e17', fontWeight: 800 } : undefined}
+                                onClick={() => onChange('style', id)}
+                            >
+                                {s.name}
+                            </button>
+                        ))}
+                    </div>
 
-                <p style={{ color: 'var(--text-secondary)', lineHeight: 1.6, marginTop: '24px' }}>
-                    Higher attacking style increases match chance conversion. Higher academy focus defines your long-term club identity.
-                </p>
+                    <h3 style={{ margin: '24px 0 16px' }}>Pre-Match Team Talk</h3>
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                        {Object.entries(TEAM_TALKS).map(([id, talk]) => (
+                            <button
+                                key={id}
+                                className="table-action"
+                                style={tactics.teamTalk === id ? { background: 'var(--accent-color)', color: '#0a0e17', fontWeight: 800 } : undefined}
+                                onClick={() => onChange('teamTalk', id)}
+                            >
+                                {talk.name}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+
+                <div className="card">
+                    <h3 style={{ marginBottom: '20px' }}>Tactical Instructions</h3>
+                    {SLIDERS.map(slider => (
+                        <div key={slider.key} style={{ marginBottom: '20px' }}>
+                            <label className="control-row">
+                                <span>{slider.label}</span>
+                                <strong>{tactics[slider.key] ?? 50}</strong>
+                            </label>
+                            <input
+                                type="range" min="0" max="100"
+                                value={tactics[slider.key] ?? 50}
+                                onChange={e => onChange(slider.key, Number(e.target.value))}
+                            />
+                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
+                                <span>{slider.low}</span><span>{slider.high}</span>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+
+                <div className="card">
+                    <h3 style={{ marginBottom: '16px' }}>Academy DNA</h3>
+                    <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '16px' }}>
+                        Your DNA shapes the archetypes your academy produces and which formations/styles get a synergy bonus.
+                        It evolves the club's identity over seasons.
+                    </p>
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '24px' }}>
+                        {Object.entries(DNA_TYPES).map(([id, type]) => (
+                            <button
+                                key={id}
+                                className="table-action"
+                                title={type.description}
+                                style={dna.type === id ? { background: 'var(--accent-color)', color: '#0a0e17', fontWeight: 800 } : undefined}
+                                onClick={() => onDnaChange('type', id)}
+                            >
+                                {type.name}
+                            </button>
+                        ))}
+                    </div>
+
+                    <label className="control-row">
+                        <span>Academy Focus</span>
+                        <strong>{dna.academyFocus}</strong>
+                    </label>
+                    <input type="range" min="20" max="100" value={dna.academyFocus} onChange={e => onDnaChange('academyFocus', Number(e.target.value))} />
+                    <p style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', marginTop: '8px' }}>
+                        Higher focus accelerates academy development.
+                    </p>
+                </div>
             </div>
         </div>
     );
