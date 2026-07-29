@@ -13,7 +13,7 @@ const FOCUS_OPTIONS = [
     { value: 'goalkeeping', label: 'Goalkeeping' }
 ];
 
-const Training = ({ club, onSetFocus, onSetMentor, mentors }) => {
+const Training = ({ club, onSetFocus, onSetMentor, onPlayerClick, mentors }) => {
     const trainees = [...club.academy, ...club.squad.filter(p => p.age <= 23)];
     const seniorLeaders = club.squad.filter(p => (p.personality?.leadership ?? 0) >= 13 && p.age >= 28);
     const mentorOptions = [...(mentors || []), ...seniorLeaders.map(p => ({ id: `player-${p.id}`, name: `${p.name} (senior player)` }))];
@@ -41,7 +41,7 @@ const Training = ({ club, onSetFocus, onSetMentor, mentors }) => {
                     {trainees.map(p => (
                         <tr key={p.id}>
                             <td>
-                                <div style={{ fontWeight: 700 }}>{p.name}</div>
+                                <div style={{ fontWeight: 700, cursor: 'pointer' }} onClick={() => onPlayerClick?.(p)}>{p.name}</div>
                                 <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
                                     {displayPositionForAge(p.position, p.age)} • Work rate: {p.hidden?.workRate >= 70 ? 'High' : p.hidden?.workRate >= 40 ? 'Average' : 'Low'}
                                     {p.development?.lastMatchRating ? ` • Last youth rating: ${p.development.lastMatchRating}` : ''}

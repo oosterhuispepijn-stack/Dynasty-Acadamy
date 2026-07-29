@@ -95,6 +95,8 @@ const CompareRow = ({ label, players, getScore, getDisplay, higherIsBetter = tru
     const best = known.length > 0 ? (higherIsBetter ? Math.max(...known) : Math.min(...known)) : null;
     const tie = known.length > 0 && known.filter(s => s === best).length === known.length;
 
+    const baseScore = scores[0];
+
     return (
         <div className="compare-row" style={{
             display: 'grid', gridTemplateColumns: `170px repeat(${players.length}, 1fr)`,
@@ -107,6 +109,7 @@ const CompareRow = ({ label, players, getScore, getDisplay, higherIsBetter = tru
                 const score = scores[i];
                 const isBest = !tie && score !== null && score !== undefined && score === best;
                 const display = getDisplay ? getDisplay(p) : score ?? '—';
+                const diff = (i > 0 && typeof score === 'number' && typeof baseScore === 'number') ? score - baseScore : 0;
                 return (
                     <div key={p.id} style={{
                         display: 'flex',
@@ -121,9 +124,20 @@ const CompareRow = ({ label, players, getScore, getDisplay, higherIsBetter = tru
                         border: isBest ? '1px solid rgba(16, 185, 129, 0.22)' : '1px solid transparent',
                         transition: 'all 0.2s ease'
                     }}>
-                        <span style={{ fontWeight: isBest ? 900 : 600, color: isBest ? 'var(--success-color)' : 'var(--text-color)' }}>
-                            {display}
-                        </span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            <span style={{ fontWeight: isBest ? 900 : 600, color: isBest ? 'var(--success-color)' : 'var(--text-color)' }}>
+                                {display}
+                            </span>
+                            {i > 0 && diff !== 0 && (
+                                <span style={{
+                                    fontSize: '0.65rem',
+                                    fontWeight: 800,
+                                    color: diff > 0 ? 'var(--success-color)' : 'var(--danger-color)'
+                                }}>
+                                    {diff > 0 ? `+${diff}` : diff}
+                                </span>
+                            )}
+                        </div>
                         {showBar && score !== null && score !== undefined && (
                             <div style={{ width: '48px', height: '5px', background: 'rgba(255,255,255,0.08)', borderRadius: '2.5px', overflow: 'hidden' }}>
                                 <div style={{

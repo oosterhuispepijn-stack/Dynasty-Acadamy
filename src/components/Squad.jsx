@@ -1,5 +1,6 @@
 import React from 'react';
 import { displayPositionForAge } from '../logic/player';
+import { getRatingBadgeClass } from '../logic/playerDisplay';
 
 const Squad = ({ squad, onPlayerClick, compareIds, onToggleCompare }) => {
     return (
@@ -35,7 +36,7 @@ const Squad = ({ squad, onPlayerClick, compareIds, onToggleCompare }) => {
                             <td>{p.age}</td>
                             <td>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                                    <span style={{ minWidth: '24px', fontWeight: 800 }}>{p.skill}</span>
+                                    <span className={`rating-badge ${getRatingBadgeClass(p.skill)}`}>{p.skill}</span>
                                     <div className="progress-bar" style={{ flexGrow: 1, height: '6px' }}>
                                         <div className="progress-fill" style={{ width: `${p.skill}%` }}></div>
                                     </div>

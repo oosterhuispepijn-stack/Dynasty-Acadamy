@@ -22,6 +22,15 @@ export const PERSONALITY_LABELS = {
 
 export const attrColor = (score) => (score >= 15 ? 'var(--success-color)' : score >= 10 ? 'var(--text-color)' : 'var(--danger-color)');
 
+export const getRatingBadgeClass = (rating) => {
+    if (typeof rating !== 'number' || isNaN(rating)) return 'rating-gray';
+    if (rating >= 80) return 'rating-gold';
+    if (rating >= 75) return 'rating-green';
+    if (rating >= 70) return 'rating-cyan';
+    if (rating >= 60) return 'rating-yellow';
+    return 'rating-gray';
+};
+
 // The handful of attributes that actually define a role, FM-style - only
 // these are eligible to become a pro/con, so a striker's poor tackling
 // never shows up as a weakness.

@@ -195,7 +195,7 @@ export function processWeeklyTick({ club, world, week, season, playerIdCounter, 
     });
 
     // 5. Recruitment battles for external targets.
-    const battles = progressRecruitmentBattles(nextWorld.recruitmentTargets || []);
+    const battles = progressRecruitmentBattles(nextWorld.recruitmentTargets || [], nextClub);
     nextWorld.recruitmentTargets = battles.targets;
     battles.alerts.forEach(alert => {
         report.alerts.push(alert.text);

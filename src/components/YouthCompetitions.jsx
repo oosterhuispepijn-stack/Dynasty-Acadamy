@@ -237,7 +237,7 @@ const YouthCompetitions = ({ youth, academy, clubName, week, youthTactics, onYou
                         <div className="card">
                             <h3>Squad Development Ratings</h3>
                             {groupPlayers.slice(0, 8).map(p => (
-                                <div key={p.id} className="control-row">
+                                <div key={p.id} className="control-row" style={{ cursor: 'pointer' }} onClick={() => onPlayerClick?.(p)}>
                                     <span>{p.name} <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>({p.youthStats?.matches || 0} matches, {p.youthStats?.goals || 0} goals)</span></span>
                                     <strong>
                                         {p.youthStats?.avgRating ? `${p.youthStats.avgRating} avg` : '—'}

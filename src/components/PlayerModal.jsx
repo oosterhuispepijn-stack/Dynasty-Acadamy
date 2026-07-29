@@ -2,6 +2,7 @@ import React from 'react';
 import { ATTRIBUTE_GROUPS, toTwentyScale, money, STORY_ARCHETYPES } from '../logic/constants';
 import { displayPositionForAge, isGoalkeeper, marketValue, potentialTier, visibilityForAge } from '../logic/player';
 import { GROUP_LABELS, ATTRIBUTE_LABELS, PERSONALITY_LABELS, attrColor, deriveProsAndCons } from '../logic/playerDisplay';
+import { recruitmentEstimate } from '../logic/scouting';
 
 const SectionLabel = ({ children }) => (
     <h3 style={{ fontSize: '0.65rem', fontWeight: 800, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '1px', margin: '0 0 6px' }}>
@@ -11,12 +12,13 @@ const SectionLabel = ({ children }) => (
 
 // `value` is on the engine's 1-99 scale and gets converted to 1-20; pass
 // `score` directly for data that's already 1-20 (e.g. personality traits).
-const AttrRow = ({ label, value, score }) => {
+const AttrRow = ({ label, value, score, display }) => {
     const displayScore = score ?? toTwentyScale(value);
+    const shown = display ?? displayScore;
     return (
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '2px 0', fontSize: '0.76rem' }}>
             <span style={{ color: 'var(--text-secondary)' }}>{label}</span>
-            <span style={{ fontWeight: 800, color: attrColor(displayScore), minWidth: '18px', textAlign: 'right' }}>{displayScore}</span>
+            <span style={{ fontWeight: 800, color: typeof shown === 'number' ? attrColor(shown) : 'var(--text-secondary)', minWidth: '18px', textAlign: 'right' }}>{shown}</span>
         </div>
     );
 };
@@ -39,11 +41,58 @@ const RatingDial = ({ label, value, display, accent }) => (
     </div>
 );
 
+const AttributeRadar = ({ attributes }) => {
+    if (!attributes) return null;
+    const pace = attributes.pace || 50;
+    const shooting = attributes.shooting || 50;
+    const passing = attributes.passing || 50;
+    const dribbling = attributes.dribbling || 50;
+    const defending = attributes.defending || 50;
+    const physical = attributes.physical || 50;
+
+    const values = [pace, shooting, passing, dribbling, defending, physical];
+    const labels = ['PAC', 'SHO', 'PAS', 'DRI', 'DEF', 'PHY'];
+    const center = 65;
+    const radius = 42;
+
+    const getCoordinates = (index, val) => {
+        const angle = (Math.PI / 3) * index - Math.PI / 2;
+        const normalized = Math.max(10, Math.min(100, val)) / 100;
+        const x = center + radius * normalized * Math.cos(angle);
+        const y = center + radius * normalized * Math.sin(angle);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+    };
+
+    const points = values.map((val, i) => getCoordinates(i, val)).join(' ');
+    const outerGrid = [0, 1, 2, 3, 4, 5].map(i => getCoordinates(i, 100)).join(' ');
+
+    return (
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+            <SectionLabel>Hex Radar</SectionLabel>
+            <svg width="130" height="130" viewBox="0 0 130 130" style={{ overflow: 'visible' }}>
+                <polygon points={outerGrid} fill="none" stroke="rgba(255,255,255,0.15)" strokeWidth="1" />
+                <polygon points={points} fill="rgba(6, 182, 212, 0.25)" stroke="var(--accent-color)" strokeWidth="2" />
+                {labels.map((lbl, i) => {
+                    const angle = (Math.PI / 3) * i - Math.PI / 2;
+                    const lx = center + (radius + 12) * Math.cos(angle);
+                    const ly = center + (radius + 12) * Math.sin(angle);
+                    return (
+                        <text key={lbl} x={lx} y={ly} fill="var(--text-secondary)" fontSize="8" fontWeight="800" textAnchor="middle" dominantBaseline="middle">
+                            {lbl}
+                        </text>
+                    );
+                })}
+            </svg>
+        </div>
+    );
+};
+
 const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare }) => {
     if (!player) return null;
     const attributes = player.attributes || {};
     const visibility = visibilityForAge(player.age);
     const scoutLevel = player.scoutedLevel ?? 3;
+    const externalMasked = player.isExternalRecruit && scoutLevel < 3;
     const hidden = player.hidden || {};
     const displayPosition = displayPositionForAge(player.position, player.age);
     const isGK = isGoalkeeper(player.position);
@@ -53,11 +102,27 @@ const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare }) => {
         ['mental', ATTRIBUTE_GROUPS.mental]
     ];
 
-    const { pros, cons, note: prosConsNote } = deriveProsAndCons(player);
-    const overallDisplay = visibility.showRating ? player.skill : '?';
-    const potentialDisplay = visibility.showPotential === true
-        ? (player.dynamicPotential ?? player.potential)
-        : visibility.showPotential === 'range' ? `~${Math.floor(player.potential / 10) * 10}` : '?';
+    const { pros, cons, note: prosConsNote } = externalMasked
+        ? { pros: [], cons: [], note: 'Scout this player further before drawing firm strengths and weaknesses.' }
+        : deriveProsAndCons(player);
+    const overallDisplay = externalMasked
+        ? recruitmentEstimate(player.skill, scoutLevel).label
+        : visibility.showRating ? player.skill : '?';
+    const potentialDisplay = externalMasked
+        ? recruitmentEstimate(player.dynamicPotential ?? player.potential, scoutLevel).label
+        : visibility.showPotential === true
+            ? (player.dynamicPotential ?? player.potential)
+            : visibility.showPotential === 'range' ? `~${Math.floor(player.potential / 10) * 10}` : '?';
+    const attrDisplay = (value) => {
+        if (!externalMasked) return undefined;
+        if (scoutLevel <= 0) return '??';
+        const estimate = recruitmentEstimate(value, scoutLevel);
+        if (estimate.unknown) return '??';
+        if (estimate.exact) return undefined;
+        const [low, high] = estimate.label.split('-').map(Number);
+        return `${toTwentyScale(low)}-${toTwentyScale(high)}`;
+    };
+    const personalityDisplay = externalMasked ? '??' : undefined;
 
     return (
         <div className="modal" onClick={onClose}>
@@ -76,8 +141,8 @@ const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare }) => {
                             <h2 style={{ margin: 0, fontSize: '1.6rem', letterSpacing: '-0.5px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{player.name}</h2>
                             <div style={{ display: 'flex', gap: '6px', marginTop: '6px', flexWrap: 'wrap' }}>
                                 <span className="stat-badge" style={{ padding: '2px 8px', fontSize: '0.65rem' }}>{player.age} YRS</span>
-                                <span className="stat-badge" style={{ padding: '2px 8px', fontSize: '0.65rem', background: 'rgba(6,182,212,0.12)' }}>{potentialTier(player).toUpperCase()}</span>
-                                {player.archetype && <span className="stat-badge" style={{ padding: '2px 8px', fontSize: '0.65rem', background: 'rgba(255,255,255,0.05)', color: 'var(--accent-color)' }}>{STORY_ARCHETYPES[player.archetype]?.name.toUpperCase()}</span>}
+                                <span className="stat-badge" style={{ padding: '2px 8px', fontSize: '0.65rem', background: 'rgba(6,182,212,0.12)' }}>{externalMasked ? `SCOUTING ${scoutLevel}/3` : potentialTier(player).toUpperCase()}</span>
+                                {!externalMasked && player.archetype && <span className="stat-badge" style={{ padding: '2px 8px', fontSize: '0.65rem', background: 'rgba(255,255,255,0.05)', color: 'var(--accent-color)' }}>{STORY_ARCHETYPES[player.archetype]?.name.toUpperCase()}</span>}
                             </div>
                         </div>
                     </div>
@@ -114,7 +179,7 @@ const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare }) => {
 
                 {/* Key facts strip */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '8px', marginBottom: '16px' }}>
-                    <KeyFact label="Value" value={money(marketValue(player))} accent />
+                    <KeyFact label="Value" value={externalMasked ? 'Unknown' : money(marketValue(player))} accent />
                     <KeyFact label={player.contract?.type === 'youth-scholarship' ? 'Scholarship' : 'Wage/wk'} value={player.contract?.type === 'youth-scholarship' ? '—' : money(player.contract?.wage || 0)} />
                     <KeyFact label="Contract" value={`${player.contract?.years ?? 0}y`} />
                     <KeyFact label="Form" value={player.form ?? 50} />
@@ -124,12 +189,12 @@ const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare }) => {
                 </div>
 
                 {/* Attributes: dense FM-style columns */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr) 1.15fr', gap: '18px', marginBottom: '16px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr) 1.1fr 1fr', gap: '16px', marginBottom: '16px' }}>
                     {columnGroups.map(([group, attrNames]) => (
                         <div key={group}>
                             <SectionLabel>{GROUP_LABELS[group]}</SectionLabel>
                             {attrNames.map(key => (
-                                <AttrRow key={key} label={ATTRIBUTE_LABELS[key]} value={attributes[key] || 1} />
+                                <AttrRow key={key} label={ATTRIBUTE_LABELS[key]} value={attributes[key] || 1} display={attrDisplay(attributes[key] || 1)} />
                             ))}
                         </div>
                     ))}
@@ -137,9 +202,11 @@ const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare }) => {
                     <div>
                         <SectionLabel>Personality</SectionLabel>
                         {Object.entries(PERSONALITY_LABELS).map(([key, label]) => (
-                            <AttrRow key={key} label={label} score={player.personality?.[key] ?? 1} />
+                            <AttrRow key={key} label={label} score={player.personality?.[key] ?? 1} display={personalityDisplay} />
                         ))}
                     </div>
+
+                    {!externalMasked && <AttributeRadar attributes={attributes} />}
                 </div>
 
                 {/* Hidden attributes + pros/cons + season stats + story footer */}

@@ -49,72 +49,80 @@ const NAV_SECTIONS = [
     }
 ];
 
-const Sidebar = ({ activeView, gameMode, availableViews, unreadCount, onNavigate, onOpenCalendar, onReturnHome, onSaveGame }) => {
+const Sidebar = ({ activeView, gameMode, availableViews, unreadCount, onNavigate, onOpenCalendar, onReturnHome, onSaveGame, mobileOpen, onCloseMobile }) => {
     const modeLabels = {
         coach: 'Coach Mode',
         founder: 'Founder Mode',
         manager: 'Manager Mode'
     };
 
+    const handleItemClick = (id) => {
+        onNavigate(id);
+        if (onCloseMobile) onCloseMobile();
+    };
+
     return (
-        <aside id="sidebar">
-            <div className="sidebar-actions">
-                {modeLabels[gameMode] && <div className="mode-badge">{modeLabels[gameMode]}</div>}
-                <button className="sidebar-control-button" onClick={onReturnHome}>Home</button>
-                <button className="sidebar-control-button" onClick={onSaveGame}>Save Game</button>
-            </div>
-            <nav style={{ flexGrow: 1, overflowY: 'auto' }}>
-                {NAV_SECTIONS.map(section => {
-                    const visibleItems = availableViews
-                        ? section.items.filter(item => availableViews.includes(item.id))
-                        : section.items;
-                    if (visibleItems.length === 0) return null;
-                    return (
-                        <div key={section.title}>
-                            <p style={{ fontSize: '0.62rem', fontWeight: 800, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--text-secondary)', margin: '14px 0 4px 16px' }}>
-                                {section.title}
-                            </p>
-                            <ul>
-                                {visibleItems.map(item => (
-                                    <React.Fragment key={item.id}>
-                                        <li
-                                            className={activeView === item.id ? 'active' : ''}
-                                            onClick={() => onNavigate(item.id)}
-                                            style={{ position: 'relative' }}
-                                        >
-                                            <span style={{ fontSize: '1.1rem' }}>{item.icon}</span>
-                                            {item.label}
-                                            {item.id === 'inbox' && unreadCount > 0 && (
-                                                <span style={{ marginLeft: 'auto', background: 'var(--danger-color, #ef4444)', color: 'white', borderRadius: '10px', fontSize: '0.65rem', fontWeight: 800, padding: '2px 8px' }}>
-                                                    {unreadCount}
-                                                </span>
+        <>
+            {mobileOpen && <div className="sidebar-backdrop" onClick={onCloseMobile} />}
+            <aside id="sidebar" className={mobileOpen ? 'mobile-open' : ''}>
+                <div className="sidebar-actions">
+                    {modeLabels[gameMode] && <div className="mode-badge">{modeLabels[gameMode]}</div>}
+                    <button className="sidebar-control-button" onClick={() => { onReturnHome(); if (onCloseMobile) onCloseMobile(); }}>Home</button>
+                    <button className="sidebar-control-button" onClick={() => { onSaveGame(); if (onCloseMobile) onCloseMobile(); }}>Save</button>
+                </div>
+                <nav style={{ flexGrow: 1, overflowY: 'auto' }}>
+                    {NAV_SECTIONS.map(section => {
+                        const visibleItems = availableViews
+                            ? section.items.filter(item => availableViews.includes(item.id))
+                            : section.items;
+                        if (visibleItems.length === 0) return null;
+                        return (
+                            <div key={section.title}>
+                                <p style={{ fontSize: '0.62rem', fontWeight: 800, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--text-secondary)', margin: '14px 0 4px 16px' }}>
+                                    {section.title}
+                                </p>
+                                <ul>
+                                    {visibleItems.map(item => (
+                                        <React.Fragment key={item.id}>
+                                            <li
+                                                className={activeView === item.id ? 'active' : ''}
+                                                onClick={() => handleItemClick(item.id)}
+                                                style={{ position: 'relative' }}
+                                            >
+                                                <span style={{ fontSize: '1.1rem' }}>{item.icon}</span>
+                                                {item.label}
+                                                {item.id === 'inbox' && unreadCount > 0 && (
+                                                    <span style={{ marginLeft: 'auto', background: 'var(--danger-color, #ef4444)', color: 'white', borderRadius: '10px', fontSize: '0.65rem', fontWeight: 800, padding: '2px 8px' }}>
+                                                        {unreadCount}
+                                                    </span>
+                                                )}
+                                                {activeView === item.id && (
+                                                    <div style={{
+                                                        position: 'absolute', left: '-24px', width: '4px', height: '24px',
+                                                        background: '#0a0e17', borderRadius: '0 4px 4px 0'
+                                                    }}></div>
+                                                )}
+                                            </li>
+                                            {item.id === 'league' && (
+                                                <div style={{ padding: '4px 16px 8px 44px' }}>
+                                                    <button
+                                                        className="table-action"
+                                                        style={{ width: '100%', padding: '8px', fontSize: '0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', borderRadius: '8px' }}
+                                                        onClick={() => { onOpenCalendar(); if (onCloseMobile) onCloseMobile(); }}
+                                                    >
+                                                        📅 View Calendar
+                                                    </button>
+                                                </div>
                                             )}
-                                            {activeView === item.id && (
-                                                <div style={{
-                                                    position: 'absolute', left: '-24px', width: '4px', height: '24px',
-                                                    background: '#0a0e17', borderRadius: '0 4px 4px 0'
-                                                }}></div>
-                                            )}
-                                        </li>
-                                        {item.id === 'league' && (
-                                            <div style={{ padding: '4px 16px 8px 44px' }}>
-                                                <button
-                                                    className="table-action"
-                                                    style={{ width: '100%', padding: '8px', fontSize: '0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', borderRadius: '8px' }}
-                                                    onClick={onOpenCalendar}
-                                                >
-                                                    📅 View Calendar
-                                                </button>
-                                            </div>
-                                        )}
-                                    </React.Fragment>
-                                ))}
-                            </ul>
-                        </div>
-                    );
-                })}
-            </nav>
-        </aside>
+                                        </React.Fragment>
+                                    ))}
+                                </ul>
+                            </div>
+                        );
+                    })}
+                </nav>
+            </aside>
+        </>
     );
 };
 

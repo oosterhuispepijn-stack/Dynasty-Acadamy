@@ -5,7 +5,7 @@ import { displayPositionForAge, marketValue } from '../logic/player';
 const Transfers = ({
     club, balance, week,
     incomingOffers, onRespondOffer, transferList, onToggleList,
-    agentOffer, onAgentOfferResponse, onLoanOut, message
+    agentOffer, onAgentOfferResponse, onLoanOut, onPlayerClick, message
 }) => {
     const windowOpen = TRANSFER_WINDOWS.some(w => week >= w.from && week <= w.to);
     const currentWindow = TRANSFER_WINDOWS.find(w => week >= w.from && week <= w.to);
@@ -29,7 +29,7 @@ const Transfers = ({
                 <div className="card" style={{ marginBottom: '24px', borderColor: 'var(--accent-color)' }}>
                     <h3>🕴 Agent Proposal</h3>
                     <p style={{ color: 'var(--text-secondary)' }}>{agentOffer.message}</p>
-                    <p style={{ fontWeight: 700 }}>
+                    <p style={{ fontWeight: 700, cursor: 'pointer' }} onClick={() => onPlayerClick?.(agentOffer.player)}>
                         {agentOffer.player.name} — {displayPositionForAge(agentOffer.player.position, agentOffer.player.age)}, {agentOffer.player.age}, {agentOffer.player.skill} OVR → {agentOffer.player.potential} POT — asking {money(agentOffer.askingPrice)}
                     </p>
                     <div style={{ display: 'flex', gap: '12px' }}>
@@ -62,13 +62,13 @@ const Transfers = ({
                 <thead><tr><th>Player</th><th>Pos</th><th>Rating</th><th>Market Value</th><th>Status</th><th></th></tr></thead>
                 <tbody>
                     {[...club.squad].sort((a, b) => b.skill - a.skill).map(p => (
-                        <tr key={p.id}>
+                        <tr key={p.id} onClick={() => onPlayerClick?.(p)} style={{ cursor: 'pointer' }}>
                             <td><strong>{p.name}</strong></td>
                             <td><span className="stat-badge">{displayPositionForAge(p.position, p.age)}</span></td>
                             <td>{p.skill}</td>
                             <td>{money(marketValue(p))}</td>
                             <td>{listedIds.has(p.id) ? <span style={{ color: 'var(--accent-color)', fontWeight: 700, fontSize: '0.75rem' }}>LISTED</span> : <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>—</span>}</td>
-                            <td>
+                            <td onClick={e => e.stopPropagation()}>
                                 <button className="table-action" onClick={() => onToggleList(p.id)}>
                                     {listedIds.has(p.id) ? 'Unlist' : 'Transfer List'}
                                 </button>
@@ -82,13 +82,13 @@ const Transfers = ({
             <div className="card">
                 {onLoan.map(p => (
                     <div key={p.id} className="control-row">
-                        <span>{p.name} — on loan at <strong>{p.loanedTo}</strong> (returns at season end, +40% development)</span>
+                        <span style={{ cursor: 'pointer' }} onClick={() => onPlayerClick?.(p)}>{p.name} — on loan at <strong>{p.loanedTo}</strong> (returns at season end, +40% development)</span>
                         <span style={{ fontSize: '0.75rem', color: 'var(--success-color)', fontWeight: 700 }}>DEVELOPING</span>
                     </div>
                 ))}
                 {loanable.map(p => (
                     <div key={p.id} className="control-row">
-                        <span>{p.name} — {displayPositionForAge(p.position, p.age)}, {p.age}, {p.skill} OVR</span>
+                        <span style={{ cursor: 'pointer' }} onClick={() => onPlayerClick?.(p)}>{p.name} — {displayPositionForAge(p.position, p.age)}, {p.age}, {p.skill} OVR</span>
                         <button className="table-action" onClick={() => onLoanOut(p.id)}>Loan Out</button>
                     </div>
                 ))}

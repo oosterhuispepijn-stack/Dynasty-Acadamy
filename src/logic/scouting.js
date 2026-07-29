@@ -25,6 +25,24 @@ export function scoutedEstimate(trueValue, accuracy) {
     return { label: `${low}-${high}`, exact: false };
 }
 
+export function recruitmentEstimate(trueValue, scoutLevel = 0) {
+    if (scoutLevel <= 0) return { label: 'Unknown', exact: false, unknown: true };
+    if (scoutLevel >= 3) return { label: `${trueValue}`, exact: true };
+    const margin = scoutLevel === 1 ? 12 : 6;
+    const low = Math.max(1, trueValue - margin);
+    const high = Math.min(99, trueValue + margin);
+    return { label: `${low}-${high}`, exact: false };
+}
+
+export function recruitmentScoutLevel(watchedWeeks = 0, staffRevealLevel = 0) {
+    const staffSpeed = Math.min(2, Math.max(0, staffRevealLevel));
+    const effectiveWeeks = Math.max(0, watchedWeeks) + staffSpeed;
+    if (effectiveWeeks >= 8) return 3;
+    if (effectiveWeeks >= 5) return 2;
+    if (effectiveWeeks >= 2) return 1;
+    return 0;
+}
+
 // Called once per week for every tracked report/shortlist entry - additive
 // only, so leaving a prospect alone is all it takes to learn more about him.
 export function progressScouting(list) {

@@ -1,12 +1,16 @@
 import { randInt, chance, pick } from './rng';
 import { generateRandomPlayer } from './player';
 import { poachingCompensation } from './transfers';
-import { staffSkill, staffTraitBonus } from './staff';
+import { staffSkill, staffTraitBonus, scoutRevealLevel } from './staff';
+import { recruitmentScoutLevel } from './scouting';
 
 // ---------- Recruiting external youth talent (GDD #14) ----------
 
+// Hidden-attribute reveal is time-based, not a paid action (see
+// progressRecruitmentBattles) - watching a target for free every week is
+// what used to cost $500 per "Observe Player" click.
 export const RECRUIT_ACTIONS = {
-    observe: { name: 'Observe Player', cost: 500, interest: [1, 3], reveals: true },
+    scoutFurther: { name: 'Scout Further', cost: 1000, scouting: 2 },
     contactFamily: { name: 'Contact Family', cost: 2000, interest: [3, 8] },
     inviteTrial: { name: 'Invite to Trial', cost: 5000, interest: [5, 12] },
     facilityTour: { name: 'Facility Tour', cost: 3000, interest: [4, 10], needsFacilities: true },
@@ -47,6 +51,7 @@ export function createRecruitmentTarget(id, club, options = {}) {
         rivalBidder: null,
         rivalInterest: 0,
         actionsTaken: [],
+        watched: 0,
         currentClub: pick(['Local grassroots', 'Riverport Youth', 'Kings Academy', 'Northbridge U', 'Unattached', 'School team']),
         status: 'monitoring' // monitoring -> battle -> signed/lost
     };
@@ -57,6 +62,21 @@ export function applyRecruitAction(target, actionId, club) {
     if (!action) return { target, message: 'Unknown action.' };
     const discount = eliteStatus(club) ? 0.5 : 1;
     const cost = Math.round(action.cost * discount);
+
+    if (action.scouting) {
+        const watched = (target.watched || 0) + action.scouting;
+        const revealLevel = recruitmentScoutLevel(watched, scoutRevealLevel(club));
+        return {
+            target: {
+                ...target,
+                watched,
+                player: { ...target.player, scoutedLevel: revealLevel }
+            },
+            cost,
+            success: true,
+            message: `${action.name}: scouting report improved to level ${revealLevel}/3.`
+        };
+    }
 
     if (actionId === 'offerScholarship') {
         const threshold = 60 - staffSkill(club, 'recruiter') / 10;
@@ -77,18 +97,22 @@ export function applyRecruitAction(target, actionId, club) {
     const updated = {
         ...target,
         interest: Math.min(99, target.interest + gain),
-        actionsTaken: [...target.actionsTaken, actionId],
-        player: action.reveals ? { ...target.player, scoutedLevel: Math.min(3, target.player.scoutedLevel + 1) } : target.player
+        actionsTaken: [...target.actionsTaken, actionId]
     };
     return { target: updated, cost, success: true, message: `${action.name}: interest +${gain} (now ${updated.interest}).` };
 }
 
-// Rival clubs escalate recruitment battles each week.
-export function progressRecruitmentBattles(targets) {
+// Rival clubs escalate recruitment battles each week; hidden attributes also
+// reveal automatically over time here (free, capped at 3 - same idea as
+// Scouting's time-based accuracy, just on the poaching side).
+export function progressRecruitmentBattles(targets, club) {
     const alerts = [];
+    const staffReveal = scoutRevealLevel(club);
     const updated = targets.map(target => {
         if (target.status !== 'monitoring' && target.status !== 'battle') return target;
-        let next = { ...target };
+        const watched = (target.watched || 0) + 1;
+        const revealLevel = recruitmentScoutLevel(watched, staffReveal);
+        let next = { ...target, watched, player: revealLevel !== target.player.scoutedLevel ? { ...target.player, scoutedLevel: revealLevel } : target.player };
         if (!next.rivalBidder && chance(0.12)) {
             next.rivalBidder = pick(['Capital City', 'Kings Athletic', 'Imperial FC', 'Riverport FC']);
             next.rivalInterest = randInt(20, 45);

@@ -10,7 +10,7 @@ import { getDateForWeekAndDay } from '../../src/logic/dateUtils';
 import { computeWeeklyFinances, settleBalance } from '../../src/logic/economy';
 import { createWorld, processWeeklyTick, processSeasonEnd, migrateGameState, applyInboxAction } from '../../src/logic/engine';
 import { teamsForTier, pairingsForRound, sortTable, emptyTable, applyResult } from '../../src/logic/league';
-import { createRecruitmentTarget, applyRecruitAction, applyProtectionAction, processPoachingThreats } from '../../src/logic/recruitment';
+import { createRecruitmentTarget, applyRecruitAction, applyProtectionAction, processPoachingThreats, progressRecruitmentBattles, RECRUIT_ACTIONS } from '../../src/logic/recruitment';
 import { evaluateBid, evaluateContractOffer, playerAcceptsMove, isTransferWindowOpen } from '../../src/logic/transfers';
 import { splitAcademyByAgeGroup, promotionCheck, playYouthRound } from '../../src/logic/youth';
 import { DEFAULT_TACTICS } from '../../src/logic/constants';
@@ -293,6 +293,27 @@ describe('recruitment and poaching', () => {
         const academy = club.academy.map(p => ({ ...p, homegrownAttachment: 100, protection: { loyaltyProgramme: true, familySupport: true, wonderkidStatus: true } }));
         const result = processPoachingThreats(academy, club, { poachingMultiplier: 1 });
         expect(result.academy.length + result.poachedCount).toBe(academy.length);
+    });
+
+    it('has no paid instant-observe action - hidden attributes reveal for free over time instead', () => {
+        expect(RECRUIT_ACTIONS.observe).toBeUndefined();
+    });
+
+    it('reveals a recruitment target\'s hidden attributes automatically as weeks pass, never regressing', () => {
+        const club = makeClub();
+        let target = createRecruitmentTarget(901, club);
+        expect(target.player.scoutedLevel).toBe(0);
+        let levels = [target.player.scoutedLevel];
+        for (let i = 0; i < 10; i++) {
+            const { targets } = progressRecruitmentBattles([target], club);
+            target = targets[0];
+            levels.push(target.player.scoutedLevel);
+        }
+        expect(target.player.scoutedLevel).toBeGreaterThan(0);
+        expect(target.watched).toBeGreaterThan(1);
+        for (let i = 1; i < levels.length; i++) {
+            expect(levels[i]).toBeGreaterThanOrEqual(levels[i - 1]);
+        }
     });
 });
 

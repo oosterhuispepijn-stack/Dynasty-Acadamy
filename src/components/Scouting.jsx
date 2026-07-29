@@ -1,9 +1,12 @@
 import React from 'react';
 import { displayPositionForAge } from '../logic/player';
-import { scoutAccuracy, accuracyTier, scoutedEstimate } from '../logic/scouting';
+import { scoutAccuracy, accuracyTier, scoutedEstimate, recruitmentEstimate } from '../logic/scouting';
 
-const Scouting = ({ reports, onGenerateReports, onShortlist, onDismiss, transferTargets }) => {
+const REVEAL_LABELS = ['Unknown', 'Glimpsed', 'Assessed', 'Fully Scouted'];
+
+const Scouting = ({ reports, onGenerateReports, onShortlist, onDismiss, transferTargets, recruitmentTargets, onPlayerClick }) => {
     const shortlistedIds = new Set(transferTargets.map(p => p.id));
+    const activeRecruitmentTargets = (recruitmentTargets || []).filter(t => t.status === 'monitoring' || t.status === 'battle');
 
     return (
         <div>
@@ -42,7 +45,7 @@ const Scouting = ({ reports, onGenerateReports, onShortlist, onDismiss, transfer
                             const grade = scoutedEstimate(player.scoutGrade, accuracy);
                             const potential = scoutedEstimate(player.potential, accuracy);
                             return (
-                                <tr key={player.id}>
+                                <tr key={player.id} onClick={() => onPlayerClick?.(player)} style={{ cursor: 'pointer' }}>
                                     <td><strong>{player.name}</strong></td>
                                     <td><span className="stat-badge">{displayPositionForAge(player.position, player.age)}</span></td>
                                     <td>{player.age}</td>
@@ -54,7 +57,7 @@ const Scouting = ({ reports, onGenerateReports, onShortlist, onDismiss, transfer
                                             {accuracyTier(accuracy)} ({accuracy}%)
                                         </span>
                                     </td>
-                                    <td>
+                                    <td onClick={e => e.stopPropagation()}>
                                         <div style={{ display: 'flex', gap: '6px' }}>
                                             <button
                                                 className="table-action"
@@ -69,6 +72,46 @@ const Scouting = ({ reports, onGenerateReports, onShortlist, onDismiss, transfer
                                         </div>
                                     </td>
                                 </tr>
+                            );
+                        })}
+                    </tbody>
+                </table>
+            )}
+
+            <h3 style={{ margin: '40px 0 12px' }}>Academy Recruitment Targets</h3>
+            <p style={{ color: 'var(--text-secondary)', margin: '0 0 16px', fontSize: '0.85rem' }}>
+                Prospects your academy is chasing (see Recruitment to act on them). Their hidden attributes reveal the same way — free, just watched over time.
+            </p>
+            {activeRecruitmentTargets.length === 0 ? (
+                <div className="card">
+                    <p style={{ color: 'var(--text-secondary)', margin: 0 }}>No active academy recruitment targets. Scout external talent from the Recruitment screen to begin.</p>
+                </div>
+            ) : (
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Player</th>
+                            <th>Pos</th>
+                            <th>Age</th>
+                            <th>Current Club</th>
+                            <th>Rating / Potential</th>
+                            <th>Scouting</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {activeRecruitmentTargets.map(target => {
+                            const scoutLevel = target.player.scoutedLevel ?? 0;
+                            const rating = recruitmentEstimate(target.player.skill, scoutLevel);
+                            const potential = recruitmentEstimate(target.player.dynamicPotential ?? target.player.potential, scoutLevel);
+                            return (
+                            <tr key={target.player.id} onClick={() => onPlayerClick?.({ ...target.player, watched: target.watched, isExternalRecruit: true })} style={{ cursor: 'pointer' }}>
+                                <td><strong>{target.player.name}</strong></td>
+                                <td><span className="stat-badge">{displayPositionForAge(target.player.position, target.player.age)}</span></td>
+                                <td>{target.player.age}</td>
+                                <td>{target.currentClub}</td>
+                                <td>{rating.label} / {potential.label}</td>
+                                <td style={{ fontSize: '0.75rem' }}>{REVEAL_LABELS[scoutLevel] || REVEAL_LABELS[0]} (watched {target.watched || 0}w)</td>
+                            </tr>
                             );
                         })}
                     </tbody>

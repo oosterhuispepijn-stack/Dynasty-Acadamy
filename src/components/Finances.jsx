@@ -11,6 +11,34 @@ const Row = ({ label, value, negative }) => (
     </div>
 );
 
+const FinanceChart = ({ income, expenses }) => {
+    if (!income || !expenses) return null;
+    const totalIncome = (income.tickets || 0) + (income.merchandise || 0) + (income.broadcast || 0) + (income.sponsorship || 0);
+    const totalExpenses = (expenses.squadWages || 0) + (expenses.academyWages || 0) + (expenses.staffWages || 0) + (expenses.maintenance || 0) + (expenses.academyCosts || 0) + (expenses.scoutingCosts || 0) + (expenses.debtInterest || 0);
+    const maxVal = Math.max(totalIncome, totalExpenses, 1);
+
+    const incHeight = Math.max(10, (totalIncome / maxVal) * 100);
+    const expHeight = Math.max(10, (totalExpenses / maxVal) * 100);
+
+    return (
+        <div className="card" style={{ marginBottom: '24px' }}>
+            <h3 style={{ marginBottom: '16px' }}>Weekly Cashflow Breakdown</h3>
+            <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-around', height: '120px', padding: '12px' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end', width: '100px' }}>
+                    <span style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--success-color)', marginBottom: '4px' }}>+{money(totalIncome)}</span>
+                    <div style={{ width: '100%', height: `${incHeight}%`, background: 'var(--success-color)', borderRadius: '6px 6px 0 0' }} />
+                    <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginTop: '6px', fontWeight: 700 }}>INCOME</span>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end', width: '100px' }}>
+                    <span style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--danger-color)', marginBottom: '4px' }}>-{money(totalExpenses)}</span>
+                    <div style={{ width: '100%', height: `${expHeight}%`, background: 'var(--danger-color)', borderRadius: '6px 6px 0 0' }} />
+                    <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginTop: '6px', fontWeight: 700 }}>EXPENSES</span>
+                </div>
+            </div>
+        </div>
+    );
+};
+
 const Finances = ({ club, world, finances, onAcceptSponsor, onExpandStadium }) => {
     const expansionCost = stadiumExpansionCost(club.stadium.capacity);
     const expansionSeats = stadiumExpansionSeats(club.stadium.capacity);
@@ -40,6 +68,8 @@ const Finances = ({ club, world, finances, onAcceptSponsor, onExpandStadium }) =
                     <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Results, finances, and progress</p>
                 </div>
             </div>
+
+            <FinanceChart income={income} expenses={expenses} />
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '24px' }}>
                 <div className="card">

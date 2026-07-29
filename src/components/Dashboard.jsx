@@ -1,7 +1,7 @@
 import React from 'react';
 import { getDateForWeekAndDay } from '../logic/dateUtils';
 
-const Dashboard = ({ club, nextMatch, week, day, dayPlan, tasks, completedTaskIds, recentForm, scoutReportsCount, onNavigate }) => {
+const Dashboard = ({ club, nextMatch, week, day, dayPlan, tasks, completedTaskIds, recentForm, scoutReportsCount, onNavigate, onPlayerClick }) => {
     const prospects = club.academy.slice(0, 3);
     const matchDay = nextMatch ? nextMatch.matchDay : 6;
     const daysToMatch = Math.max(0, matchDay - day);
@@ -88,6 +88,15 @@ const Dashboard = ({ club, nextMatch, week, day, dayPlan, tasks, completedTaskId
                             {doneCount}/{todaysTasks.length} done
                         </span>
                     </div>
+                    {/* Visual Progress Bar */}
+                    <div style={{ height: '6px', background: 'rgba(255,255,255,0.08)', borderRadius: '3px', margin: '8px 0 12px', overflow: 'hidden' }}>
+                        <div style={{
+                            width: `${todaysTasks.length ? (doneCount / todaysTasks.length) * 100 : 0}%`,
+                            height: '100%',
+                            background: allDone ? 'var(--success-color)' : 'var(--accent-color)',
+                            transition: 'width 0.3s ease'
+                        }} />
+                    </div>
                     <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', lineHeight: 1.5, margin: '0 0 12px' }}>{dayPlan?.summary}</p>
                     <p style={{ color: allDone ? 'var(--success-color)' : 'var(--text-secondary)', fontSize: '0.78rem', fontWeight: 700, margin: '0 0 20px' }}>
                         {allDone ? "✓ Today's tasks are complete - you can advance the day." : "Mandatory: complete today's tasks before you can advance the day."}
@@ -95,20 +104,32 @@ const Dashboard = ({ club, nextMatch, week, day, dayPlan, tasks, completedTaskId
                     {todaysTasks.map(task => {
                         const isDone = completedTaskIds?.has(task.id);
                         return (
-                            <div key={task.id} className="task-item" style={isDone ? { opacity: 0.6 } : undefined}>
-                                <div>
-                                    <h4 style={{ margin: 0, fontSize: '1rem' }}>
-                                        {isDone ? '✓ ' : ''}{task.title}
-                                    </h4>
-                                    <p style={{ margin: '4px 0', fontSize: '0.875rem', color: 'var(--text-secondary)' }}>{task.description}</p>
-                                    <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--accent-color)', fontWeight: 700, textTransform: 'uppercase' }}>{dayPlan?.focus}</p>
+                            <div key={task.id} className="task-item" style={{
+                                opacity: isDone ? 0.7 : 1,
+                                borderLeft: isDone ? '4px solid var(--success-color)' : '4px solid var(--accent-color)',
+                                paddingLeft: '12px'
+                            }}>
+                                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+                                    <span style={{ fontSize: '1.1rem' }}>{isDone ? '✅' : '📌'}</span>
+                                    <div>
+                                        <h4 style={{ margin: 0, fontSize: '0.95rem', textDecoration: isDone ? 'line-through' : 'none' }}>
+                                            {task.title}
+                                        </h4>
+                                        <p style={{ margin: '4px 0', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>{task.description}</p>
+                                        <p style={{ margin: 0, fontSize: '0.7rem', color: 'var(--accent-color)', fontWeight: 700, textTransform: 'uppercase' }}>{dayPlan?.focus}</p>
+                                    </div>
                                 </div>
                                 <button
                                     className="stat-badge"
-                                    style={{ border: 'none', cursor: 'pointer', padding: '8px 16px' }}
+                                    style={{
+                                        border: 'none', cursor: 'pointer', padding: '8px 16px',
+                                        background: isDone ? 'rgba(16, 185, 129, 0.2)' : 'var(--accent-gradient)',
+                                        color: isDone ? 'var(--success-color)' : '#0a0e17',
+                                        fontWeight: 800
+                                    }}
                                     onClick={() => onNavigate(task.view)}
                                 >
-                                    {isDone ? 'Done' : task.action}
+                                    {isDone ? '✓ Done' : task.action}
                                 </button>
                             </div>
                         );
@@ -118,7 +139,7 @@ const Dashboard = ({ club, nextMatch, week, day, dayPlan, tasks, completedTaskId
                 <div className="progress-container">
                     <h3 style={{ fontSize: '1rem', fontWeight: 800, marginBottom: '20px' }}>Player Development Progress</h3>
                     {prospects.length > 0 ? prospects.map(p => (
-                        <div key={p.id} className="progress-item">
+                        <div key={p.id} className="progress-item" style={{ cursor: 'pointer' }} onClick={() => onPlayerClick?.(p)}>
                             <div className="progress-label">
                                 <span>{p.name}</span>
                                 <span style={{ color: 'var(--accent-color)', fontWeight: 800 }}>{Math.min(99, Math.floor(p.skill * 1.2))}%</span>

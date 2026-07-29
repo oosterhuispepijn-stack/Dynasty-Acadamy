@@ -2,8 +2,11 @@ import React from 'react';
 import { RECRUIT_ACTIONS, PROTECTION_ACTIONS, canRecruitExternally, eliteStatus } from '../logic/recruitment';
 import { money } from '../logic/constants';
 import { displayPositionForAge } from '../logic/player';
+import { recruitmentEstimate } from '../logic/scouting';
 
-const Recruitment = ({ club, targets, onFindTargets, onRecruitAction, onProtectionAction, hasMentor, message }) => {
+const REVEAL_LABELS = ['Unknown', 'Glimpsed', 'Assessed', 'Fully Scouted'];
+
+const Recruitment = ({ club, targets, onFindTargets, onRecruitAction, onProtectionAction, onPlayerClick, hasMentor, message }) => {
     const unlocked = canRecruitExternally(club);
     const elite = eliteStatus(club);
     const activeTargets = targets.filter(t => t.status === 'monitoring' || t.status === 'battle');
@@ -39,14 +42,23 @@ const Recruitment = ({ club, targets, onFindTargets, onRecruitAction, onProtecti
                     <h3 style={{ marginBottom: '16px' }}>Recruitment Targets</h3>
                     {activeTargets.length === 0 ? (
                         <div className="card"><p style={{ color: 'var(--text-secondary)', margin: 0 }}>No active targets. Scout external talent to begin.</p></div>
-                    ) : activeTargets.map(target => (
+                    ) : activeTargets.map(target => {
+                        const scoutLevel = target.player.scoutedLevel ?? 0;
+                        const rating = recruitmentEstimate(target.player.skill, scoutLevel);
+                        const potential = recruitmentEstimate(target.player.dynamicPotential ?? target.player.potential, scoutLevel);
+                        return (
                         <div key={target.player.id} className="card" style={{ marginBottom: '16px' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
                                 <div>
-                                    <h3 style={{ margin: 0 }}>{target.player.name} <span className="stat-badge">{displayPositionForAge(target.player.position, target.player.age)}</span> <span className="stat-badge" style={{ background: 'rgba(255,255,255,0.05)', color: 'var(--text-secondary)' }}>{target.player.age} yrs</span></h3>
+                                    <h3 style={{ margin: 0 }}>
+                                        <span style={{ cursor: 'pointer' }} onClick={() => onPlayerClick?.({ ...target.player, watched: target.watched, isExternalRecruit: true })}>{target.player.name}</span>{' '}
+                                        <span className="stat-badge">{displayPositionForAge(target.player.position, target.player.age)}</span> <span className="stat-badge" style={{ background: 'rgba(255,255,255,0.05)', color: 'var(--text-secondary)' }}>{target.player.age} yrs</span>
+                                    </h3>
                                     <p style={{ color: 'var(--text-secondary)', margin: '8px 0 0', fontSize: '0.85rem' }}>
                                         Current club: {target.currentClub} • {target.distanceKm}km away
-                                        {target.player.scoutedLevel >= 1 ? ` • Potential: ${target.player.potential}` : ' • Potential: unknown (observe him)'}
+                                        {' • '}Rating: {rating.label}
+                                        {' • '}Potential: {potential.label}
+                                        {' • '}Scouting: {REVEAL_LABELS[scoutLevel] || REVEAL_LABELS[0]} (watched {target.watched || 0}w)
                                         {target.rivalBidder && <strong style={{ color: 'var(--danger-color)' }}> • ⚔ {target.rivalBidder} interest: {target.rivalInterest}</strong>}
                                     </p>
                                 </div>
@@ -62,14 +74,15 @@ const Recruitment = ({ club, targets, onFindTargets, onRecruitAction, onProtecti
                                         className="table-action"
                                         disabled={(action.needsAgent && !target.player.agent) || club.balance < action.cost * (elite ? 0.5 : 1)}
                                         onClick={() => onRecruitAction(target.player.id, actionId)}
-                                        style={actionId === 'offerScholarship' ? { borderColor: 'var(--accent-color)', color: 'var(--accent-color)' } : undefined}
+                                        style={actionId === 'offerScholarship' ? { background: 'transparent', border: '1px solid var(--accent-color)', color: 'var(--accent-color)' } : undefined}
                                     >
                                         {action.name} ({money(action.cost * (elite ? 0.5 : 1))})
                                     </button>
                                 ))}
                             </div>
                         </div>
-                    ))}
+                        );
+                    })}
                 </div>
             )}
 
@@ -90,7 +103,7 @@ const Recruitment = ({ club, targets, onFindTargets, onRecruitAction, onProtecti
                 </thead>
                 <tbody>
                     {protectables.map(p => (
-                        <tr key={p.id}>
+                        <tr key={p.id} onClick={() => onPlayerClick?.(p)} style={{ cursor: 'pointer' }}>
                             <td><strong>{p.name}</strong></td>
                             <td>{p.age}</td>
                             <td>{p.potential}</td>
@@ -109,7 +122,7 @@ const Recruitment = ({ club, targets, onFindTargets, onRecruitAction, onProtecti
                                 {(p.promises || []).length > 0 && '📜 '}
                                 {!p.protection?.loyaltyProgramme && !p.protection?.familySupport && !p.mentorId && (p.promises || []).length === 0 && '—'}
                             </td>
-                            <td>
+                            <td onClick={e => e.stopPropagation()}>
                                 <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                                     {Object.entries(PROTECTION_ACTIONS).map(([actionId, action]) => (
                                         <button

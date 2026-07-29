@@ -12,7 +12,7 @@ const ReportList = ({ title, items, empty }) => (
     </div>
 );
 
-const Analytics = ({ club, schedule, weeklyWageBill, report }) => {
+const Analytics = ({ club, schedule, weeklyWageBill, report, onPlayerClick }) => {
     const played = schedule.filter(m => m.played);
     const ourGoals = m => m.isHome ? m.homeGoals : m.awayGoals;
     const theirGoals = m => m.isHome ? m.awayGoals : m.homeGoals;
@@ -65,7 +65,7 @@ const Analytics = ({ club, schedule, weeklyWageBill, report }) => {
                 <div className="card">
                     <h3>Top Potential Prospects</h3>
                     {[...club.academy].sort((a, b) => (b.dynamicPotential || b.potential) - (a.dynamicPotential || a.potential)).slice(0, 5).map(player => (
-                        <div key={player.id} className="progress-item">
+                        <div key={player.id} className="progress-item" style={{ cursor: 'pointer' }} onClick={() => onPlayerClick?.(player)}>
                             <div className="progress-label"><span>{player.name}</span><span>{player.dynamicPotential || player.potential}</span></div>
                             <div className="progress-bar"><div className="progress-fill" style={{ width: `${player.dynamicPotential || player.potential}%` }}></div></div>
                         </div>
@@ -74,7 +74,7 @@ const Analytics = ({ club, schedule, weeklyWageBill, report }) => {
                 <div className="card">
                     <h3>Development Trends (last youth ratings)</h3>
                     {club.academy.filter(p => (p.development?.trend || []).length > 0).slice(0, 5).map(p => (
-                        <div key={p.id} className="control-row">
+                        <div key={p.id} className="control-row" style={{ cursor: 'pointer' }} onClick={() => onPlayerClick?.(p)}>
                             <span>{p.name}</span>
                             <strong style={{ letterSpacing: '2px', fontSize: '0.8rem' }}>{(p.development.trend || []).slice(-6).join(' · ')}</strong>
                         </div>

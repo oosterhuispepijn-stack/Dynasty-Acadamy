@@ -252,6 +252,7 @@ function App() {
   const [showCompareModal, setShowCompareModal] = useState(false);
   const [playerIdCounter, setPlayerIdCounter] = useState(1);
   const [showCalendarModal, setShowCalendarModal] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [scoutReports, setScoutReports] = useState([]);
   const [transferTargets, setTransferTargets] = useState([]);
   const [lastMatchReport, setLastMatchReport] = useState(null);
@@ -1606,9 +1607,21 @@ function App() {
         onOpenCalendar={() => setShowCalendarModal(true)}
         onReturnHome={returnHome}
         onSaveGame={() => saveGame()}
+        mobileOpen={mobileSidebarOpen}
+        onCloseMobile={() => setMobileSidebarOpen(false)}
       />
 
       <main id="main-content" className={settings.compactTables ? 'compact-tables' : ''}>
+        <div className="mobile-header-bar">
+          <button
+            style={{ background: 'transparent', border: '1px solid rgba(255,255,255,0.2)', color: 'white', padding: '6px 12px', borderRadius: '8px', cursor: 'pointer', fontSize: '1.1rem' }}
+            onClick={() => setMobileSidebarOpen(prev => !prev)}
+          >
+            ☰ Menu
+          </button>
+          <span style={{ fontWeight: 800, fontSize: '0.9rem', color: 'var(--accent-color)' }}>{club.name}</span>
+        </div>
+
         <header className="topbar">
           <div className="topbar-left">
             <div className="manager-profile">
@@ -1635,7 +1648,7 @@ function App() {
             </div>
         </header>
 
-        {view === 'dashboard' && <Dashboard club={club} nextMatch={currentWeekMatch} week={week} day={day} dayPlan={currentDayPlan} tasks={todaysTasks} completedTaskIds={completedTaskIds} recentForm={recentForm} scoutReportsCount={scoutReports.length} onNavigate={navigateToView} />}
+        {view === 'dashboard' && <Dashboard club={club} nextMatch={currentWeekMatch} week={week} day={day} dayPlan={currentDayPlan} tasks={todaysTasks} completedTaskIds={completedTaskIds} recentForm={recentForm} scoutReportsCount={scoutReports.length} onNavigate={navigateToView} onPlayerClick={setSelectedPlayer} />}
         {view === 'inbox' && <Inbox inbox={world.inbox} onAction={handleInboxAction} />}
         {view === 'squad' && <Squad squad={club.squad} onPlayerClick={setSelectedPlayer} compareIds={compareIds} onToggleCompare={toggleCompareSelection} />}
         {view === 'academy' && <Academy academy={club.academy} onPlayerClick={setSelectedPlayer} onPromote={promotePlayer} compareIds={compareIds} onToggleCompare={toggleCompareSelection} />}
@@ -1658,20 +1671,22 @@ function App() {
             onFindTargets={findRecruitTargets}
             onRecruitAction={handleRecruitAction}
             onProtectionAction={handleProtectionAction}
+            onPlayerClick={setSelectedPlayer}
             hasMentor={hasStaff(club, 'mentor')}
             message={recruitMessage}
           />
         )}
         {view === 'league' && <League schedule={schedule} clubName={club.name} currentWeek={week} leagueName={LEAGUE_TIERS[world.playerTier - 1].name} />}
         {view === 'competitions' && <Competitions world={world} clubName={club.name} />}
-        {view === 'scouting' && <Scouting reports={scoutReports} onGenerateReports={generateScoutReports} onShortlist={addScoutTarget} onDismiss={dismissScoutedPlayer} transferTargets={transferTargets} />}
-        {view === 'shortlist' && <Shortlist targets={transferTargets} balance={club.balance} week={week} onBid={bidOnTarget} onDismiss={dismissScoutedPlayer} />}
+        {view === 'scouting' && <Scouting reports={scoutReports} onGenerateReports={generateScoutReports} onShortlist={addScoutTarget} onDismiss={dismissScoutedPlayer} transferTargets={transferTargets} recruitmentTargets={world.recruitmentTargets || []} onPlayerClick={setSelectedPlayer} />}
+        {view === 'shortlist' && <Shortlist targets={transferTargets} balance={club.balance} week={week} onBid={bidOnTarget} onDismiss={dismissScoutedPlayer} onPlayerClick={setSelectedPlayer} />}
         {view === 'tactics' && <Tactics club={club} dna={club.dna} squad={club.squad} tactics={club.tactics || DEFAULT_TACTICS} opponent={upcomingOpponentClub} onChange={updateTactics} onDnaChange={updateDna} onPlayerClick={setSelectedPlayer} />}
         {view === 'training' && (
           <Training
             club={club}
             onSetFocus={setTrainingFocus}
             onSetMentor={setMentor}
+            onPlayerClick={setSelectedPlayer}
             mentors={(club.staffList || []).filter(s => s.role === 'mentor').map(s => ({ id: s.id, name: s.name }))}
           />
         )}
@@ -1688,13 +1703,14 @@ function App() {
             agentOffer={world.agentOffer}
             onAgentOfferResponse={respondToAgentOffer}
             onLoanOut={loanOutPlayer}
+            onPlayerClick={setSelectedPlayer}
             message={transferMessage}
           />
         )}
-        {view === 'contracts' && <Contracts club={club} onOffer={offerContract} message={contractMessage} />}
+        {view === 'contracts' && <Contracts club={club} onOffer={offerContract} onPlayerClick={setSelectedPlayer} message={contractMessage} />}
         {view === 'staff' && <StaffScreen club={club} staffMarket={world.staffMarket || []} onHire={hireStaff} onFire={fireStaff} />}
         {view === 'finances' && <Finances club={club} world={world} finances={world.weeklyReport?.finance || financesPreview} onAcceptSponsor={acceptSponsor} onExpandStadium={expandStadium} />}
-        {view === 'analytics' && <Analytics club={club} schedule={playerSchedule} weeklyWageBill={calculateWageBill()} report={world.weeklyReport} />}
+        {view === 'analytics' && <Analytics club={club} schedule={playerSchedule} weeklyWageBill={calculateWageBill()} report={world.weeklyReport} onPlayerClick={setSelectedPlayer} />}
         {view === 'facilities' && (
           <Facilities
             facilities={club.facilities}

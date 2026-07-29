@@ -10,13 +10,13 @@ const ACCURACY_FILTERS = [
     { id: 'excellent', label: 'Excellent only', min: 85 }
 ];
 
-const ShortlistRow = ({ player, balance, onBid, onDismiss, windowOpen }) => {
+const ShortlistRow = ({ player, balance, onBid, onDismiss, onPlayerClick, windowOpen }) => {
     const [bid, setBid] = useState(player.askingPrice);
     const accuracy = scoutAccuracy(player.watched);
     const rating = scoutedEstimate(player.skill, accuracy);
     const potential = scoutedEstimate(player.potential, accuracy);
     return (
-        <tr>
+        <tr onClick={() => onPlayerClick?.(player)} style={{ cursor: 'pointer' }}>
             <td>
                 <strong>{player.name}</strong>
                 <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Career goal: {player.careerGoal || '—'}</div>
@@ -31,7 +31,7 @@ const ShortlistRow = ({ player, balance, onBid, onDismiss, windowOpen }) => {
                     {accuracyTier(accuracy)} ({accuracy}%)
                 </span>
             </td>
-            <td>
+            <td onClick={e => e.stopPropagation()}>
                 <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                     <input className="text-input" style={{ width: '110px', padding: '6px 10px' }} type="number" value={bid} onChange={e => setBid(Number(e.target.value))} />
                     <button className="table-action" disabled={!windowOpen || balance < bid} onClick={() => onBid(player.id, bid)}>
@@ -50,7 +50,7 @@ const ShortlistRow = ({ player, balance, onBid, onDismiss, windowOpen }) => {
 // same senior-transfer targets Scouting produces. Deliberately has no
 // connection to the academy poaching system (recruitment.js/world.recruitmentTargets) -
 // it only helps you find already-scouted players more easily.
-const Shortlist = ({ targets, balance, week, onBid, onDismiss }) => {
+const Shortlist = ({ targets, balance, week, onBid, onDismiss, onPlayerClick }) => {
     const [maxPrice, setMaxPrice] = useState('');
     const [maxAge, setMaxAge] = useState('');
     const [position, setPosition] = useState('all');
@@ -122,7 +122,7 @@ const Shortlist = ({ targets, balance, week, onBid, onDismiss }) => {
                     <thead><tr><th>Target</th><th>Pos</th><th>Age</th><th>Rating</th><th>Potential</th><th>Asking</th><th>Accuracy</th><th>Your Bid</th></tr></thead>
                     <tbody>
                         {filtered.map(p => (
-                            <ShortlistRow key={p.id} player={p} balance={balance} onBid={onBid} onDismiss={onDismiss} windowOpen={windowOpen} />
+                            <ShortlistRow key={p.id} player={p} balance={balance} onBid={onBid} onDismiss={onDismiss} onPlayerClick={onPlayerClick} windowOpen={windowOpen} />
                         ))}
                     </tbody>
                 </table>
