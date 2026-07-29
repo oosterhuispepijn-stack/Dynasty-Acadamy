@@ -1,6 +1,7 @@
 import { randInt, chance, pick, shuffle } from './rng';
-import { LEAGUE_TIERS, CUPS, CONTINENTAL, PLAYING_STYLES } from './constants';
+import { LEAGUE_TIERS, CUPS, CONTINENTAL, PLAYING_STYLES, FORMATIONS } from './constants';
 import { MatchEngine } from './match';
+import { generateRandomPlayer } from './player';
 
 const TIER_TEAM_NAMES = [
     // Tier 1
@@ -20,18 +21,118 @@ const TIER_STRENGTH = [
     { min: 42, max: 56 }
 ];
 
+const AI_SQUAD_SIZE = 16;
+
+// AI players carry only what match simulation and season progression need, so
+// a save with ~1,100 of them stays small enough for localStorage.
+function createAiPlayer(id, minAge, maxAge, qualityBonus) {
+    const full = generateRandomPlayer(id, minAge, maxAge, false, { qualityBonus });
+    return {
+        id: full.id,
+        name: full.name,
+        age: full.age,
+        position: full.position,
+        skill: full.skill,
+        potential: full.potential,
+        form: 50,
+        fitness: 100,
+        personality: {
+            versatility: full.personality.versatility,
+            consistency: full.personality.consistency,
+            discipline: full.personality.discipline
+        },
+        hidden: {
+            injurySusceptibility: full.hidden.injurySusceptibility,
+            bigMatchMentality: full.hidden.bigMatchMentality
+        }
+    };
+}
+
+function aiPlayerId(clubName) {
+    return `ai-${clubName.replace(/\s+/g, '-').toLowerCase()}-${randInt(1, 999999999)}`;
+}
+
+export function createAiSquad(clubName, strength) {
+    return Array.from({ length: AI_SQUAD_SIZE }, () =>
+        createAiPlayer(aiPlayerId(clubName), 18, 33, strength - 60)
+    );
+}
+
+export function aiSquadStrength(squad) {
+    if (!squad || squad.length === 0) return 50;
+    const top = [...squad].sort((a, b) => b.skill - a.skill).slice(0, 11);
+    return Math.round(top.reduce((sum, p) => sum + p.skill, 0) / top.length);
+}
+
 function createAiClub(name, tier) {
     const band = TIER_STRENGTH[tier - 1];
+    const targetStrength = randInt(band.min, band.max);
+    const squad = createAiSquad(name, targetStrength);
     return {
         name,
         tier,
-        strength: randInt(band.min, band.max),
+        strength: aiSquadStrength(squad),
+        squad,
+        formation: pick(Object.keys(FORMATIONS)),
         prestige: randInt(Math.max(5, 90 - tier * 20), Math.min(95, 110 - tier * 20)),
         academyQuality: randInt(20, 90),
         tacticalProfile: pick(Object.keys(PLAYING_STYLES)),
         balance: randInt(2, 40) * 500000 * (5 - tier),
         aggression: randInt(1, 10) // transfer/poaching appetite
     };
+}
+
+// Save migration: older saves stored AI clubs as a bare strength number.
+export function ensureAiSquads(aiClubs) {
+    return (aiClubs || []).map(club => {
+        if (club.squad && club.squad.length > 0 && club.formation) return club;
+        return {
+            ...club,
+            formation: club.formation || pick(Object.keys(FORMATIONS)),
+            squad: club.squad && club.squad.length > 0 ? club.squad : createAiSquad(club.name, club.strength)
+        };
+    });
+}
+
+// Once per season: age, develop, retire, and regenerate every AI squad, then
+// re-derive club strength from the squad. A light transfer churn moves a few
+// standout players up a tier so the world keeps evolving.
+export function progressAiClubs(aiClubs) {
+    let clubs = aiClubs.map(club => {
+        let squad = (club.squad && club.squad.length > 0 ? club.squad : createAiSquad(club.name, club.strength))
+            .map(p => {
+                const age = p.age + 1;
+                let skill = p.skill;
+                if (age <= 23) skill = Math.min(p.potential, skill + randInt(1, 4));
+                else if (age <= 29) skill += randInt(-1, 1);
+                else skill -= randInt(1, 3);
+                return { ...p, age, skill: Math.max(30, Math.min(95, skill)) };
+            })
+            .filter(p => !(p.age >= 34 && chance((p.age - 33) * 0.35)));
+        while (squad.length < AI_SQUAD_SIZE) {
+            // Regens come through the club's own academy; better academies produce better youth.
+            squad.push(createAiPlayer(aiPlayerId(club.name), 17, 21, Math.round(club.academyQuality / 3) - 20));
+        }
+        return { ...club, squad };
+    });
+
+    // Transfer churn: the best player at some lower-tier clubs moves to a club
+    // one tier up, swapping for that club's weakest player.
+    clubs = clubs.map(c => ({ ...c, squad: [...c.squad] }));
+    clubs.forEach(seller => {
+        if (seller.tier === 1 || !chance(0.2)) return;
+        const buyers = clubs.filter(c => c.tier === seller.tier - 1);
+        if (buyers.length === 0) return;
+        const buyer = pick(buyers);
+        const starIndex = seller.squad.reduce((best, p, i) => (p.skill > seller.squad[best].skill ? i : best), 0);
+        const weakIndex = buyer.squad.reduce((worst, p, i) => (p.skill < buyer.squad[worst].skill ? i : worst), 0);
+        if (seller.squad[starIndex].skill <= buyer.squad[weakIndex].skill) return;
+        const star = seller.squad[starIndex];
+        seller.squad[starIndex] = buyer.squad[weakIndex];
+        buyer.squad[weakIndex] = star;
+    });
+
+    return clubs.map(club => ({ ...club, strength: aiSquadStrength(club.squad) }));
 }
 
 // GDD #3 + #33: a persistent four-tier universe of AI clubs.
@@ -144,12 +245,11 @@ export function processPromotionRelegation(world, playerTable, playerClubName) {
         }
     });
 
+    // Strength evolution now lives in progressAiClubs (derived from squads);
+    // here we only move clubs between tiers.
     const aiClubs = world.aiClubs.map(club => {
         const move = moves.find(m => m.name === club.name);
-        const drift = randInt(-3, 3);
-        return move
-            ? { ...club, tier: move.to, strength: Math.max(35, Math.min(92, club.strength + (move.to < move.from ? 2 : -2) + drift)) }
-            : { ...club, strength: Math.max(35, Math.min(92, club.strength + drift)) };
+        return move ? { ...club, tier: move.to } : club;
     });
 
     const playerMove = moves.find(m => m.name === playerClubName);

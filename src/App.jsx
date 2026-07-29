@@ -10,6 +10,7 @@ import Scouting from './components/Scouting';
 import Shortlist from './components/Shortlist';
 import Tactics from './components/Tactics';
 import Matchday from './components/Matchday';
+import LiveMatch from './components/LiveMatch';
 import Transfers from './components/Transfers';
 import Analytics from './components/Analytics';
 import Facilities from './components/Facilities';
@@ -256,6 +257,8 @@ function App() {
   const [scoutReports, setScoutReports] = useState([]);
   const [transferTargets, setTransferTargets] = useState([]);
   const [lastMatchReport, setLastMatchReport] = useState(null);
+  const liveMatchRef = useRef(null);
+  const [liveMatchActive, setLiveMatchActive] = useState(false);
   const [completedTaskIds, setCompletedTaskIds] = useState(() => new Set());
   const [transferMessage, setTransferMessage] = useState('');
   const [contractMessage, setContractMessage] = useState('');
@@ -524,6 +527,17 @@ function App() {
       clubName: club.name,
       managerName: club.managerName || 'Academy Director',
       savedAt: new Date().toISOString(),
+      // Denormalized so the load screen can show it without parsing the full save.
+      summary: {
+        season,
+        week,
+        day,
+        mode: club.gameMode,
+        difficulty: world.difficulty,
+        tier: world.playerTier,
+        balance: club.balance,
+        academyLevel: club.academyLevel
+      },
       data: saveData
     };
 
@@ -628,6 +642,78 @@ function App() {
     if (savedGames.length === 0) return;
     const latestSave = [...savedGames].sort((a, b) => new Date(b.savedAt) - new Date(a.savedAt))[0];
     loadSavedGame(latestSave.id);
+  };
+
+  const persistSavedGames = (nextSavedGames) => {
+    try {
+      localStorage.setItem(SAVE_LIST_KEY, JSON.stringify(nextSavedGames));
+    } catch {
+      window.alert('Storage is full. Delete or export an old save and try again.');
+      return false;
+    }
+    setSavedGames(nextSavedGames);
+    return true;
+  };
+
+  const renameSavedGame = (saveId) => {
+    const saveRecord = savedGames.find(save => save.id === saveId);
+    if (!saveRecord) return;
+    const name = window.prompt('New save name:', saveRecord.slotName || '');
+    if (!name || !name.trim()) return;
+    persistSavedGames(savedGames.map(save => (save.id === saveId ? { ...save, slotName: name.trim() } : save)));
+  };
+
+  const duplicateSavedGame = (saveId) => {
+    const saveRecord = savedGames.find(save => save.id === saveId);
+    if (!saveRecord) return;
+    const copy = {
+      ...saveRecord,
+      id: crypto.randomUUID ? crypto.randomUUID() : `save-${Date.now()}`,
+      slotName: `${saveRecord.slotName} (copy)`,
+      savedAt: new Date().toISOString()
+    };
+    persistSavedGames([copy, ...savedGames]);
+  };
+
+  const exportSavedGame = (saveId) => {
+    const saveRecord = savedGames.find(save => save.id === saveId);
+    if (!saveRecord) return;
+    const blob = new Blob([JSON.stringify(saveRecord)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${(saveRecord.slotName || 'save').replace(/[^\w-]+/g, '_')}.dynasty.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const importSavedGame = (file) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(reader.result);
+        // Accept a full exported record, or a bare save-data object.
+        const data = parsed?.data?.club ? parsed.data : (parsed?.club ? parsed : null);
+        if (!data) {
+          window.alert('That file is not a Dynasty Academy save.');
+          return;
+        }
+        const record = {
+          id: crypto.randomUUID ? crypto.randomUUID() : `save-${Date.now()}`,
+          slotName: parsed.slotName || data.club?.name || 'Imported Save',
+          clubName: data.club?.name,
+          managerName: data.club?.managerName || 'Academy Director',
+          summary: parsed.summary,
+          savedAt: new Date().toISOString(),
+          data
+        };
+        persistSavedGames([record, ...savedGames]);
+      } catch {
+        window.alert('Could not read that file as a save.');
+      }
+    };
+    reader.readAsText(file);
   };
 
   const calculateWageBill = useCallback(() => {
@@ -736,7 +822,31 @@ function App() {
     };
   };
 
-  const playMatchday = () => {
+  // Builds the opposition from its persistent AI squad; falls back to a
+  // generated squad only for saves that somehow lack one.
+  const buildOpponentTeam = (opponentName) => {
+    const opponentClub = world.aiClubs.find(c => c.name === opponentName);
+    const opponentStrength = opponentClub?.strength ?? 60;
+    const squad = opponentClub?.squad?.length >= 11
+      ? opponentClub.squad
+      : Array(14).fill(null).map((_, i) =>
+        generateRandomPlayer(-(i + 1), 20, 32, false, { qualityBonus: opponentStrength - 60 })
+      );
+    const tactics = {
+      ...DEFAULT_TACTICS,
+      formation: opponentClub?.formation && FORMATIONS[opponentClub.formation] ? opponentClub.formation : pick(Object.keys(FORMATIONS)),
+      style: opponentClub?.tacticalProfile && PLAYING_STYLES[opponentClub.tacticalProfile] ? opponentClub.tacticalProfile : 'possession'
+    };
+    return { name: opponentName, squad, tactics };
+  };
+
+  // Validates this week's fixture and assembles both teams, without simulating
+  // anything yet: the result feeds either the live match or an instant sim.
+  const prepareMatch = () => {
+    const config = difficultyConfig(world);
+    const injuryTraitDiscount = Math.max(0.5, 1 - staffTraitBonus(club, 'sportsScientist', 'injury') * 0.05);
+    const options = { injuryMultiplier: config.injury * injuryTraitDiscount };
+
     const cupMatch = getPlayerCupMatchForWeek(week);
     if (cupMatch) {
       if (day < cupMatch.matchDay) {
@@ -745,42 +855,72 @@ function App() {
           message: `The ${cupMatch.competition} tie is scheduled for ${getDateForWeekAndDay(week, cupMatch.matchDay)}. Please advance the day first.`
         };
       }
-
       const cup = world.cups?.[cupMatch.cupId];
       if (!cup || cup.winner) {
         return { ok: false, message: 'This cup tie is no longer available.' };
       }
-
-      const opponentName = cupMatch.opponent;
-      const opponentClub = world.aiClubs.find(c => c.name === opponentName);
-      const opponentStrength = opponentClub?.strength ?? 60;
-      const rivalSquad = Array(14).fill(null).map((_, i) =>
-        generateRandomPlayer(-(i + 1), 20, 32, false, { qualityBonus: opponentStrength - 60 })
-      );
-      const opponentTactics = {
-        ...DEFAULT_TACTICS,
-        formation: pick(Object.keys(FORMATIONS)),
-        style: opponentClub?.tacticalProfile && PLAYING_STYLES[opponentClub.tacticalProfile] ? opponentClub.tacticalProfile : 'possession'
-      };
-
       const isPlayerHome = cupMatch.home === club.name;
       const playerTeam = { name: club.name, squad: club.squad, tactics: club.tactics };
-      const rivalTeam = { name: opponentName, squad: rivalSquad, tactics: opponentTactics };
-      const homeTeamObj = isPlayerHome ? playerTeam : rivalTeam;
-      const awayTeamObj = isPlayerHome ? rivalTeam : playerTeam;
+      const rivalTeam = buildOpponentTeam(cupMatch.opponent);
+      return {
+        ok: true,
+        type: 'cup',
+        cupMatch,
+        isPlayerHome,
+        homeTeam: isPlayerHome ? playerTeam : rivalTeam,
+        awayTeam: isPlayerHome ? rivalTeam : playerTeam,
+        options: { ...options, bigMatch: true }
+      };
+    }
 
-      const config = difficultyConfig(world);
-      const injuryTraitDiscount = Math.max(0.5, 1 - staffTraitBonus(club, 'sportsScientist', 'injury') * 0.05);
-      let result = null;
-      const outcome = simulateCupRound(cup, world, club, null, () => {
-        result = MatchEngine.simulate(homeTeamObj, awayTeamObj, { injuryMultiplier: config.injury * injuryTraitDiscount, bigMatch: true });
-        return result;
-      });
-      if (!result || !outcome.playerTie) {
-        return { ok: false, message: 'Could not play this cup tie.' };
-      }
+    const currentWeekSchedule = schedule.find(m => m.week === week);
+    if (!currentWeekSchedule) {
+      return { ok: false, message: 'No match scheduled this week.' };
+    }
+    const playerMatch = currentWeekSchedule.matches.find(
+      m => m.home === club.name || m.away === club.name
+    );
+    if (!playerMatch) {
+      return { ok: false, message: 'No fixture for your club this week.' };
+    }
+    if (playerMatch.played) {
+      return { ok: false, message: 'This match has already been played.' };
+    }
+    if (day < playerMatch.matchDay) {
+      return {
+        ok: false,
+        message: `The match is scheduled for ${getDateForWeekAndDay(week, playerMatch.matchDay)}. Please advance the day first.`
+      };
+    }
+    const isPlayerHome = playerMatch.home === club.name;
+    const playerTeam = { name: club.name, squad: club.squad, tactics: club.tactics };
+    const rivalTeam = buildOpponentTeam(isPlayerHome ? playerMatch.away : playerMatch.home);
+    return {
+      ok: true,
+      type: 'league',
+      playerMatch,
+      currentWeekSchedule,
+      isPlayerHome,
+      homeTeam: isPlayerHome ? playerTeam : rivalTeam,
+      awayTeam: isPlayerHome ? rivalTeam : playerTeam,
+      options
+    };
+  };
 
-      const isWinner = outcome.playerTie.won;
+  // Applies a finished cup result to club/world state.
+  const completeCupMatch = (result, prep) => {
+    const { cupMatch, isPlayerHome } = prep;
+    const cup = world.cups?.[cupMatch.cupId];
+    if (!cup || cup.winner) {
+      return { ok: false, message: 'This cup tie is no longer available.' };
+    }
+    const opponentName = cupMatch.opponent;
+    const outcome = simulateCupRound(cup, world, club, null, () => result);
+    if (!outcome.playerTie) {
+      return { ok: false, message: 'Could not play this cup tie.' };
+    }
+
+    const isWinner = outcome.playerTie.won;
       const isDraw = result.result === 'D';
       const ourCleanSheet = isPlayerHome ? result.homeCleanSheet : result.awayCleanSheet;
 
@@ -868,47 +1008,9 @@ function App() {
       };
     }
 
-    const currentWeekSchedule = schedule.find(m => m.week === week);
-    if (!currentWeekSchedule) {
-      return { ok: false, message: 'No match scheduled this week.' };
-    }
-    const playerMatch = currentWeekSchedule.matches.find(
-      m => m.home === club.name || m.away === club.name
-    );
-    if (!playerMatch) {
-      return { ok: false, message: 'No fixture for your club this week.' };
-    }
-    if (playerMatch.played) {
-      return { ok: false, message: 'This match has already been played.' };
-    }
-    if (day < playerMatch.matchDay) {
-      return {
-        ok: false,
-        message: `The match is scheduled for ${getDateForWeekAndDay(week, playerMatch.matchDay)}. Please advance the day first.`
-      };
-    }
-
-    const opponentName = playerMatch.home === club.name ? playerMatch.away : playerMatch.home;
-    const opponentClub = world.aiClubs.find(c => c.name === opponentName);
-    const opponentStrength = opponentClub?.strength ?? 60;
-    const rivalSquad = Array(14).fill(null).map((_, i) =>
-      generateRandomPlayer(-(i + 1), 20, 32, false, { qualityBonus: opponentStrength - 60 })
-    );
-    const opponentTactics = {
-      ...DEFAULT_TACTICS,
-      formation: pick(Object.keys(FORMATIONS)),
-      style: opponentClub?.tacticalProfile && PLAYING_STYLES[opponentClub.tacticalProfile] ? opponentClub.tacticalProfile : 'possession'
-    };
-
-    const isPlayerHome = playerMatch.home === club.name;
-    const playerTeam = { name: club.name, squad: club.squad, tactics: club.tactics };
-    const rivalTeam = { name: opponentName, squad: rivalSquad, tactics: opponentTactics };
-    const homeTeamObj = isPlayerHome ? playerTeam : rivalTeam;
-    const awayTeamObj = isPlayerHome ? rivalTeam : playerTeam;
-
-    const config = difficultyConfig(world);
-    const injuryTraitDiscount = Math.max(0.5, 1 - staffTraitBonus(club, 'sportsScientist', 'injury') * 0.05);
-    const result = MatchEngine.simulate(homeTeamObj, awayTeamObj, { injuryMultiplier: config.injury * injuryTraitDiscount });
+  // Applies a finished league result: rest of round, tables, form, confidence.
+  const completeLeagueMatch = (result, prep) => {
+    const { playerMatch, currentWeekSchedule, isPlayerHome } = prep;
 
     // Simulate the rest of the round using persistent AI strengths.
     const simulatedMatches = currentWeekSchedule.matches.map(m => {
@@ -1009,6 +1111,33 @@ function App() {
     };
   };
 
+  // Kick off a live, watchable match for this week's fixture. The result is
+  // only applied when the live match finishes (finishLiveMatch).
+  const startMatchday = () => {
+    if (liveMatchActive) return { ok: false, message: 'A match is already in progress.' };
+    const prep = prepareMatch();
+    if (!prep.ok) return prep;
+    const engineState = MatchEngine.createLive(prep.homeTeam, prep.awayTeam, {
+      ...prep.options,
+      aiSides: [prep.isPlayerHome ? 'away' : 'home']
+    });
+    liveMatchRef.current = { engineState, prep };
+    setLiveMatchActive(true);
+    return { ok: true, message: '' };
+  };
+
+  const finishLiveMatch = () => {
+    const live = liveMatchRef.current;
+    if (!live) return { ok: false, message: 'No live match in progress.' };
+    const result = MatchEngine.finalizeLive(live.engineState);
+    const outcome = live.prep.type === 'cup'
+      ? completeCupMatch(result, live.prep)
+      : completeLeagueMatch(result, live.prep);
+    liveMatchRef.current = null;
+    setLiveMatchActive(false);
+    return outcome;
+  };
+
   const MAX_TRACKED_SCOUT_REPORTS = 16;
 
   const generateScoutReports = () => {
@@ -1039,6 +1168,7 @@ function App() {
 
   const handleAdvanceDay = () => {
     if (!allTodaysTasksComplete) return;
+    if (liveMatchActive) return; // finish the live match before moving on
     autosavePendingRef.current = true;
     advanceDay();
     setSaveMessage('');
@@ -1467,7 +1597,7 @@ function App() {
         </div>
         {homeMode === 'menu' && (
           <div className="home-menu">
-            <button className="home-menu-button" onClick={() => setHomeMode('load')} disabled={savedGames.length === 0}>
+            <button className="home-menu-button" onClick={() => setHomeMode('load')}>
               Load Save
             </button>
             <button className="home-menu-button" onClick={continueLatestSave} disabled={!latestSave}>
@@ -1483,21 +1613,58 @@ function App() {
           <div className="home-panel">
             <div className="home-panel-header">
               <h2>Choose Save</h2>
-              <button className="text-button" onClick={() => setHomeMode('menu')}>Back</button>
+              <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+                <label className="text-button" style={{ cursor: 'pointer' }}>
+                  Import Save
+                  <input
+                    type="file"
+                    accept=".json,application/json"
+                    style={{ display: 'none' }}
+                    onChange={event => { importSavedGame(event.target.files[0]); event.target.value = ''; }}
+                  />
+                </label>
+                <button className="text-button" onClick={() => setHomeMode('menu')}>Back</button>
+              </div>
             </div>
             <div className="save-list">
-              {savedGames.map(save => (
-                <div key={save.id} className="save-slot">
-                  <button className="save-slot-load" onClick={() => loadSavedGame(save.id)}>
-                    <strong>{save.slotName}</strong>
-                    <span>{save.clubName || save.data?.club?.name || 'Unknown Club'}</span>
-                    <small>Season {save.data?.season ?? 1}, Week {save.data?.week ?? 1} - {new Date(save.savedAt).toLocaleString()}</small>
-                  </button>
-                  <button className="save-delete-button" onClick={() => deleteSavedGame(save.id)}>
-                    Delete
-                  </button>
-                </div>
-              ))}
+              {savedGames.length === 0 && (
+                <p style={{ color: 'var(--text-secondary)', padding: '12px' }}>No saves yet. Start a new save or import one.</p>
+              )}
+              {savedGames.map(save => {
+                const summary = save.summary || {
+                  season: save.data?.season ?? 1,
+                  week: save.data?.week ?? 1,
+                  mode: save.data?.club?.gameMode,
+                  tier: save.data?.world?.playerTier,
+                  balance: save.data?.club?.balance,
+                  academyLevel: save.data?.club?.academyLevel
+                };
+                const leagueName = summary.tier ? LEAGUE_TIERS[summary.tier - 1]?.name : null;
+                return (
+                  <div key={save.id} className="save-slot">
+                    <button className="save-slot-load" onClick={() => loadSavedGame(save.id)}>
+                      <strong>{save.slotName}</strong>
+                      <span>
+                        {save.clubName || save.data?.club?.name || 'Unknown Club'}
+                        {summary.mode ? ` • ${getModeLabel(summary.mode)}` : ''}
+                      </span>
+                      <small>
+                        Season {summary.season}, Week {summary.week}
+                        {leagueName ? ` • ${leagueName}` : ''}
+                        {typeof summary.balance === 'number' ? ` • $${summary.balance.toLocaleString()}` : ''}
+                        {summary.academyLevel ? ` • Academy Lv ${summary.academyLevel}` : ''}
+                      </small>
+                      <small>{new Date(save.savedAt).toLocaleString()}</small>
+                    </button>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                      <button className="text-button" onClick={() => renameSavedGame(save.id)}>Rename</button>
+                      <button className="text-button" onClick={() => duplicateSavedGame(save.id)}>Copy</button>
+                      <button className="text-button" onClick={() => exportSavedGame(save.id)}>Export</button>
+                      <button className="save-delete-button" onClick={() => deleteSavedGame(save.id)}>Delete</button>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}
@@ -1690,7 +1857,13 @@ function App() {
             mentors={(club.staffList || []).filter(s => s.role === 'mentor').map(s => ({ id: s.id, name: s.name }))}
           />
         )}
-        {view === 'matchday' && <Matchday club={club} nextMatch={currentWeekMatch} week={week} day={day} schedule={playerSchedule} onPlayMatch={playMatchday} autoAdvance={settings.autoAdvanceAfterMatch} lastReport={lastMatchReport} />}
+        {view === 'matchday' && (
+          liveMatchActive && liveMatchRef.current ? (
+            <LiveMatch live={liveMatchRef.current} onFinish={finishLiveMatch} />
+          ) : (
+            <Matchday club={club} nextMatch={currentWeekMatch} week={week} day={day} schedule={playerSchedule} onPlayMatch={startMatchday} autoAdvance={settings.autoAdvanceAfterMatch} lastReport={lastMatchReport} />
+          )
+        )}
         {view === 'transfers' && (
           <Transfers
             club={club}

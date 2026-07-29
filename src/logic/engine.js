@@ -5,7 +5,8 @@ import { MatchEngine } from './match';
 import {
     createPyramid, teamsForTier, simulateOtherTiers, tableFromSchedule, sortTable,
     processPromotionRelegation, leaguePrizeMoney, createCup, createSuperCup, cupRoundThisWeek, simulateCupRound,
-    continentalQualification, createContinentalCampaign, simulateContinentalWeek, clubStrength
+    continentalQualification, createContinentalCampaign, simulateContinentalWeek, clubStrength,
+    ensureAiSquads, progressAiClubs
 } from './league';
 import { createYouthSeason, playYouthRound, playYouthCups, computeYouthAwards } from './youth';
 import { computeWeeklyFinances, settleBalance, generateSponsorOffers, boardConfidenceDelta } from './economy';
@@ -105,6 +106,10 @@ export function migrateGameState(club, world) {
         migratedWorld = createWorld(migratedClub.name, { tier });
     } else if (!migratedWorld.academyRegion) {
         migratedWorld = { ...migratedWorld, academyRegion: pick(YOUTH_REGIONS) };
+    }
+    // Older saves stored AI clubs without persistent squads.
+    if (migratedWorld.aiClubs?.some(c => !c.squad || !c.formation)) {
+        migratedWorld = { ...migratedWorld, aiClubs: ensureAiSquads(migratedWorld.aiClubs) };
     }
     return { club: migratedClub, world: migratedWorld };
 }
@@ -256,10 +261,14 @@ export function processWeeklyTick({ club, world, week, season, playerIdCounter, 
             return;
         }
         const outcome = simulateCupRound(cup, nextWorld, nextClub, null, (opponentName, playerIsHome) => {
+            const opponentClub = nextWorld.aiClubs.find(c => c.name === opponentName);
             const strength = clubStrength(nextWorld.aiClubs, opponentName, 60);
-            const opponentSquad = Array(14).fill(null).map((_, i) => generateRandomPlayer(-(i + 1), 20, 32, false, { qualityBonus: strength - 60 }));
-            const home = playerIsHome ? { ...nextClub } : { name: opponentName, squad: opponentSquad };
-            const away = playerIsHome ? { name: opponentName, squad: opponentSquad } : { ...nextClub };
+            const opponentSquad = opponentClub?.squad?.length >= 11
+                ? opponentClub.squad
+                : Array(14).fill(null).map((_, i) => generateRandomPlayer(-(i + 1), 20, 32, false, { qualityBonus: strength - 60 }));
+            const opponentTeam = { name: opponentName, squad: opponentSquad, tactics: opponentClub?.formation ? { formation: opponentClub.formation } : undefined };
+            const home = playerIsHome ? { ...nextClub } : opponentTeam;
+            const away = playerIsHome ? opponentTeam : { ...nextClub };
             return MatchEngine.simulate(home, away, { bigMatch: true });
         });
         nextWorld.cups = { ...nextWorld.cups, [cupId]: outcome.cup };
@@ -395,7 +404,8 @@ export function processSeasonEnd({ club, world, season, schedule, playerIdCounte
         }
     }
     nextWorld.playerTier = outcome.newPlayerTier;
-    nextWorld.aiClubs = outcome.aiClubs;
+    // AI squads age, develop, retire, and regenerate; strengths re-derive from squads.
+    nextWorld.aiClubs = progressAiClubs(outcome.aiClubs);
     nextWorld.leagueTables = {};
 
     // Youth awards.

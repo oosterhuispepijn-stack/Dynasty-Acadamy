@@ -9,11 +9,11 @@ import { MatchEngine } from '../../src/logic/match';
 import { getDateForWeekAndDay } from '../../src/logic/dateUtils';
 import { computeWeeklyFinances, settleBalance } from '../../src/logic/economy';
 import { createWorld, processWeeklyTick, processSeasonEnd, migrateGameState, applyInboxAction } from '../../src/logic/engine';
-import { teamsForTier, pairingsForRound, sortTable, emptyTable, applyResult } from '../../src/logic/league';
+import { teamsForTier, pairingsForRound, sortTable, emptyTable, applyResult, aiSquadStrength, ensureAiSquads, progressAiClubs } from '../../src/logic/league';
 import { createRecruitmentTarget, applyRecruitAction, applyProtectionAction, processPoachingThreats, progressRecruitmentBattles, RECRUIT_ACTIONS } from '../../src/logic/recruitment';
 import { evaluateBid, evaluateContractOffer, playerAcceptsMove, isTransferWindowOpen } from '../../src/logic/transfers';
 import { splitAcademyByAgeGroup, promotionCheck, playYouthRound } from '../../src/logic/youth';
-import { DEFAULT_TACTICS } from '../../src/logic/constants';
+import { DEFAULT_TACTICS, MATCH_PRESETS } from '../../src/logic/constants';
 import { createStaffMember, migrateStaffMember, calculateStaffRating, staffFitForClub, staffTraitBonus, POSITIVE_STAFF_TRAITS, NEGATIVE_STAFF_TRAITS } from '../../src/logic/staff';
 import { scoutAccuracy, accuracyTier, scoutedEstimate, progressScouting } from '../../src/logic/scouting';
 import { deriveProsAndCons } from '../../src/logic/playerDisplay';
@@ -114,7 +114,8 @@ describe('match engine', () => {
         expect(result.homeGoals).toBeGreaterThanOrEqual(0);
         expect(result.stats.possession[0] + result.stats.possession[1]).toBe(100);
         expect(result.momentum.length).toBe(6);
-        expect(result.playedPlayers.length).toBe(22);
+        // 22 starters, plus any forced substitutions after in-match injuries.
+        expect(result.playedPlayers.length).toBeGreaterThanOrEqual(22);
         expect(Object.keys(result.ratings).length).toBeGreaterThan(0);
         expect(result.scorers.length).toBe(result.homeGoals + result.awayGoals);
     });
@@ -145,6 +146,94 @@ describe('match engine', () => {
         const ids = eleven.map(s => s.player.id);
         expect(ids).not.toContain(squad[0].id);
         expect(ids).not.toContain(squad[1].id);
+    });
+});
+
+describe('AI squad persistence', () => {
+    it('creates pyramid clubs with persistent squads, a formation, and squad-derived strength', () => {
+        const world = createWorld('Me FC', { tier: 2 });
+        world.aiClubs.forEach(c => {
+            expect(c.squad.length).toBeGreaterThanOrEqual(16);
+            expect(c.formation).toBeTruthy();
+            expect(c.strength).toBe(aiSquadStrength(c.squad));
+        });
+    });
+
+    it('migrates squadless AI clubs from old saves', () => {
+        const upgraded = ensureAiSquads([{ name: 'Old Club', tier: 2, strength: 65 }]);
+        expect(upgraded[0].squad.length).toBeGreaterThan(0);
+        expect(upgraded[0].formation).toBeTruthy();
+        // Existing strength is kept as the generation target, then squads drive it.
+        expect(aiSquadStrength(upgraded[0].squad)).toBeGreaterThan(40);
+    });
+
+    it('ages, retires, and regenerates AI squads across seasons without drift out of bounds', () => {
+        let clubs = createWorld('Me FC', { tier: 2 }).aiClubs;
+        for (let season = 0; season < 5; season++) clubs = progressAiClubs(clubs);
+        clubs.forEach(c => {
+            expect(c.squad.length).toBeGreaterThanOrEqual(16);
+            expect(c.strength).toBeGreaterThan(30);
+            expect(c.strength).toBeLessThanOrEqual(95);
+            c.squad.forEach(p => {
+                expect(p.age).toBeLessThan(40);
+                expect(p.skill).toBeGreaterThanOrEqual(30);
+            });
+        });
+    });
+});
+
+describe('live match engine', () => {
+    const makeTeams = () => ({
+        home: { name: 'H', squad: Array.from({ length: 18 }, (_, i) => generateRandomPlayer(i + 1, 20, 30)), tactics: DEFAULT_TACTICS },
+        away: { name: 'A', squad: Array.from({ length: 18 }, (_, i) => generateRandomPlayer(i + 100, 20, 30)), tactics: { ...DEFAULT_TACTICS, formation: '4-4-2' } }
+    });
+
+    it('steps minute by minute and finalizes into the classic result shape', () => {
+        const { home, away } = makeTeams();
+        const state = MatchEngine.createLive(home, away, {});
+        expect(state.minute).toBe(0);
+        MatchEngine.stepLive(state, 45);
+        expect(state.minute).toBe(45);
+        expect(state.finished).toBe(false);
+        MatchEngine.stepLive(state, 45);
+        expect(state.finished).toBe(true);
+        const result = MatchEngine.finalizeLive(state);
+        expect(result.momentum.length).toBe(6);
+        expect(result.scorers.length).toBe(result.homeGoals + result.awayGoals);
+        expect(result.playedPlayers.length).toBeGreaterThanOrEqual(22);
+        expect(result.stats.possession[0] + result.stats.possession[1]).toBe(100);
+    });
+
+    it('allows substitutions up to five and rejects the sixth', () => {
+        const { home, away } = makeTeams();
+        const state = MatchEngine.createLive(home, away, {});
+        MatchEngine.stepLive(state, 10);
+        while (state.home.subsUsed < 5 && state.home.bench.length > 0) {
+            const out = state.home.eleven.find(s => s.enteredMinute === 0 && s.player.position !== 'GK');
+            const outcome = MatchEngine.substituteLive(state, 'home', out.player.id, state.home.bench[0].id);
+            expect(outcome.ok).toBe(true);
+        }
+        expect(state.home.subsUsed).toBe(5);
+        const denied = MatchEngine.substituteLive(state, 'home', state.home.eleven[1].player.id, state.home.bench[0]?.id);
+        expect(denied.ok).toBe(false);
+        // Substituted players still count as participants for ratings/appearances.
+        MatchEngine.stepLive(state, 90);
+        const result = MatchEngine.finalizeLive(state);
+        expect(result.playedPlayers.length).toBeGreaterThanOrEqual(27);
+    });
+
+    it('applies tactical presets on top of base tactics and lets the AI side react', () => {
+        const { home, away } = makeTeams();
+        const state = MatchEngine.createLive(home, away, { aiSides: ['away'] });
+        MatchEngine.applyPresetLive(state, 'home', 'all-out-attack');
+        expect(state.home.preset).toBe('all-out-attack');
+        expect(state.home.tactics.tempo).toBe(Math.min(100, DEFAULT_TACTICS.tempo + MATCH_PRESETS['all-out-attack'].tempo));
+        MatchEngine.stepLive(state, 90);
+        expect(state.finished).toBe(true);
+        // At least ten AI players remain on the pitch (barring red cards).
+        expect(state.away.eleven.length).toBeGreaterThanOrEqual(9);
+        const result = MatchEngine.finalizeLive(state);
+        expect(result.result).toMatch(/[HAD]/);
     });
 });
 

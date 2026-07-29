@@ -55,6 +55,14 @@ export const DEFAULT_TACTICS = {
     teamTalk: 'calm'
 };
 
+// In-match tactical presets: slider deltas applied on top of the pre-match tactics.
+export const MATCH_PRESETS = {
+    balanced: { name: 'Balanced', tempo: 0, passRisk: 0, defensiveLine: 0, pressingHeight: 0 },
+    'protect-lead': { name: 'Protect Lead', tempo: -15, passRisk: -25, defensiveLine: -20, pressingHeight: -15 },
+    'chase-goal': { name: 'Chase The Game', tempo: 15, passRisk: 15, defensiveLine: 10, pressingHeight: 15 },
+    'all-out-attack': { name: 'All-Out Attack', tempo: 30, passRisk: 35, defensiveLine: 30, pressingHeight: 25 }
+};
+
 export const TEAM_TALKS = {
     calm: { name: 'Calm & Composed', boost: 0, riskFree: true },
     motivational: { name: 'Motivational', boost: 0.06, backfire: 0.15 },

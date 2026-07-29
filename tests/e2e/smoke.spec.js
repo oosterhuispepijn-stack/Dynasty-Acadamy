@@ -25,8 +25,8 @@ test.describe('Dynasty Academy Manager smoke', () => {
             await expect(page.locator('#main-content')).toBeVisible();
         }
 
-        // Save the game
-        await page.getByRole('button', { name: 'Save Game' }).click();
+        // Save the game (sidebar "Save" control)
+        await page.getByRole('button', { name: 'Save', exact: true }).click();
     });
 
     test('daily tasks are mandatory before advancing, and a full week can be played through', async ({ page }) => {
@@ -46,6 +46,9 @@ test.describe('Dynasty Academy Manager smoke', () => {
             const matchButton = page.locator('.hero-card button');
             if ((await matchButton.innerText()) === 'Play Match') {
                 await matchButton.click();
+                // The live match screen opens paused at kick-off; sim it instantly.
+                await page.getByRole('button', { name: /Instant Result/ }).click();
+                await page.getByRole('button', { name: /Full-Time Report/ }).click();
                 await expect(page.getByText('Match Statistics')).toBeVisible();
             }
         };
@@ -193,9 +196,10 @@ test.describe('Dynasty Academy Manager smoke', () => {
         await page.getByRole('button', { name: 'Create Save' }).click();
 
         await page.locator('#sidebar li', { hasText: 'Scouting' }).first().click();
-        await page.getByRole('button', { name: 'Run Scouting Assignment' }).click();
-        await page.getByRole('button', { name: 'Shortlist' }).first().click();
-        await page.locator('#sidebar li', { hasText: 'Transfers' }).first().click();
+        await page.getByRole('button', { name: 'Send Scouts Out' }).click();
+        await page.getByRole('button', { name: 'Shortlist', exact: true }).first().click();
+        // Bidding now lives on the dedicated Shortlist screen.
+        await page.locator('#sidebar li', { hasText: 'Shortlist' }).first().click();
         await expect(page.getByRole('button', { name: /Bid|Window closed|No funds/ }).first()).toBeVisible();
     });
 
