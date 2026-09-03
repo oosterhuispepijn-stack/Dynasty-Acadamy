@@ -1,0 +1,488 @@
+# ⚽ DYNASTY ACADEMY MANAGER
+### Game Design Document | Version 1.0
+*"Football Manager meets EA FC Youth Academy meets Retro Bowl Dynasty Mode"*
+
+> **CONFIDENTIAL | INTERNAL DEVELOPMENT DOCUMENT**
+
+---
+
+## Table of Contents
+
+| # | Section |
+|---|---------|
+| 1 | [Vision & Pillars](#1-vision--core-pillars) |
+| 2 | [USP — Unique Selling Points](#2-usp--unique-selling-points) |
+| 3 | [Game Modes](#3-game-modes) |
+| 4 | [Core Gameplay Loop](#4-core-gameplay-loop) |
+| 5 | [League Universe & Competitions](#5-league-universe--competitions) |
+| 6 | [Youth Leagues](#6-youth-leagues) |
+| 7 | [Academy DNA](#7-academy-dna) |
+| 8 | [Youth Academy System](#8-youth-academy-system) |
+| 9 | [Player Attributes](#9-player-attributes) |
+| 10 | [Personality System](#10-personality-system) |
+| 11 | [Hidden Attributes](#11-hidden-attributes) |
+| 12 | [Dynamic Potential](#12-dynamic-potential-system) |
+| 13 | [School & Private Life](#13-school--private-life-system) |
+| 14 | [Wonderkid Story Engine](#14-wonderkid-story-engine) |
+| 15 | [Golden Generation System](#15-golden-generation-system) |
+| 16 | [Talent Recruitment](#16-talent-recruitment) |
+| 17 | [Academy Infrastructure](#17-academy-infrastructure) |
+| 18 | [Academy Prestige](#18-academy-prestige) |
+| 19 | [Tactics System](#19-tactics-system) |
+| 20 | [Match Engine](#20-match-engine) |
+| 21 | [Transfer Market](#21-transfer-market) |
+| 22 | [Agent System](#22-agent-system) |
+| 23 | [Economy System](#23-economy-system) |
+| 24 | [Career & Reputation System](#24-career--reputation-system) |
+| 25 | [Difficulty Settings](#25-difficulty-settings) |
+| 26 | [Legacy System](#26-legacy-system) |
+| 27 | [Endgame Vision](#27-endgame-vision) |
+
+---
+
+## 1. Vision & Core Pillars
+
+**Dynasty Academy Manager** is a long-term football management game with a focus on youth development, talent progression, and club building. The player simultaneously takes on the roles of:
+
+- Academy Director
+- Head Coach
+- Head Scout
+- Sporting Director
+- Club Owner *(optional)*
+
+**The goal is not to buy as many stars as possible. The goal is:**
+
+> **Discover an unknown 13-year-old, develop them, and celebrate them as a club legend years later.**
+
+*Every save file should create unique stories across 100+ seasons.*
+
+---
+
+## 2. USP — Unique Selling Points
+
+| Feature | Description |
+|---------|-------------|
+| 🌟 **Youth Academy as the Core** | The academy is more important than transfers. Everything revolves around developing homegrown talent. |
+| 🌟 **Dynamic Potential** | Potential can rise or fall. No guaranteed wonderkids — every player's ceiling is earned. |
+| 🌟 **Academy DNA** | Each club develops specific player types better. Over time, a genuine footballing identity emerges. |
+| 🌟 **Wonderkid Story Engine** | Every player has a unique background story, creating emotional investment and memorable careers. |
+| 🌟 **Golden Generations** | Legendary youth cohorts appear rarely — a once-in-a-decade event that reshapes the club. |
+| 🌟 **100+ Season Dynasty** | Hall of Fame, record books, and club history persist permanently across all seasons. |
+| 🌟 **No Sacking** | The player builds a long-term dynasty. Failure leads to challenge, not game over. |
+
+---
+
+## 3. Game Modes
+
+| Mode | Tier | Scope | Target Audience |
+|------|------|-------|-----------------|
+| 🧢 **Coach Mode** | Entry level | Tactics, squad, matchday management only. | New players, casual fans |
+| 👔 **Manager Mode** | Standard | Coach Mode + academy, scouting, contracts, staff. | Core audience |
+| 👑 **Dynasty Mode** | Full experience | Manager Mode + finances, stadium, sponsors, club DNA, infrastructure. | Veterans |
+| 🏗️ **Founder Mode** | Hardcore challenge | Build your own club from League Two with a 2,500-seat stadium and no history. | Hardcore players |
+
+### Founder Mode — Long-term Goal
+
+> **Win the Champions League with at least 80% homegrown players — starting from League Two with a Level 1 academy, a 2,500-seat stadium, no budget, and no history.**
+
+---
+
+## 4. Core Gameplay Loop
+
+The game is structured around a **7-day weekly cycle**. Each day has a distinct focus area:
+
+| Day | Focus Area | Key Activities |
+|-----|-----------|----------------|
+| 🏋️ **Monday** | Training Centre | Plan weekly training schedule · Schedule individual development sessions · Assign mentors to young players · Manage injuries and recovery |
+| 🔭 **Tuesday** | Scouting Day | Review scout reports · Observe potential talent · Invite players to trial sessions |
+| 🏫 **Wednesday** | Academy Review | Analyse U13 performance metrics · Review U15 progression · Check U17 loan updates · Evaluate U19 first-team readiness |
+| 📋 **Thursday** | Tactics Day | Opponent analysis · Set-piece preparation · Formation & role adjustments |
+| 🏟️ **Friday** | Club Day | Press conference · Contract negotiations · Sponsor meetings · Player & family conversations |
+| ⚽ **Saturday** | Matchday | First team league or cup match · Youth team fixtures · Live management & half-time decisions |
+| 📊 **Sunday** | Weekly Report | Review player development · Financial summary · Transfer window activity · Injury updates |
+
+---
+
+## 5. League Universe & Competitions
+
+### Professional Leagues
+
+| League | Teams | Level |
+|--------|-------|-------|
+| **Premier Division** | 20 | First Division |
+| **Championship** | 20 | Second Division |
+| **League One** | 20 | Third Division |
+| **League Two** | 20 | Fourth Division |
+
+### International Competitions
+
+| Competition | Teams | Format |
+|-------------|-------|--------|
+| **Champions League** | 32 | Group + Knockout |
+| **Europa League** | 32 | Group + Knockout |
+| **Conference League** | 32 | Group + Knockout |
+
+### Domestic Cup Competitions
+
+| Cup | Teams | Qualifier |
+|-----|-------|-----------|
+| **National Cup** | 80 | All professional clubs |
+| **League Cup** | 40 | Top two divisions |
+| **Super Cup** | 2 | League Champion vs Cup Winner |
+
+---
+
+## 6. Youth Leagues
+
+Each age group operates its own national league system with four regional divisions and dedicated youth competitions:
+
+| Age Group | Divisions | Regions | Teams | Notes |
+|-----------|-----------|---------|-------|-------|
+| **U13** | 4 Regional Leagues | N / S / E / W | 80 | Initial talent identification |
+| **U15** | 4 Regional Leagues | N / S / E / W | 80 | Potential revealed |
+| **U17** | 4 Regional Leagues | N / S / E / W | 80 | Mentoring & loans begin |
+| **U19** | 4 Regional Leagues | N / S / E / W | 80 | Pro contract eligibility |
+| **U21 / Reserve** | National League | — | 60 | Bridge to first team |
+| **Youth Champions League** | European Competition | — | 32 | Elite clubs only |
+| **Elite Academy Cup** | Prestige Cup | — | 32 | Top 32 academies |
+
+---
+
+## 7. Academy DNA
+
+Every club possesses a core footballing identity — a **DNA** — that determines which player types it develops most effectively. This DNA is established during club creation (or inherited from an existing club's history) and evolves slowly over time through coaching decisions and transfer philosophy.
+
+| DNA Type | Primary Effect | Example Player Type Produced |
+|----------|---------------|------------------------------|
+| **Technique** | Enhanced ball control & first touch | Creative midfielders, technical wingers |
+| **Pace** | Superior acceleration & speed attributes | Explosive forwards, attacking fullbacks |
+| **Mentality** | Improved resilience & work rate | Box-to-box midfielders, pressing specialists |
+| **Creativity** | Better decision-making & vision | Playmakers, number 10s |
+| **Athleticism** | Superior physical development | Dominant centre-backs, physical strikers |
+| **Goalkeeping** | Enhanced keeper attributes overall | World-class goalkeepers |
+
+> **Example:** After 30 seasons of Technique DNA investment, Dynasty FC becomes recognised as *"the club that produces Europe's finest midfielders."* This reputation attracts talent globally.
+
+---
+
+## 8. Youth Academy System
+
+The academy is structured across four age groups, each with progressively deeper systems and responsibilities:
+
+| Group | Ages | Visible Attributes | New Systems |
+|-------|------|--------------------|-------------|
+| **U13** | 13–14 | Technique (A–F), Athleticism (A–F), Mentality (A–F) | Basic training, initial scouting |
+| **U15** | 15–16 | All U13 attributes + Potential rating + Personality traits | Potential revealed, personality system active |
+| **U17** | 17–18 | Full attribute profile visible to coaching staff | Mentoring, loan deals, specialist training programmes |
+| **U19** | 19–20 | Complete profile, hidden attributes partially revealed | Professional contracts, B-team integration, first-team call-ups |
+
+---
+
+## 9. Player Attributes
+
+Player attributes are grouped into three categories. All attributes are rated **1–20**.
+
+| Technical (1–20) | Physical (1–20) | Mental (1–20) |
+|-----------------|-----------------|---------------|
+| Dribbling | Pace | Decision-making |
+| Passing | Stamina | Concentration |
+| Ball Control | Strength | Bravery |
+| Shooting | Agility | Teamwork |
+| Crossing | — | — |
+
+---
+
+## 10. Personality System
+
+Personality traits are rated **1–20** and directly influence a player's long-term development, in-game performance, contract behaviour, and career trajectory.
+
+| Trait | Impact on Development | Impact on Career |
+|-------|----------------------|-----------------|
+| **Professionalism** | Training quality & attribute growth rate | Contract reliability, fewer disciplinary issues |
+| **Ambition** | Faster progression when challenged | Transfer requests if stagnating |
+| **Loyalty** | Wage demands moderated | Less likely to force exit, longer contracts |
+| **Discipline** | Consistent output in training | Fewer injuries, stable form |
+| **Leadership** | Boosts surrounding players' development | Captain material, dressing room influence |
+| **Composure** | Performs under high pressure moments | Big-match performances, penalty taker |
+
+---
+
+## 11. Hidden Attributes
+
+Hidden attributes are not visible in standard views. Only scouts with sufficient ability can uncover them. They add a layer of risk and discovery to every signing and youth intake.
+
+| Hidden Attribute | Effect |
+|-----------------|--------|
+| **Work Rate** | Determines off-ball movement and pressing intensity |
+| **Big Match Mentality** | Performance multiplier in finals, derbies, and decisive matches |
+| **Injury Susceptibility** | Hidden modifier increasing or decreasing injury frequency |
+| **Development Ceiling** | Hard cap on how high attributes can ultimately reach |
+| **Team Chemistry** | Bonus or penalty applied when playing alongside specific teammates |
+
+---
+
+## 12. Dynamic Potential System
+
+Potential is **not fixed**. It responds to training quality, personality, environment, and random life events. This is the central design philosophy of Dynasty Academy Manager.
+
+| Starting Potential | Outcome Potential | Resulting Tier | Likelihood |
+|-------------------|------------------|----------------|------------|
+| 150 (at age 15) | 190+ | **World Class / Ballon d'Or Contender** | Rare |
+| 150 (at age 15) | 170–189 | **International Starter** | Moderate |
+| 150 (at age 15) | 155–169 | **Solid Professional** | Common |
+| 150 (at age 15) | 120–154 | **Failed Talent / Career Pro** | Possible |
+
+> **Design principle:** There are no guaranteed wonderkids. Every talent is a project. Every project is a story.
+
+---
+
+## 13. School & Private Life System
+
+Youth players are not just footballers — they are teenagers. Their lives outside football directly impact their development. Managers must respond to personal situations wisely.
+
+### Possible Disruptions
+
+- Poor academic performance triggering mandatory study leave
+- Homesickness in players relocated from other regions
+- Social media controversy damaging club reputation
+- Family disputes over playing time or contract terms
+- Overtraining causing burnout or long-term mental fatigue
+
+### Manager Responses
+
+| Response Option | Likely Outcome |
+|----------------|---------------|
+| **Assign Club Psychologist** | Reduces mental pressure, may stabilise potential loss |
+| **Assign Senior Mentor** | Transfers positive personality traits over time |
+| **Personal Manager Meeting** | Builds trust, loyalty increases; short-term disruption resolved |
+| **Issue Disciplinary Action** | Immediate behaviour correction; risks loyalty drop |
+| **Contact Family Directly** | Resolves family conflict; can secure long-term commitment |
+
+---
+
+## 14. Wonderkid Story Engine
+
+Every player has a **procedurally generated background story**. These stories create emotional investment and make each career feel unique, even within the same save file.
+
+| Archetype | Story Flavour |
+|-----------|--------------|
+| **Son of a Legend** | Pressure of a famous surname; carries expectations from day one |
+| **Refugee** | Escaped hardship; extraordinary resilience and hidden mental strength |
+| **Street Footballer** | Undiscovered talent with raw skill; adapts slowly to tactical discipline |
+| **Village Prodigy** | Beloved locally; homesick if moved; exceptional loyalty if retained |
+| **Late Developer** | Initial low ratings; potential spikes dramatically in mid-to-late teens |
+| **Sibling of a Pro** | Motivated by rivalry; strong ambition trait; wants to prove himself |
+
+---
+
+## 15. Golden Generation System
+
+Once every **8–15 years**, a cohort of exceptional youth talent arrives simultaneously. This is one of the most exciting and challenging moments in any Dynasty save.
+
+| Cohort Type | Elite Talents | Frequency | Special Events |
+|-------------|--------------|-----------|----------------|
+| **Standard Year** | 2–4 quality prospects | Every year | None |
+| **Strong Intake** | 4–6 above-average talents | Every 3–5 years | Minor media coverage |
+| **Golden Generation** | 6–10 elite prospects | Every 8–15 years | National media, academy prestige bonus, legacy entry |
+
+---
+
+## 16. Talent Recruitment
+
+External talent acquisition is unlocked at **Academy Level 3**. Recruitment methods differ by age group and are influenced by multiple factors beyond pure finances.
+
+### Recruitment Methods by Age Group
+
+| Age Group | Available Recruitment Methods |
+|-----------|------------------------------|
+| **U13–U15** | Trial sessions, family meetings, scholarship offers, showcase tournaments |
+| **U16–U19** | Youth transfers, academy competition recruitment, agent-brokered deals |
+
+### Key Recruitment Factors
+
+- **Club Prestige** — overall reputation and recent success
+- **Academy Prestige** — specific reputation for developing players
+- **Guaranteed Playing Time** — youth players prioritise development
+- **Club DNA match** — talent gravitate to clubs that develop their natural strengths
+- **Geographic Distance** — proximity to home matters, especially for U13–U15
+- **Existing Friendships** — players follow friends into same academies
+
+---
+
+## 17. Academy Infrastructure
+
+Academy infrastructure directly impacts talent development rates, recruitment reach, and long-term club prestige. Upgrades require both capital investment and time.
+
+| Level | Name | Capabilities Unlocked | Typical Cost |
+|-------|------|-----------------------|-------------|
+| **1** | Local Sports Pitch | Basic U13 intake, 1 scout, minimal facilities | Starting condition |
+| **2** | Training Centre | U13–U15 programme, 2 scouts, sports scientist | £500k–£2m |
+| **3** | Elite Academy | Full U13–U19, external recruitment, video analysis | £2m–£10m |
+| **4** | World-Class Centre | International scouting, performance lab, dual-specialisation DNA | £10m–£40m |
+| **5** | Global Talent Centre | Worldwide pipeline, multiple DNA strands, self-sustaining prestige | £40m+ |
+
+---
+
+## 18. Academy Prestige
+
+Academy Prestige is a **0–100 score** reflecting the club's global reputation as a developer of talent.
+
+| Prestige Drivers (Increases) | Milestones & Rewards |
+|-----------------------------|---------------------|
+| Winning domestic and European titles | **Prestige 50+:** Top regional talent attracted automatically |
+| Producing senior international players | **Prestige 70+:** International scouting range doubles |
+| Successful high-value academy player sales | **Prestige 90+:** Elite talent self-applies, sponsor investment triples |
+| Homegrown players becoming club legends | **Prestige 100:** *"Academy of the Century"* — permanent global legacy status |
+| Ballon d'Or winners developed at the club | |
+
+---
+
+## 19. Tactics System
+
+### Available Formations
+
+- **4-3-3** — Possession-based width and pressing
+- **4-2-3-1** — Balanced structure with creative freedom
+- **4-4-2** — Classic defensive solidity and directness
+- **3-5-2** — Wing-back dominance, compact midfield
+- **Custom formations** — unlock at Manager Level 5+
+
+### Playing Styles
+
+| Style | Key Characteristics |
+|-------|-------------------|
+| **Tiki-Taka** | Short passing, high possession, constant movement and rotation |
+| **Gegenpressing** | Immediate ball-win after losing possession, high energy, vertical |
+| **Possession Play** | Patient build-up, control tempo, low risk passing |
+| **Counter-Attack** | Deep defensive block, rapid transitions, pace on the break |
+| **Direct Play** | Long ball, aerial duels, quick delivery to striker |
+| **Defensive Block** | Low block, structured compactness, 1-0 game management |
+
+### Tactical Detail Sliders
+
+- **Pressing Height** — from deep block to ultra-high press
+- **Team Width** — narrow counter to wide attacking play
+- **Tempo** — slow build-up to rapid direct football
+- **Pass Risk** — safe recycling to killer-ball tendency
+- **Defensive Line** — deep to offside trap
+
+---
+
+## 20. Match Engine
+
+Matches are visualised through a **2D live match view** with full interactive management capability.
+
+### Display Features
+
+- Live position heatmaps per player
+- Real-time momentum indicator and swing events
+- Possession zone visualisation
+- Live statistics panel (shots, passes, duels, xG)
+- Highlight-reel replays for key moments
+
+### In-Match Manager Controls
+
+| Action | Description |
+|--------|-------------|
+| **Change Formation** | Switch shape in-game with instant player repositioning |
+| **Adjust Roles** | Reassign individual player roles without substitution |
+| **Pressing Instructions** | Increase or reduce press intensity per zone |
+| **Team Talk** | Half-time and in-game motivational interventions affecting morale |
+| **Time-Wasting** | Tactical foul and game management instructions |
+| **All-Out Attack** | Emergency late-game instruction overriding defensive shape |
+
+---
+
+## 21. Transfer Market
+
+Player transfers are driven by **individual career goals**, not purely by financial offers. Every player has defined ambitions that must be satisfied for a deal to proceed.
+
+| Career Goal | Transfer Implication |
+|-------------|---------------------|
+| **Champions League football** | Will reject higher wages to join a CL club |
+| **First-team playing time** | Refuses moves to clubs where they will bench |
+| **Home proximity** | Strong preference for clubs within home region |
+| **Financial security** | Wage package is primary factor; club prestige secondary |
+| **Legacy at one club** | May sign below-market contracts to stay; responds to loyalty gestures |
+
+---
+
+## 22. Agent System
+
+Agents act as intermediaries between clubs and players. They introduce complexity and opportunity into transfer negotiations.
+
+- Demand transfer for client if development stalls
+- Negotiate wage increases above initial offers
+- Block contract renewals to force a transfer window move
+- Proactively offer unsolicited players to the manager
+- Build multi-club relationships that influence deal feasibility
+
+---
+
+## 23. Economy System
+
+| Revenue Streams | Expenditure Categories |
+|----------------|----------------------|
+| Match-day ticket sales | Player and staff wages |
+| Shirt and merchandise sales | Academy infrastructure upgrades |
+| Broadcast and TV rights payments | Stadium expansion and maintenance |
+| Commercial sponsorship deals | Scouting network costs |
+| Player transfer sales (fees and add-ons) | Player transfer purchases |
+| Prize money from cup and league competitions | Training equipment and facilities |
+
+---
+
+## 24. Career & Reputation System
+
+The player **cannot be sacked**. Instead, the game tracks **Manager Reputation (0–100)** as the primary measure of long-term success.
+
+| Reputation Increases | Reputation Decreases |
+|---------------------|---------------------|
+| Winning domestic and European titles | Relegation from current division |
+| Developing homegrown players into professionals | Financial mismanagement or club debt |
+| High percentage of self-developed starters | Sustained poor results (3+ bad seasons) |
+| Producing international players and Ballon d'Or contenders | Major player scandals or dressing room breakdown |
+
+---
+
+## 25. Difficulty Settings
+
+| Icon | Difficulty | Description |
+|------|-----------|-------------|
+| 🟢 | **Youth Coach** | Forgiving systems, assisted AI, tutorial guidance active |
+| 🔵 | **Academy Director** | Standard challenge, tactical AI competitive, no tutorial |
+| 🟠 | **Dynasty Architect** | Hard financial model, realistic attribute growth, AI at full strength |
+| 🔴 | **Football Genius** | No hand-holding, injuries frequent, transfers difficult, realism maximised |
+| ⚫ | **Legend Mode** | Extreme realism, permadeath of career momentum, no second chances |
+
+---
+
+## 26. Legacy System
+
+The Legacy System records the **permanent, cumulative history** of the club across all seasons. It persists forever — outlasting individual managers, eras, and dynasties.
+
+| Legacy Category | What Is Recorded |
+|----------------|-----------------|
+| **Hall of Fame** | All players who reached club legend status |
+| **Club Records** | Goals, appearances, assists, clean sheets per season and all-time |
+| **Historic Trophies** | Full trophy cabinet with season, manager, and key squad names |
+| **Ballon d'Or Winners** | All players who won the award while at or developed by the club |
+| **Best Youth Intakes** | Top-rated cohorts with full player profiles preserved |
+| **Club Museum** | Interactive archive of milestone matches, transfers, and events |
+| **Manager Legacies** | Reputation score history and personal trophy records |
+
+---
+
+## 27. Endgame Vision
+
+After 100 seasons, the game presents the manager with a final **Legacy Score** — a comprehensive rating of everything they built. But the true endgame is not a number.
+
+> **After 100 seasons, the player should be able to say: *"I built this club."* — Not through expensive transfers, but through generations of talent discovered in unknown places, developed with patience, and transformed into legends.**
+
+*The endgame is the story. Every hall of fame entry, every golden generation, every wonderkid who defied expectations — they are the legacy. The trophy cabinet is proof. The academy is the soul.*
+
+---
+
+*⚽ Dynasty Academy Manager | Game Design Document v1.0 ⚽*
+
+*Internal Development Document | Not for Distribution*
