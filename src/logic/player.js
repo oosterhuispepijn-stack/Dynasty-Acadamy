@@ -11,7 +11,7 @@ export class Player {
         this.fitness = 100;
         this.happiness = 75;
         this.contract = {
-            wage: Math.floor(skill * 100),
+            wage: Math.floor(skill * 80),
             years: 3,
             goal: 'Stay at club'
         };
@@ -67,4 +67,19 @@ export function generateAcademyIntake(startIndex, count = 3) {
         intake.push(generateRandomPlayer(startIndex + i, 14, 16, true));
     }
     return intake;
+}
+
+export function agePlayer(player) {
+    const newAge = player.age + 1;
+    const currentYears = player.contract ? player.contract.years : 3;
+    const remainingYears = Math.max(0, currentYears - 1);
+
+    return {
+        ...player,
+        age: newAge,
+        contract: {
+            ...player.contract,
+            years: remainingYears
+        }
+    };
 }
