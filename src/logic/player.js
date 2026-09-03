@@ -1,5 +1,5 @@
 export class Player {
-    constructor(id, name, age, position, skill, potential) {
+    constructor(id, name, age, position, skill, potential, clubId = 'dynasty_fc', isAcademy = false) {
         this.id = id;
         this.name = name;
         this.age = age;
@@ -10,6 +10,21 @@ export class Player {
         this.form = 50;
         this.fitness = 100;
         this.happiness = 75;
+
+        // Origin metadata
+        this.originClubId = clubId;
+        this.academyGraduate = isAcademy;
+        this.joinedSeason = 1;
+        this.promotedSeason = isAcademy ? null : 1;
+        this.formerClubIds = [];
+
+        // Career lifecycle metadata
+        this.internationalCaps = 0;
+        this.milestones = [];
+        this.transferHistory = [];
+        this.sellOnClause = null;
+        this.retired = false;
+
         this.contract = {
             wage: Math.floor(skill * 80),
             years: 3,
@@ -41,7 +56,7 @@ export class Player {
 
 export const positions = ['GK', 'DEF', 'MID', 'FWD'];
 
-export function generateRandomPlayer(id, minAge = 16, maxAge = 35, isAcademy = false) {
+export function generateRandomPlayer(id, minAge = 16, maxAge = 35, isAcademy = false, clubId = 'dynasty_fc') {
     const firstNames = ['John', 'James', 'Robert', 'Michael', 'William', 'David', 'Richard', 'Joseph', 'Thomas', 'Charles', 'Daniel', 'Matthew', 'Anthony', 'Mark', 'Donald', 'Steven', 'Paul', 'Andrew', 'Joshua', 'Kenneth'];
     const lastNames = ['Smith', 'Johnson', 'Williams', 'Brown', 'Jones', 'Garcia', 'Miller', 'Davis', 'Rodriguez', 'Martinez', 'Hernandez', 'Lopez', 'Gonzalez', 'Wilson', 'Anderson', 'Thomas', 'Taylor', 'Moore', 'Jackson', 'Martin'];
 
@@ -58,7 +73,7 @@ export function generateRandomPlayer(id, minAge = 16, maxAge = 35, isAcademy = f
         potential = Math.min(100, skill + Math.floor(Math.random() * 20));
     }
 
-    return new Player(id, name, age, position, skill, potential);
+    return new Player(id, name, age, position, skill, potential, clubId, isAcademy);
 }
 
 export function generateAcademyIntake(startIndex, count = 3) {

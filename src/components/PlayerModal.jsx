@@ -105,6 +105,29 @@ const PlayerModal = ({ player, onClose }) => {
                                 <p style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', margin: 0 }}>GOALS</p>
                             </div>
                         </div>
+
+                        <h3 style={{ fontSize: '0.875rem', fontWeight: 800, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '1px', marginTop: '24px', marginBottom: '12px' }}>Lifecycle & Origin</h3>
+                        <div style={{ padding: '16px', background: 'rgba(255,255,255,0.02)', borderRadius: '16px', fontSize: '0.8rem' }}>
+                            <p style={{ margin: '0 0 6px 0' }}><strong style={{ color: 'var(--text-secondary)' }}>Origin Club:</strong> {player.originClubId || 'dynasty_fc'}</p>
+                            <p style={{ margin: '0 0 6px 0' }}><strong style={{ color: 'var(--text-secondary)' }}>Graduate:</strong> {player.academyGraduate ? 'Yes' : 'No'}</p>
+                            <p style={{ margin: '0 0 6px 0' }}><strong style={{ color: 'var(--text-secondary)' }}>Int. Caps:</strong> {player.internationalCaps || 0}</p>
+                            {player.sellOnClause && (
+                              <p style={{ margin: '6px 0 0 0', color: 'var(--accent-color)' }}>
+                                <strong>Sell-On:</strong> {player.sellOnClause.percent}% retained by {player.sellOnClause.ownerClubId}
+                              </p>
+                            )}
+                        </div>
+
+                        <h3 style={{ fontSize: '0.875rem', fontWeight: 800, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '1px', marginTop: '24px', marginBottom: '12px' }}>Career Milestones</h3>
+                        <div style={{ padding: '16px', background: 'rgba(255,255,255,0.02)', borderRadius: '16px', fontSize: '0.8rem' }}>
+                            {player.milestones && player.milestones.length > 0 ? (
+                              player.milestones.map((m, idx) => (
+                                <p key={idx} style={{ margin: '0 0 4px 0' }}>🏆 {m.label} ({m.timestamp})</p>
+                              ))
+                            ) : (
+                              <p style={{ margin: 0, color: 'var(--text-secondary)' }}>No milestones yet</p>
+                            )}
+                        </div>
                     </div>
                 </div>
             </div>

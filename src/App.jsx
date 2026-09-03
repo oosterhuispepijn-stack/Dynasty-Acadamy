@@ -10,6 +10,7 @@ import PlaceholderView from './components/PlaceholderView';
 import { generateRandomPlayer, generateAcademyIntake } from './logic/player';
 import { MatchEngine } from './logic/match';
 import { getAgeBand, getAwardsForAgeBand, REGIONAL_YOUTH_STRUCTURE } from './logic/youth';
+import { INITIAL_AI_CLUBS, promoteAcademyPlayer, executePlayerTransfer, processInternationalCallUp, checkPlayerMilestonesOnMatch, recordMilestone } from './logic/transfer';
 import './App.css';
 
 function App() {
@@ -20,7 +21,11 @@ function App() {
   const [playerIdCounter, setPlayerIdCounter] = useState(1);
   const [cachedMatchResults, setCachedMatchResults] = useState({});
   const [youthLineup, setYouthLineup] = useState({ starters: [], substitutes: [] });
+  const [aiClubs, setAiClubs] = useState(INITIAL_AI_CLUBS);
+  const [hallOfFame, setHallOfFame] = useState([]);
+  const [legacyGraduatesCount, setLegacyGraduatesCount] = useState(0);
   const [club, setClub] = useState({
+    id: "dynasty_fc",
     name: "Dynasty FC",
     balance: 1000000,
     reputation: 72,
@@ -88,6 +93,15 @@ function App() {
     setClub(prev => ({ ...prev, balance: prev.balance + totalIncome - wages }));
   }, [club, calculateWageBill]);
 
+  // Synchronize Manager Reputation based on ACTUAL academy graduates
+  useEffect(() => {
+    setClub(prev => {
+      const baseReputation = 70;
+      const bonus = legacyGraduatesCount * 2;
+      return { ...prev, reputation: Math.min(99, baseReputation + bonus) };
+    });
+  }, [legacyGraduatesCount]);
+
   // Method to watch / pre-simulate a match (caching result so weekly processing never rerolls)
   const watchAndCacheMatch = useCallback((targetWeek) => {
     if (cachedMatchResults[targetWeek]) return cachedMatchResults[targetWeek];
@@ -145,7 +159,7 @@ function App() {
         const newSquad = prev.squad.map(p => {
           if (participatingIds.includes(p.id)) {
             const goalsInMatch = resultData.scorers.filter(id => id === p.id).length;
-            return {
+            let updated = {
               ...p,
               stats: {
                 ...p.stats,
@@ -153,6 +167,7 @@ function App() {
                 goals: p.stats.goals + goalsInMatch
               }
             };
+            return checkPlayerMilestonesOnMatch(updated, season, week);
           }
           return p;
         });
@@ -161,9 +176,8 @@ function App() {
           if (participatingIds.includes(p.id)) {
             const goalsInMatch = resultData.scorers.filter(id => id === p.id).length;
             let skill = p.skill;
-            // Match-development effect for active participants
             if (skill < p.dynamicPotential && Math.random() < 0.2) skill++;
-            return {
+            let updated = {
               ...p,
               skill,
               stats: {
@@ -172,6 +186,7 @@ function App() {
                 goals: p.stats.goals + goalsInMatch
               }
             };
+            return checkPlayerMilestonesOnMatch(updated, season, week);
           }
           return p;
         });
@@ -197,9 +212,20 @@ function App() {
     processMatch();
     updatePlayers();
 
+    // Requirement 4: Random International Call-ups
+    if (Math.random() < 0.15 && club.squad.length > 0) {
+      const randomIndex = Math.floor(Math.random() * club.squad.length);
+      const targetPlayer = club.squad[randomIndex];
+      const updatedPlayer = processInternationalCallUp(targetPlayer, season, week);
+      setClub(prev => ({
+        ...prev,
+        squad: prev.squad.map(p => p.id === updatedPlayer.id ? updatedPlayer : p)
+      }));
+    }
+
     // Academy intake probability (capped to avoid infinite overflow)
     if (club.academy.length < 25 && Math.random() < 0.1) {
-      const newTalent = generateRandomPlayer(playerIdCounter, 14, 16, true);
+      const newTalent = generateRandomPlayer(playerIdCounter, 14, 16, true, club.id);
       setPlayerIdCounter(prev => prev + 1);
       setClub(prev => ({ ...prev, academy: [...prev.academy, newTalent] }));
     }
@@ -210,17 +236,37 @@ function App() {
       setSeason(prev => prev + 1);
       generateSchedule(season + 1);
 
-      // Requirement 9 / Season Reset: Increment age & decrement contract years
+      // Requirement 5 & 10: Retirement check and Hall of Fame persistence
       setClub(prev => {
-        const agedSquad = prev.squad.map(p => ({
-          ...p,
-          age: p.age + 1,
-          contract: p.contract ? { ...p.contract, years: Math.max(0, p.contract.years - 1) } : p.contract
-        }));
+        const remainingSquad = [];
+        const retiredPlayers = [];
+
+        prev.squad.forEach(p => {
+          const newAge = p.age + 1;
+          const remainingYears = Math.max(0, (p.contract?.years || 1) - 1);
+
+          // Retirement logic for players age >= 34
+          if (newAge >= 35 && Math.random() < 0.5) {
+            let retiredPlayer = recordMilestone(p, 'retirement', 'Retired from Professional Football', season + 1, 1);
+            retiredPlayer.retired = true;
+            retiredPlayers.push(retiredPlayer);
+          } else {
+            remainingSquad.push({
+              ...p,
+              age: newAge,
+              contract: p.contract ? { ...p.contract, years: remainingYears } : p.contract
+            });
+          }
+        });
+
+        if (retiredPlayers.length > 0) {
+          setHallOfFame(hof => [...hof, ...retiredPlayers]);
+        }
+
         const agedAcademy = prev.academy.map(p => ({
           ...p,
           age: p.age + 1,
-          contract: p.contract ? { ...p.contract, years: Math.max(0, p.contract.years - 1) } : p.contract
+          contract: p.contract ? { ...p.contract, years: Math.max(0, (p.contract?.years || 1) - 1) } : p.contract
         }));
 
         const intake = generateAcademyIntake(playerIdCounter, 4);
@@ -228,7 +274,7 @@ function App() {
 
         return {
           ...prev,
-          squad: agedSquad,
+          squad: remainingSquad,
           academy: [...agedAcademy, ...intake]
         };
       });
@@ -242,12 +288,57 @@ function App() {
       const index = prev.academy.findIndex(p => p.id === playerId);
       if (index !== -1) {
         const player = prev.academy[index];
+        const { player: promoted, newlyGraduated } = promoteAcademyPlayer(player, club.id, season, week);
+
+        if (newlyGraduated) {
+          setLegacyGraduatesCount(count => count + 1);
+        }
+
         const newAcademy = [...prev.academy];
         newAcademy.splice(index, 1);
-        return { ...prev, squad: [...prev.squad, player], academy: newAcademy };
+
+        return {
+          ...prev,
+          squad: [...prev.squad, promoted],
+          academy: newAcademy
+        };
       }
       return prev;
     });
+  };
+
+  // Requirement 6, 7 & 9: Selling players to AI persistent clubs and processing sell-on clauses
+  const sellPlayerToAI = (playerId, targetAIClubId, fee = 1500000, sellOnPercent = 15) => {
+    const playerToSell = club.squad.find(p => p.id === playerId) || club.academy.find(p => p.id === playerId);
+    if (!playerToSell) return;
+
+    const targetAIClub = aiClubs.find(c => c.id === targetAIClubId) || aiClubs[0];
+
+    const { player: transferredPlayer, sellOnPayout, sellOnRecipientId } = executePlayerTransfer(
+      playerToSell,
+      club,
+      targetAIClub,
+      fee,
+      sellOnPercent,
+      season,
+      week
+    );
+
+    // Update Player Club Squads
+    setClub(prev => ({
+      ...prev,
+      balance: prev.balance + fee + (sellOnRecipientId === club.id ? sellOnPayout : 0),
+      squad: prev.squad.filter(p => p.id !== playerId),
+      academy: prev.academy.filter(p => p.id !== playerId)
+    }));
+
+    // Requirement 6 & 9: Persist player into AI squad
+    setAiClubs(prev => prev.map(ac => {
+      if (ac.id === targetAIClub.id) {
+        return { ...ac, squad: [...ac.squad, transferredPlayer] };
+      }
+      return ac;
+    }));
   };
 
   const nextMatch = schedule.find(m => m.week >= week && !m.played);
