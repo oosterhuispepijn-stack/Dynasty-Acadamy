@@ -71,9 +71,14 @@ export function evaluateContractOffer(player, club, wageOffer, years) {
 export function generateIncomingOffers(club, world, week) {
     if (!isTransferWindowOpen(week)) return [];
     const offers = [];
-    const candidates = [...(club.squad || [])].sort((a, b) => b.skill - a.skill).slice(0, 8);
+    const rankedSquad = [...(club.squad || [])].sort((a, b) => b.skill - a.skill);
+    const listedIds = new Set(club.transferList || []);
+    const candidates = [...new Map([
+        ...rankedSquad.slice(0, 8),
+        ...rankedSquad.filter(player => listedIds.has(player.id))
+    ].map(player => [player.id, player])).values()];
     candidates.forEach(player => {
-        const listed = (club.transferList || []).includes(player.id);
+        const listed = listedIds.has(player.id);
         const probability = (listed ? 0.35 : 0.06) + (player.skill > 75 ? 0.08 : 0);
         if (!chance(probability)) return;
         const eligibleBuyers = world.aiClubs.filter(c => c.tier <= (world.playerTier || 2));

@@ -12,6 +12,7 @@ import { createWorld, processWeeklyTick, processSeasonEnd, migrateGameState, app
 import { teamsForTier, pairingsForRound, sortTable, emptyTable, applyResult, aiSquadStrength, ensureAiSquads, progressAiClubs } from '../../src/logic/league';
 import { createRecruitmentTarget, applyRecruitAction, applyProtectionAction, processPoachingThreats, progressRecruitmentBattles, RECRUIT_ACTIONS } from '../../src/logic/recruitment';
 import { evaluateBid, evaluateContractOffer, playerAcceptsMove, isTransferWindowOpen } from '../../src/logic/transfers';
+import { generateIncomingOffers } from '../../src/logic/transfers';
 import { splitAcademyByAgeGroup, promotionCheck, playYouthRound } from '../../src/logic/youth';
 import { DEFAULT_TACTICS, MATCH_PRESETS } from '../../src/logic/constants';
 import { createStaffMember, migrateStaffMember, calculateStaffRating, staffFitForClub, staffTraitBonus, POSITIVE_STAFF_TRAITS, NEGATIVE_STAFF_TRAITS } from '../../src/logic/staff';
@@ -407,6 +408,21 @@ describe('recruitment and poaching', () => {
 });
 
 describe('transfers and contracts', () => {
+    it('considers a transfer-listed player ranked outside the top eight for incoming offers', () => {
+        const squad = Array.from({ length: 12 }, (_, index) => ({
+            ...generateRandomPlayer(index + 1, 24, 24),
+            skill: 90 - index
+        }));
+        const listedPlayer = squad[9];
+        const club = makeClub({ squad, transferList: [listedPlayer.id] });
+        const world = createWorld(club.name, { tier: 2 });
+
+        setSeed(27);
+        const offers = [1, 2, 3, 4, 5].flatMap(week => generateIncomingOffers(club, world, week));
+
+        expect(offers.some(offer => offer.playerId === listedPlayer.id)).toBe(true);
+    });
+
     it('accepts generous bids and counters lowballs', () => {
         const p = generateRandomPlayer(1, 24, 24);
         expect(evaluateBid(p, marketValue(p) * 2).verdict).toBe('accept');
