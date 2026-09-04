@@ -70,6 +70,7 @@ export function applyRecruitAction(target, actionId, club) {
             target: {
                 ...target,
                 watched,
+                actionsTaken: [...(target.actionsTaken || []), actionId],
                 player: { ...target.player, scoutedLevel: revealLevel }
             },
             cost,

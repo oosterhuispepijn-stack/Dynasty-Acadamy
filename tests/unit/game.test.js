@@ -389,6 +389,15 @@ describe('recruitment and poaching', () => {
         expect(RECRUIT_ACTIONS.observe).toBeUndefined();
     });
 
+    it('records scoutFurther in the recruitment target action history', () => {
+        const club = makeClub();
+        const target = { ...createRecruitmentTarget(902, club), actionsTaken: ['contactFamily'] };
+
+        const outcome = applyRecruitAction(target, 'scoutFurther', club);
+
+        expect(outcome.target.actionsTaken).toEqual(['contactFamily', 'scoutFurther']);
+    });
+
     it('reveals a recruitment target\'s hidden attributes automatically as weeks pass, never regressing', () => {
         const club = makeClub();
         let target = createRecruitmentTarget(901, club);
