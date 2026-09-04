@@ -1,9 +1,34 @@
 import React, { useEffect, useReducer, useState } from 'react';
 import { MatchEngine } from '../logic/match';
-import { MATCH_PRESETS } from '../logic/constants';
+import { MATCH_PRESETS, PLAYING_STYLES, TEAM_TALKS, FORMATIONS } from '../logic/constants';
 import { displayPositionForAge } from '../logic/player';
 
+const LIVE_SLIDERS = [
+    { field: 'tempo', label: 'Tempo' },
+    { field: 'pressingHeight', label: 'Pressing' },
+    { field: 'defensiveLine', label: 'Def. Line' },
+    { field: 'teamWidth', label: 'Width' },
+    { field: 'passRisk', label: 'Pass Risk' }
+];
+
 const EVENT_ICONS = { goal: '⚽', 'yellow-card': '🟨', 'red-card': '🟥', injury: '🤕', chance: '💥', sub: '🔁', tactic: '📋' };
+
+// Live match-fitness readout: green when fresh, amber when tiring, red when spent.
+// This is the manager's key substitution signal, so it appears on every XI row.
+const fitnessColor = (pct) => (pct >= 75 ? '#4ade80' : pct >= 55 ? '#fbbf24' : '#ef4444');
+const FitnessPill = ({ value }) => {
+    const pct = Math.round(value ?? 100);
+    return (
+        <span style={{
+            display: 'inline-flex', alignItems: 'center', gap: '4px', minWidth: '58px', justifyContent: 'flex-end'
+        }}>
+            <span style={{ position: 'relative', width: '30px', height: '5px', borderRadius: '3px', background: 'rgba(255,255,255,0.15)' }}>
+                <span style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${pct}%`, borderRadius: '3px', background: fitnessColor(pct) }} />
+            </span>
+            <span style={{ fontSize: '0.66rem', fontWeight: 800, color: fitnessColor(pct), minWidth: '22px', textAlign: 'right' }}>{pct}%</span>
+        </span>
+    );
+};
 
 // Layout coords are vertical (x = lateral, y = 0 attacking end .. 100 own goal).
 // The live pitch is horizontal: home defends the left goal, away the right.
@@ -106,21 +131,41 @@ const LiveMatch = ({ live, onFinish }) => {
     const [speed, setSpeed] = useState(0); // simulated minutes per tick; 0 = paused
     const [subOutId, setSubOutId] = useState(null);
     const [notice, setNotice] = useState('');
+    // Auto-pause once when the clock first reaches half-time, so the team-talk
+    // window is never blown past at Fast speed or via Instant Result. Tracked in
+    // the UI (not the engine) so bulk simulate()/stepLive stay full-length.
+    const [halfTimeSeen, setHalfTimeSeen] = useState(false);
+
+    // Advance the clock, but never step across 45' until the manager has paused
+    // there once. Returns true if it stopped early for half-time.
+    const stepCapped = (mins) => {
+        if (!halfTimeSeen && state.minute < 45) {
+            const capped = Math.min(mins, 45 - state.minute);
+            MatchEngine.stepLive(state, capped);
+            if (state.minute >= 45) { setHalfTimeSeen(true); return true; }
+            return false;
+        }
+        MatchEngine.stepLive(state, mins);
+        return false;
+    };
 
     useEffect(() => {
         if (speed <= 0 || state.finished) return undefined;
         const timer = setInterval(() => {
-            MatchEngine.stepLive(state, speed);
-            if (state.finished) setSpeed(0);
+            const stoppedForHalfTime = stepCapped(speed);
+            if (stoppedForHalfTime || state.finished) setSpeed(0);
             force();
         }, 400);
         return () => clearInterval(timer);
-    }, [speed, state]);
+    }, [speed, state, halfTimeSeen]);
 
     const instant = () => {
-        MatchEngine.stepLive(state, 90 - state.minute);
+        // Stops at half-time the first time so the manager still gets the talk;
+        // a second click plays the match out to full time.
+        const stoppedForHalfTime = stepCapped(90 - state.minute);
         setSpeed(0);
         force();
+        return stoppedForHalfTime;
     };
 
     const pickOut = (playerId) => {
@@ -144,8 +189,37 @@ const LiveMatch = ({ live, onFinish }) => {
         force();
     };
 
+    const changeFormation = (formationId) => {
+        MatchEngine.setLiveFormation(state, playerSideKey, formationId);
+        force();
+    };
+
+    const changeTactic = (field, value) => {
+        MatchEngine.setLiveTactic(state, playerSideKey, field, value);
+        force();
+    };
+
+    const giveTeamTalk = (talkId) => {
+        const outcome = MatchEngine.applyHalfTimeTalk(state, playerSideKey, talkId);
+        setNotice(outcome.ok ? '' : outcome.message);
+        force();
+    };
+
     const kickedOff = state.minute > 0;
+    const atHalfTime = state.minute >= 44 && state.minute <= 46 && !state.finished;
     const latestEvents = [...state.events].slice(-14).reverse();
+
+    // Live possession + momentum, derived from the same signals the final report
+    // uses, so the manager can read the flow of the game (not just the score).
+    const homeStrength = state.home.strength || 1;
+    const awayStrength = state.away.strength || 1;
+    const homeShare = homeStrength / (homeStrength + awayStrength);
+    const controlEdge = (state.home.mods?.control ?? 0) - (state.away.mods?.control ?? 0);
+    const possHome = kickedOff ? Math.max(25, Math.min(75, Math.round(50 + controlEdge * 30 + (homeShare - 0.5) * 40))) : 50;
+    // -1 (away) .. +1 (home): blend the running segment swing with the last logged bar.
+    const lastMomentum = state.momentum.length ? state.momentum[state.momentum.length - 1] : 0;
+    const momentum = Math.max(-1, Math.min(1, (state.segmentSwing || 0) * 0.5 + lastMomentum * 0.5));
+    const momentumPct = Math.round((momentum + 1) * 50); // 0..100, 50 = even
 
     return (
         <div>
@@ -182,15 +256,47 @@ const LiveMatch = ({ live, onFinish }) => {
                     <LivePitch state={state} playerSideKey={playerSideKey} subOutId={subOutId} onPickOut={pickOut} />
 
                     <div className="card" style={{ marginTop: '16px' }}>
+                        <LiveStatRow label="Possession" home={`${possHome}%`} away={`${100 - possHome}%`} />
                         <LiveStatRow label="Shots" home={state.home.shots} away={state.away.shots} />
                         <LiveStatRow label="On target" home={state.home.onTarget} away={state.away.onTarget} />
                         <LiveStatRow label="xG" home={Math.round(state.home.xg * 100) / 100} away={Math.round(state.away.xg * 100) / 100} />
                         <LiveStatRow label="Subs used" home={state.home.subsUsed} away={state.away.subsUsed} />
+                        {/* Momentum bar: fills toward whichever side is on top right now. */}
+                        <div style={{ marginTop: '8px' }}>
+                            <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', textAlign: 'center', marginBottom: '4px' }}>Momentum</div>
+                            <div style={{ position: 'relative', height: '8px', borderRadius: '4px', background: '#ef4444', overflow: 'hidden' }}>
+                                <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${momentumPct}%`, background: 'var(--accent-color)', transition: 'width 0.4s ease' }} />
+                                <div style={{ position: 'absolute', left: '50%', top: 0, bottom: 0, width: '2px', background: 'rgba(255,255,255,0.5)' }} />
+                            </div>
+                        </div>
                     </div>
                 </div>
 
                 <div>
-                    {/* Tactical presets */}
+                    {/* Half-time team talk */}
+                    {atHalfTime && (
+                        <div className="card" style={{ marginBottom: '16px', border: '2px solid var(--accent-color)' }}>
+                            <h3 style={{ marginBottom: '4px' }}>Half-Time Team Talk</h3>
+                            <p style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', margin: '0 0 10px' }}>
+                                {playerSide.halfTimeTalk ? 'Talk delivered — the players are heading back out.' : 'Steady heads respond to a push; hot-heads can down tools if leaned on too hard.'}
+                            </p>
+                            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                                {Object.entries(TEAM_TALKS).map(([id, talk]) => (
+                                    <button
+                                        key={id}
+                                        className="topbar-button"
+                                        disabled={!!playerSide.halfTimeTalk}
+                                        onClick={() => giveTeamTalk(id)}
+                                        style={{ opacity: playerSide.halfTimeTalk ? 0.5 : 1 }}
+                                    >
+                                        {talk.name}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Tactical presets + live controls */}
                     <div className="card" style={{ marginBottom: '16px' }}>
                         <h3 style={{ marginBottom: '12px' }}>Touchline Instructions</h3>
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
@@ -206,6 +312,46 @@ const LiveMatch = ({ live, onFinish }) => {
                                 >
                                     {preset.name}
                                 </button>
+                            ))}
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginTop: '14px' }}>
+                            <label style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                                Formation
+                                <select
+                                    className="text-input"
+                                    style={{ display: 'block', width: '100%', marginTop: '4px' }}
+                                    value={playerSide.tactics.formation}
+                                    onChange={e => changeFormation(e.target.value)}
+                                >
+                                    {Object.keys(FORMATIONS).map(id => <option key={id} value={id}>{id}</option>)}
+                                </select>
+                            </label>
+                            <label style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                                Playing Style
+                                <select
+                                    className="text-input"
+                                    style={{ display: 'block', width: '100%', marginTop: '4px' }}
+                                    value={playerSide.tactics.style}
+                                    onChange={e => changeTactic('style', e.target.value)}
+                                >
+                                    {Object.entries(PLAYING_STYLES).map(([id, s]) => <option key={id} value={id}>{s.name}</option>)}
+                                </select>
+                            </label>
+                        </div>
+
+                        <div style={{ marginTop: '12px' }}>
+                            {LIVE_SLIDERS.map(({ field, label }) => (
+                                <div key={field} style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+                                    <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', minWidth: '64px' }}>{label}</span>
+                                    <input
+                                        type="range" min="0" max="100" step="5"
+                                        value={playerSide.tactics[field]}
+                                        onChange={e => changeTactic(field, Number(e.target.value))}
+                                        style={{ flex: 1 }}
+                                    />
+                                    <span style={{ fontSize: '0.7rem', fontWeight: 800, minWidth: '26px', textAlign: 'right' }}>{playerSide.tactics[field]}</span>
+                                </div>
                             ))}
                         </div>
                     </div>
@@ -231,7 +377,10 @@ const LiveMatch = ({ live, onFinish }) => {
                                     }}
                                 >
                                     <span>{slot.player.name}{slot.enteredMinute > 0 ? ` (on ${slot.enteredMinute}')` : ''}</span>
-                                    <span style={{ color: 'var(--text-secondary)' }}>{displayPositionForAge(slot.player.position, slot.player.age)} · {slot.player.skill}</span>
+                                    <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                        <span style={{ color: 'var(--text-secondary)' }}>{displayPositionForAge(slot.player.position, slot.player.age)} · {slot.player.skill}</span>
+                                        <FitnessPill value={slot.matchFitness ?? slot.player.fitness} />
+                                    </span>
                                 </div>
                             ))}
                         </div>
@@ -245,7 +394,10 @@ const LiveMatch = ({ live, onFinish }) => {
                                     style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 6px', fontSize: '0.76rem', cursor: 'pointer', borderRadius: '6px' }}
                                 >
                                     <span>🔁 {p.name}</span>
-                                    <span style={{ color: 'var(--text-secondary)' }}>{displayPositionForAge(p.position, p.age)} · {p.skill}</span>
+                                    <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                        <span style={{ color: 'var(--text-secondary)' }}>{displayPositionForAge(p.position, p.age)} · {p.skill}</span>
+                                        <FitnessPill value={p.fitness} />
+                                    </span>
                                 </div>
                             ))}
                         </div>

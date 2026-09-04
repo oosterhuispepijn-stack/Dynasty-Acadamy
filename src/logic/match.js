@@ -1,10 +1,33 @@
 import { rand, randInt, chance, pick } from './rng';
-import { FORMATIONS, PLAYING_STYLES, TEAM_TALKS, DEFAULT_TACTICS, MATCH_PRESETS } from './constants';
-import { getFormationSlots } from './formationLayouts';
+import { FORMATIONS, PLAYING_STYLES, TEAM_TALKS, DEFAULT_TACTICS, MATCH_PRESETS, activeDnaTypes } from './constants';
+import { getFormationSlots, FORMATION_LAYOUTS } from './formationLayouts';
 import { positionFitScore } from './player';
 
 const clampSlider = (value) => Math.max(0, Math.min(100, value));
 const MAX_SUBS = 5;
+
+// Fitness drain tuning (per on-pitch minute at neutral intensity). Modified by
+// tempo, pressing, playing-style fatigue, injury, and the player's stamina.
+const BASE_FITNESS_DRAIN = 0.16;
+// An injured player who cannot be substituted plays on at a fraction of his
+// effectiveness (a substantial, visible strength penalty).
+const HOBBLED_STRENGTH_FACTOR = 0.4;
+// Sliders/selects a manager can change live (beyond the quick presets).
+const LIVE_SLIDER_FIELDS = ['tempo', 'passRisk', 'defensiveLine', 'pressingHeight', 'teamWidth'];
+// Yellow cards accumulated across a season before an automatic one-match ban.
+export const SEASON_YELLOW_BAN_STEP = 5;
+
+// Suspension rules (GDD): a red card (straight or a second yellow) is a
+// one-match ban, and every Nth yellow accumulated across the season triggers a
+// further one-match ban. Pure + exported so match completion can apply it.
+export function cardSuspension({ redCards = 0, yellowCards = 0, priorSeasonYellows = 0 } = {}) {
+    let ban = redCards > 0 ? 1 : 0;
+    const totalYellows = priorSeasonYellows + yellowCards;
+    if (Math.floor(totalYellows / SEASON_YELLOW_BAN_STEP) > Math.floor(priorSeasonYellows / SEASON_YELLOW_BAN_STEP)) {
+        ban += 1;
+    }
+    return ban;
+}
 
 const INJURY_TYPES = [
     { type: 'Bruised ankle', weeks: [1, 2] },
@@ -19,6 +42,21 @@ export function rollInjury(susceptibility = 50, multiplier = 1) {
     if (!chance((0.008 + susceptibility / 4000) * multiplier)) return null;
     const injury = pick(INJURY_TYPES);
     return { type: injury.type, weeksOut: randInt(injury.weeks[0], injury.weeks[1]) };
+}
+
+export function dnaTacticalBonus(tactics, dna, academyLevel = 1) {
+    if (!dna) return { formation: false, style: false, attack: 0, control: 0 };
+    const strands = activeDnaTypes(dna, academyLevel);
+    const formation = FORMATIONS[tactics?.formation || DEFAULT_TACTICS.formation];
+    const style = PLAYING_STYLES[tactics?.style || DEFAULT_TACTICS.style];
+    const formationFit = Boolean(formation?.dnaFit?.some(type => strands.includes(type)));
+    const styleFit = Boolean(style?.requires && strands.includes(style.requires));
+    return {
+        formation: formationFit,
+        style: styleFit,
+        attack: styleFit ? 0.025 : 0,
+        control: (formationFit ? 0.025 : 0) + (styleFit ? 0.015 : 0)
+    };
 }
 
 export const MatchEngine = {
@@ -73,20 +111,24 @@ export const MatchEngine = {
     },
 
     // Averages over 11 slots even when fewer players are on the pitch, so a
-    // red card (or a depleted squad) genuinely weakens the team.
+    // red card (or a depleted squad) genuinely weakens the team. Uses live
+    // match fitness (`slot.matchFitness`) when present, and applies a heavy
+    // penalty to a player forced to play on injured (`slot.hobbled`).
     calculateStrength(elevenSlots) {
         if (elevenSlots.length === 0) return 10;
         const total = elevenSlots.reduce((sum, slot) => {
             const versatility = slot.player.personality?.versatility ?? 10;
             const fitPenalty = slot.naturalFit ? 1 : Math.min(0.97, 0.88 + Math.max(0, versatility - 10) * 0.008);
             const formFactor = 0.92 + ((slot.player.form ?? 50) / 100) * 0.16;
-            const fitnessFactor = 0.85 + ((slot.player.fitness ?? 100) / 100) * 0.15;
-            return sum + slot.player.skill * fitPenalty * formFactor * fitnessFactor;
+            const fitnessValue = slot.matchFitness ?? slot.player.fitness ?? 100;
+            const fitnessFactor = 0.85 + (fitnessValue / 100) * 0.15;
+            const hobbleFactor = slot.hobbled ? HOBBLED_STRENGTH_FACTOR : 1;
+            return sum + slot.player.skill * fitPenalty * formFactor * fitnessFactor * hobbleFactor;
         }, 0);
         return total / Math.max(11, elevenSlots.length);
     },
 
-    tacticalModifiers(tactics, opponentTactics) {
+    tacticalModifiers(tactics, opponentTactics, dna = null, academyLevel = 1) {
         const t = { ...DEFAULT_TACTICS, ...(tactics || {}) };
         const style = PLAYING_STYLES[t.style] || PLAYING_STYLES['possession'];
         let attack = style.attack;
@@ -107,6 +149,10 @@ export const MatchEngine = {
             control += 0.06;
         }
 
+        const dnaBonus = dnaTacticalBonus(t, dna, academyLevel);
+        attack += dnaBonus.attack;
+        control += dnaBonus.control;
+
         // Team talk.
         const talk = TEAM_TALKS[t.teamTalk] || TEAM_TALKS.calm;
         if (talk.boost) {
@@ -121,14 +167,20 @@ export const MatchEngine = {
     },
 
     pickScorer(elevenSlots) {
-        const weighted = [];
         const weights = {
             ST: 11, CF: 9, RW: 8, LW: 8, CAM: 6, CM: 4, RM: 4, LM: 4,
             CDM: 2, RB: 2, LB: 2, RWB: 2, LWB: 2, CB: 1, GK: 0
         };
+        // Position sets the base likelihood; the player's own finishing ability
+        // (shooting attribute, falling back to overall) then separates a clinical
+        // striker from a limited one in the same slot.
+        const weighted = [];
         elevenSlots.forEach(slot => {
             const p = slot.player;
-            const weight = weights[p.position] ?? 1;
+            const base = weights[p.position] ?? 1;
+            if (base === 0) return;
+            const ability = (p.attributes?.shooting ?? p.skill ?? 50) / 50; // ~0.5..2
+            const weight = Math.max(1, Math.round(base * ability));
             for (let i = 0; i < weight; i++) weighted.push(p);
         });
         return weighted.length ? pick(weighted) : null;
@@ -137,17 +189,21 @@ export const MatchEngine = {
     pickAssister(elevenSlots, scorerId) {
         const candidates = elevenSlots.filter(s => s.player.id !== scorerId);
         if (candidates.length === 0 || chance(0.2)) return null; // some goals are unassisted
-        const weighted = [];
         const weights = {
             CAM: 8, CM: 7, RW: 7, LW: 7, RM: 7, LM: 7, CF: 6, ST: 4,
             RWB: 5, LWB: 5, RB: 4, LB: 4, CDM: 4, CB: 1, GK: 0
         };
+        // Creators are separated by passing/crossing ability the same way.
+        const weighted = [];
         candidates.forEach(slot => {
             const p = slot.player;
-            const weight = weights[p.position] ?? 1;
+            const base = weights[p.position] ?? 1;
+            if (base === 0) return;
+            const ability = ((p.attributes?.passing ?? p.skill ?? 50) + (p.attributes?.crossing ?? p.skill ?? 50)) / 100; // ~0.5..2
+            const weight = Math.max(1, Math.round(base * ability));
             for (let i = 0; i < weight; i++) weighted.push(p);
         });
-        return pick(weighted);
+        return weighted.length ? pick(weighted) : null;
     },
 
     // ---------- Live match engine ----------
@@ -165,7 +221,7 @@ export const MatchEngine = {
         const buildSide = (team, tactics) => {
             const layout = getFormationSlots(tactics.formation);
             const eleven = this.getBestEleven(team.squad, tactics.formation, tactics.lineup)
-                .map((slot, i) => ({ ...slot, enteredMinute: 0, pitch: layout[i] || null }));
+                .map((slot, i) => ({ ...slot, enteredMinute: 0, pitch: layout[i] || null, matchFitness: slot.player.fitness ?? 100, hobbled: false }));
             const onPitch = new Set(eleven.map(s => s.player.id));
             const bench = (team.squad || [])
                 .filter(p => !onPitch.has(p.id) && !(p.injury && p.injury.weeksOut > 0) && !(p.suspension > 0) && !p.loanedTo)
@@ -173,9 +229,13 @@ export const MatchEngine = {
                 .slice(0, 9);
             return {
                 name: team.name,
+                dna: team.dna || null,
+                academyLevel: team.academyLevel || 1,
                 tactics: { ...DEFAULT_TACTICS, ...tactics },
                 baseTactics: { ...DEFAULT_TACTICS, ...tactics },
                 preset: 'balanced',
+                talkModifier: 0,
+                halfTimeTalk: null,
                 eleven,
                 bench,
                 subsUsed: 0,
@@ -194,6 +254,11 @@ export const MatchEngine = {
             momentum: [], segmentSwing: 0,
             participants: [],
             startingLineups: null,
+            // Per-player accumulated minutes and last-known match fitness. These
+            // persist after a player leaves the pitch so the final result can
+            // report minutes and fatigue for everyone who featured.
+            minutes: {},
+            fitnessById: {},
             ball: { x: 50, y: 50 }
         };
         state.startingLineups = {
@@ -212,10 +277,10 @@ export const MatchEngine = {
         // Team talks only apply at kickoff; mid-match recomputes use a calm baseline
         // so repeated tactic changes can't fish for a fresh motivation roll.
         const effective = t => (state.minute > 0 ? { ...t, teamTalk: 'calm' } : t);
-        state.home.mods = this.tacticalModifiers(effective(state.home.tactics), state.away.tactics);
-        state.away.mods = this.tacticalModifiers(effective(state.away.tactics), state.home.tactics);
-        state.home.strength = this.calculateStrength(state.home.eleven) * (1 + state.home.mods.control * 0.3) + 2; // home advantage
-        state.away.strength = this.calculateStrength(state.away.eleven) * (1 + state.away.mods.control * 0.3);
+        state.home.mods = this.tacticalModifiers(effective(state.home.tactics), state.away.tactics, state.home.dna, state.home.academyLevel);
+        state.away.mods = this.tacticalModifiers(effective(state.away.tactics), state.home.tactics, state.away.dna, state.away.academyLevel);
+        state.home.strength = this.calculateStrength(state.home.eleven) * (1 + state.home.mods.control * 0.3) * (1 + (state.home.talkModifier || 0)) + 2; // home advantage
+        state.away.strength = this.calculateStrength(state.away.eleven) * (1 + state.away.mods.control * 0.3) * (1 + (state.away.talkModifier || 0));
     },
 
     stepLive(state, minutes = 1) {
@@ -223,6 +288,12 @@ export const MatchEngine = {
             state.minute++;
             state.aiSides.forEach(sideKey => this.aiManage(state, sideKey));
             this.simulateLiveMinute(state);
+            this.drainFitness(state);
+            // Fatigue accrued this minute must feed back into team strength, or
+            // tired legs would only ever matter on the minutes a sub/card/tactic
+            // change happened to trigger a recompute. The recompute is
+            // deterministic (mid-match team talk is forced calm) and cheap.
+            this.refreshLiveStrengths(state);
             if (state.minute % 15 === 0) {
                 state.momentum.push(Math.max(-1, Math.min(1, state.segmentSwing)));
                 state.segmentSwing = 0;
@@ -230,6 +301,30 @@ export const MatchEngine = {
             if (state.minute >= 90) state.finished = true;
         }
         return state;
+    },
+
+    // Fitness drain for every on-pitch player this minute, from minutes played
+    // (one minute), tempo, pressing height, the playing style's fatigue factor
+    // (e.g. gegenpressing), whether the player is hobbled by injury, and his own
+    // stamina. Higher stamina players tire more slowly. Deterministic (no RNG).
+    drainFitness(state) {
+        ['home', 'away'].forEach(sideKey => {
+            const side = state[sideKey];
+            const t = side.tactics || {};
+            const style = PLAYING_STYLES[t.style] || {};
+            const tempoFactor = 1 + ((t.tempo ?? 50) - 50) / 100 * 0.6;
+            const pressFactor = 1 + ((t.pressingHeight ?? 50) - 50) / 100 * 0.6;
+            const styleFactor = style.fatigue ?? 1;
+            const intensity = BASE_FITNESS_DRAIN * Math.max(0.3, tempoFactor) * Math.max(0.3, pressFactor) * styleFactor;
+            side.eleven.forEach(slot => {
+                const stamina = slot.player.attributes?.stamina ?? 50;
+                const staminaFactor = 1 - ((stamina - 50) / 50) * 0.4; // ~0.6 (fit) .. ~1.4 (unfit)
+                const hobbledFactor = slot.hobbled ? 1.8 : 1;
+                const loss = intensity * Math.max(0.4, staminaFactor) * hobbledFactor;
+                slot.matchFitness = Math.max(0, (slot.matchFitness ?? 100) - loss);
+                state.fitnessById[slot.player.id] = slot.matchFitness;
+            });
+        });
     },
 
     simulateLiveMinute(state) {
@@ -286,22 +381,28 @@ export const MatchEngine = {
             }
         }
 
-        // Cards - pressing and low discipline increase risk.
+        // Cards - pressing and low discipline increase risk. A second yellow to
+        // the same player becomes a red (sent off), just like a straight red.
         if (def.eleven.length > 0 && chance(0.006 + (def.mods.tactics.pressingHeight - 50) / 12000)) {
             const slot = pick(def.eleven);
             const p = slot.player;
             const discipline = p.personality?.discipline ?? 10;
-            const isRed = chance(0.06 + Math.max(0, 10 - discipline) / 200);
-            state.cards.push({ playerId: p.id, card: isRed ? 'red' : 'yellow', team: defKey });
-            state.events.push({
-                minute,
-                type: isRed ? 'red-card' : 'yellow-card',
-                team: defKey,
-                text: `${isRed ? 'RED CARD' : 'Yellow card'} for ${p.name}`
-            });
-            if (isRed) {
-                def.eleven.splice(def.eleven.indexOf(slot), 1);
-                this.refreshLiveStrengths(state);
+            const isStraightRed = chance(0.06 + Math.max(0, 10 - discipline) / 200);
+            if (isStraightRed) {
+                state.cards.push({ playerId: p.id, card: 'red', team: defKey });
+                state.events.push({ minute, type: 'red-card', team: defKey, text: `RED CARD for ${p.name}` });
+                this.sendOff(state, defKey, slot);
+            } else {
+                state.cards.push({ playerId: p.id, card: 'yellow', team: defKey });
+                const yellowsForPlayer = state.cards.filter(c => c.playerId === p.id && c.card === 'yellow').length;
+                if (yellowsForPlayer >= 2) {
+                    // Second bookable offence: yellow shown, then a red.
+                    state.cards.push({ playerId: p.id, card: 'red', team: defKey, secondYellow: true });
+                    state.events.push({ minute, type: 'red-card', team: defKey, text: `Second yellow! ${p.name} is sent off` });
+                    this.sendOff(state, defKey, slot);
+                } else {
+                    state.events.push({ minute, type: 'yellow-card', team: defKey, text: `Yellow card for ${p.name}` });
+                }
             }
         }
 
@@ -311,7 +412,9 @@ export const MatchEngine = {
             const side = state[sideKey];
             if (side.eleven.length > 0) {
                 const slot = pick(side.eleven);
-                const injury = rollInjury(slot.player.hidden?.injurySusceptibility ?? 50, (state.options.injuryMultiplier ?? 1) * 0.6);
+                const sideMultiplier = state.options[`${sideKey}InjuryMultiplier`] ?? state.options.injuryMultiplier ?? 1;
+                const privateLifeRisk = slot.player.injuryRiskWeeks > 0 ? 1.75 : 1;
+                const injury = rollInjury(slot.player.hidden?.injurySusceptibility ?? 50, sideMultiplier * privateLifeRisk * 0.6);
                 if (injury && !state.injuries.some(i => i.playerId === slot.player.id)) {
                     state.injuries.push({ playerId: slot.player.id, ...injury });
                     state.events.push({
@@ -326,13 +429,47 @@ export const MatchEngine = {
         }
     },
 
+    // Accumulate the minutes a player has been on the pitch, up to now.
+    recordMinutes(state, slot) {
+        const played = Math.max(0, state.minute - (slot.enteredMinute || 0));
+        state.minutes[slot.player.id] = (state.minutes[slot.player.id] || 0) + played;
+        state.fitnessById[slot.player.id] = slot.matchFitness ?? slot.player.fitness ?? 100;
+    },
+
+    // Remove a player from the pitch (red card / second yellow), banking his
+    // minutes and fitness. The side plays on a man down.
+    sendOff(state, sideKey, slot) {
+        const side = state[sideKey];
+        const index = side.eleven.indexOf(slot);
+        if (index === -1) return;
+        this.recordMinutes(state, slot);
+        side.eleven.splice(index, 1);
+        this.refreshLiveStrengths(state);
+    },
+
+    // An injured player is substituted when a substitution is available;
+    // otherwise he stays on but hobbled - a substantial, visible strength
+    // penalty (see calculateStrength) rather than pretending he is unaffected.
     forceInjurySub(state, sideKey, injuredSlot) {
         const side = state[sideKey];
-        if (side.subsUsed >= MAX_SUBS || side.bench.length === 0) return;
-        const replacement = side.bench
-            .map(p => ({ player: p, score: positionFitScore(p.position, injuredSlot.player.position) }))
-            .sort((a, b) => b.score - a.score || b.player.skill - a.player.skill)[0];
-        this.substituteLive(state, sideKey, injuredSlot.player.id, replacement.player.id, { forced: true });
+        if (side.subsUsed < MAX_SUBS && side.bench.length > 0) {
+            const replacement = side.bench
+                .map(p => ({ player: p, score: positionFitScore(p.position, injuredSlot.player.position) }))
+                .sort((a, b) => b.score - a.score || b.player.skill - a.player.skill)[0];
+            this.substituteLive(state, sideKey, injuredSlot.player.id, replacement.player.id, { forced: true });
+            return;
+        }
+        // No sub available: play on injured.
+        if (!injuredSlot.hobbled) {
+            injuredSlot.hobbled = true;
+            state.events.push({
+                minute: state.minute,
+                type: 'injury',
+                team: sideKey,
+                text: `${injuredSlot.player.name} plays on injured - no substitutions left and clearly hampered`
+            });
+            this.refreshLiveStrengths(state);
+        }
     },
 
     substituteLive(state, sideKey, outId, inId, { forced = false } = {}) {
@@ -344,15 +481,19 @@ export const MatchEngine = {
         if (outIndex === -1 || inIndex === -1) return { ok: false, message: 'Invalid substitution.' };
         const outSlot = side.eleven[outIndex];
         const inPlayer = side.bench[inIndex];
+        this.recordMinutes(state, outSlot);
         side.eleven[outIndex] = {
             player: inPlayer,
             naturalFit: positionFitScore(inPlayer.position, outSlot.player.position) >= 2,
             enteredMinute: state.minute,
-            pitch: outSlot.pitch
+            pitch: outSlot.pitch,
+            matchFitness: inPlayer.fitness ?? 100,
+            hobbled: false
         };
         side.bench.splice(inIndex, 1);
         side.subsUsed++;
         state.participants.push({ player: inPlayer, side: sideKey });
+        state.fitnessById[inPlayer.id] = inPlayer.fitness ?? 100;
         state.events.push({
             minute: state.minute,
             type: 'sub',
@@ -382,6 +523,109 @@ export const MatchEngine = {
         return { ok: true };
     },
 
+    // Direct tactical control mid-match, beyond the quick presets: playing style
+    // and the tempo/pressing/defensive-line/team-width/pass-risk sliders.
+    setLiveTactic(state, sideKey, field, value) {
+        if (state.finished) return { ok: false, message: 'The match is over.' };
+        const side = state[sideKey];
+        if (field === 'style') {
+            if (!PLAYING_STYLES[value]) return { ok: false, message: 'Unknown playing style.' };
+            side.tactics = { ...side.tactics, style: value };
+            side.baseTactics = { ...side.baseTactics, style: value };
+        } else if (LIVE_SLIDER_FIELDS.includes(field)) {
+            const clamped = clampSlider(Number(value));
+            side.tactics = { ...side.tactics, [field]: clamped };
+            // Rebase so later presets layer on top of the manual value.
+            side.baseTactics = { ...side.baseTactics, [field]: clamped };
+        } else {
+            return { ok: false, message: 'Unknown tactical control.' };
+        }
+        side.preset = 'custom';
+        if (state.minute > 0) {
+            state.events.push({ minute: state.minute, type: 'tactic', team: sideKey, text: `${side.name} adjust ${field}` });
+        }
+        this.refreshLiveStrengths(state);
+        return { ok: true };
+    },
+
+    // Change formation mid-match, remapping the players currently on the pitch
+    // into the new shape by best positional fit - never duplicating or dropping
+    // anyone. Carries each player's minutes, fitness, and injury state across.
+    setLiveFormation(state, sideKey, formationId) {
+        if (state.finished) return { ok: false, message: 'The match is over.' };
+        if (!FORMATION_LAYOUTS[formationId]) return { ok: false, message: 'Unknown formation.' };
+        const side = state[sideKey];
+        const slots = getFormationSlots(formationId);
+        const available = [...side.eleven];
+        const newEleven = [];
+        slots.forEach(slot => {
+            if (available.length === 0) return;
+            let bestIndex = 0;
+            let bestScore = -Infinity;
+            available.forEach((entry, i) => {
+                const score = positionFitScore(entry.player.position, slot.role) * 100 + entry.player.skill;
+                if (score > bestScore) { bestScore = score; bestIndex = i; }
+            });
+            const [entry] = available.splice(bestIndex, 1);
+            newEleven.push({
+                ...entry,
+                naturalFit: entry.player.position === slot.role,
+                pitch: slot
+            });
+        });
+        // Any leftover players (fewer slots than players should never happen, but
+        // guard anyway) keep their place so nobody is silently dropped.
+        available.forEach(entry => newEleven.push(entry));
+        side.eleven = newEleven;
+        side.tactics = { ...side.tactics, formation: formationId };
+        side.baseTactics = { ...side.baseTactics, formation: formationId };
+        if (state.minute > 0) {
+            state.events.push({ minute: state.minute, type: 'tactic', team: sideKey, text: `${side.name} switch to ${formationId}` });
+        }
+        this.refreshLiveStrengths(state);
+        return { ok: true };
+    },
+
+    // Half-time team talk. Each player reacts by temperament (composure +
+    // professionalism): steady heads respond to a rousing/demanding talk, while
+    // hot-heads can down tools when leaned on too hard. Nets to a side-wide
+    // strength modifier. Deterministic under setSeed.
+    applyHalfTimeTalk(state, sideKey, talkId) {
+        if (state.finished) return { ok: false, message: 'The match is over.' };
+        if (state.minute < 44 || state.minute > 46) return { ok: false, message: 'Team talks are given at half-time.' };
+        const talk = TEAM_TALKS[talkId];
+        if (!talk) return { ok: false, message: 'Unknown team talk.' };
+        const side = state[sideKey];
+        if (side.eleven.length === 0) return { ok: false, message: 'No players on the pitch.' };
+
+        let sum = 0;
+        let backfires = 0;
+        side.eleven.forEach(slot => {
+            const composure = slot.player.personality?.composure ?? 10;
+            const professionalism = slot.player.personality?.professionalism ?? 10;
+            const temperament = (composure + professionalism) / 2; // ~1..20, mid ~10
+            const factor = (temperament - 10) / 10; // ~ -0.9 .. +1.0
+            if (!talk.boost) {
+                // Calm & composed: a small steadying effect, larger for cool heads.
+                sum += 0.006 * Math.max(0, factor);
+                return;
+            }
+            const backfireChance = (talk.backfire || 0) * Math.max(0, 1 - factor);
+            if (chance(backfireChance)) {
+                backfires++;
+                sum += -talk.boost * (0.6 + Math.max(0, -factor));
+            } else {
+                sum += talk.boost * (1 + factor);
+            }
+        });
+        side.talkModifier = sum / side.eleven.length;
+        side.halfTimeTalk = talkId;
+        const reaction = side.talkModifier > 0.02 ? 'The players respond' : side.talkModifier < -0.02 ? 'It falls flat in the dressing room' : 'A measured response';
+        state.events.push({ minute: state.minute, type: 'tactic', team: sideKey, text: `${side.name} half-time talk: ${talk.name} - ${reaction}` });
+        this.refreshLiveStrengths(state);
+        return { ok: true, talkModifier: side.talkModifier, backfires };
+    },
+
     // Simple opponent brain: react to the scoreline and freshen tired legs.
     aiManage(state, sideKey) {
         const side = state[sideKey];
@@ -392,15 +636,22 @@ export const MatchEngine = {
         if (state.minute === 78 && diff < 0 && side.preset !== 'all-out-attack') this.applyPresetLive(state, sideKey, 'all-out-attack');
         if (state.minute === 75 && diff > 0 && side.preset !== 'protect-lead') this.applyPresetLive(state, sideKey, 'protect-lead');
 
-        if ([60, 70, 80].includes(state.minute) && side.subsUsed < 3 && side.bench.length > 0) {
+        if ([60, 68, 76, 84].includes(state.minute) && side.subsUsed < MAX_SUBS && side.bench.length > 0) {
             const outfield = side.eleven.filter(s => s.player.position !== 'GK' && s.enteredMinute === 0);
             if (outfield.length === 0) return;
-            const weakest = [...outfield].sort((a, b) => a.player.skill - b.player.skill)[0];
+            // Prefer freshening the most-tired starter; otherwise upgrade the
+            // weakest link. A gassed player is worth replacing even with a
+            // slightly lesser (but fresh) option, so the tolerance is looser.
+            const tired = outfield
+                .filter(s => (s.matchFitness ?? 100) < 60)
+                .sort((a, b) => (a.matchFitness ?? 100) - (b.matchFitness ?? 100))[0];
+            const target = tired || [...outfield].sort((a, b) => a.player.skill - b.player.skill)[0];
             const best = side.bench
-                .map(p => ({ player: p, score: positionFitScore(p.position, weakest.player.position) }))
+                .map(p => ({ player: p, score: positionFitScore(p.position, target.player.position) }))
                 .sort((a, b) => b.score - a.score || b.player.skill - a.player.skill)[0];
-            if (best && best.player.skill >= weakest.player.skill - 4) {
-                this.substituteLive(state, sideKey, weakest.player.id, best.player.id);
+            const tolerance = tired ? 10 : 4;
+            if (best && best.player.skill >= target.player.skill - tolerance) {
+                this.substituteLive(state, sideKey, target.player.id, best.player.id);
             }
         }
     },
@@ -429,6 +680,18 @@ export const MatchEngine = {
         const homeShare = home.strength / (home.strength + away.strength);
         const possessionHome = Math.round(50 + (home.mods.control - away.mods.control) * 30 + (homeShare - 0.5) * 40);
 
+        // Bank minutes and end-of-match fitness for players still on the pitch,
+        // without mutating live state (finalize stays safe to call again).
+        const minutes = { ...state.minutes };
+        const fitness = { ...state.fitnessById };
+        [home, away].forEach(side => {
+            side.eleven.forEach(slot => {
+                minutes[slot.player.id] = (minutes[slot.player.id] || 0) + Math.max(0, state.minute - (slot.enteredMinute || 0));
+                fitness[slot.player.id] = Math.round(slot.matchFitness ?? slot.player.fitness ?? 100);
+            });
+        });
+        Object.keys(fitness).forEach(id => { fitness[id] = Math.round(fitness[id]); });
+
         return {
             homeGoals: home.goals,
             awayGoals: away.goals,
@@ -439,6 +702,8 @@ export const MatchEngine = {
             events: state.events,
             momentum: state.momentum,
             ratings,
+            minutes,
+            fitness,
             stats: {
                 possession: [Math.max(25, Math.min(75, possessionHome)), 100 - Math.max(25, Math.min(75, possessionHome))],
                 shots: [home.shots, away.shots],
