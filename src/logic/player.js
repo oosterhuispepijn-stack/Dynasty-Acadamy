@@ -1,5 +1,5 @@
 import { rand, randInt, chance, pick } from './rng';
-import { DNA_TYPES, STORY_ARCHETYPES, CAREER_GOALS, DECISION_PROFILES } from './constants';
+import { DNA_TYPES, STORY_ARCHETYPES, CAREER_GOALS, DECISION_PROFILES, ageGroupMaxAge, ageGroupMinAge } from './constants';
 
 export const POSITION_GROUPS = {
     GK: 'GK',
@@ -282,17 +282,20 @@ export class Player {
         this.injury = null;
         this.suspension = 0;
         this.homegrownAttachment = randInt(40, 80);
+        this.homegrown = false;
         this.loanedTo = null;
         this.bTeam = false;
         this.mentorId = null;
         this.trainingFocus = null;
+        this.skipTrainingWeeks = 0;
+        this.injuryRiskWeeks = 0;
         this.protection = { loyaltyProgramme: false, familySupport: false, wonderkidStatus: false };
         this.promises = [];
         this.academics = randInt(30, 90);
         this.contract = {
             wage: Math.floor(this.skill * 100),
             years: 3,
-            type: age < 17 ? 'youth-scholarship' : 'professional',
+            type: age < ageGroupMinAge('U17') ? 'youth-scholarship' : 'professional',
             goal: 'Stay at club'
         };
         this.stats = {
@@ -315,6 +318,12 @@ export class Player {
 export function migratePlayer(player) {
     if (!player) return player;
     const upgraded = { ...player };
+    if (typeof upgraded.id === 'string' && /^\d+$/.test(upgraded.id)) upgraded.id = Number(upgraded.id);
+    if (upgraded.dynamicPotential === undefined) upgraded.dynamicPotential = upgraded.potential ?? upgraded.skill ?? 50;
+    if (upgraded.potential === undefined) upgraded.potential = upgraded.dynamicPotential;
+    if (upgraded.skill === undefined) upgraded.skill = 50;
+    if (upgraded.form === undefined) upgraded.form = 50;
+    if (upgraded.fitness === undefined) upgraded.fitness = 100;
     upgraded.position = normalizeDetailedPosition(upgraded.position);
     upgraded.attributes = withExtendedAttributes(player.attributes || generateAttributes(upgraded.position, player.skill || 50));
     if (upgraded.morale === undefined) upgraded.morale = upgraded.happiness ?? 75;
@@ -328,10 +337,13 @@ export function migratePlayer(player) {
     if (upgraded.injury === undefined) upgraded.injury = null;
     if (upgraded.suspension === undefined) upgraded.suspension = 0;
     if (upgraded.homegrownAttachment === undefined) upgraded.homegrownAttachment = randInt(40, 80);
+    if (upgraded.homegrown === undefined) upgraded.homegrown = false;
     if (upgraded.loanedTo === undefined) upgraded.loanedTo = null;
     if (upgraded.bTeam === undefined) upgraded.bTeam = false;
     if (upgraded.mentorId === undefined) upgraded.mentorId = null;
     if (upgraded.trainingFocus === undefined) upgraded.trainingFocus = null;
+    if (upgraded.skipTrainingWeeks === undefined) upgraded.skipTrainingWeeks = 0;
+    if (upgraded.injuryRiskWeeks === undefined) upgraded.injuryRiskWeeks = 0;
     if (!upgraded.protection) upgraded.protection = { loyaltyProgramme: false, familySupport: false, wonderkidStatus: false };
     if (!upgraded.promises) upgraded.promises = [];
     if (upgraded.academics === undefined) upgraded.academics = randInt(30, 90);
@@ -351,13 +363,17 @@ export function migratePlayer(player) {
 
 export function developPlayerAttributes(player, growthChance, options = {}) {
     const focusBonus = player.trainingFocus ? 0.04 : 0;
-    const mentorBonus = player.mentorId ? 0.03 : 0;
+    const mentorBonus = options.mentorBonus ?? 0;
+    const dnaTypes = Array.isArray(options.dnaTypes) ? options.dnaTypes : [];
+    const dnaAttributes = [...new Set(dnaTypes.flatMap(type => DNA_TYPES[type]?.attributes || []))];
+
     const professionalismBonus = ((player.personality?.professionalism ?? 10) - 10) * 0.004;
     const workRateBonus = (((player.hidden?.workRate ?? 50) - 50) / 50) * 0.03;
     const injured = player.injury && player.injury.weeksOut > 0;
     const totalChance = injured
         ? 0
-        : Math.max(0, growthChance + focusBonus + mentorBonus + professionalismBonus + workRateBonus) * (options.multiplier ?? 1);
+        : Math.max(0, growthChance + focusBonus + mentorBonus + (dnaAttributes.length ? (options.dnaGrowthBonus ?? 0.012) : 0)
+            + professionalismBonus + workRateBonus) * (options.multiplier ?? 1);
 
     if (player.skill >= player.dynamicPotential || rand() >= totalChance) {
         return player;
@@ -368,8 +384,11 @@ export function developPlayerAttributes(player, growthChance, options = {}) {
         .sort((a, b) => b[1] - a[1])
         .slice(0, 5)
         .map(([attribute]) => attribute);
+    const preferredDnaAttributes = dnaAttributes.filter(attribute => currentAttributes[attribute] !== undefined);
     const attributeToImprove = player.trainingFocus && currentAttributes[player.trainingFocus] !== undefined
         ? player.trainingFocus
+        : preferredDnaAttributes.length > 0 && chance(options.dnaAttributeChance ?? 0.7)
+            ? pick(preferredDnaAttributes)
         : pick(weightedAttributes);
     const attributes = {
         ...currentAttributes,
@@ -436,10 +455,12 @@ export function wageDemand(player, clubPrestige = 50) {
     return Math.max(500, Math.round(player.skill * 110 * ambitionFactor * loyaltyDiscount * financialFactor * agentFactor * prestigeFactor));
 }
 
-// GDD #6: what the club can see depends on the prospect's age stage.
+// GDD #6: what the club can see depends on the prospect's age band. Thresholds
+// follow the canonical AGE_GROUPS bands (U13 = grades only, U15 = potential
+// range, U17+ = full visibility).
 export function visibilityForAge(age) {
-    if (age <= 13) return { showRating: false, showPotential: false, grades: true };
-    if (age <= 15) return { showRating: true, showPotential: 'range', grades: false };
+    if (age <= ageGroupMaxAge('U13')) return { showRating: false, showPotential: false, grades: true };
+    if (age <= ageGroupMaxAge('U15')) return { showRating: true, showPotential: 'range', grades: false };
     return { showRating: true, showPotential: true, grades: false };
 }
 
@@ -482,6 +503,7 @@ export function generateRandomPlayer(id, minAge = 16, maxAge = 35, isAcademy = f
     potential = Math.max(potential, skill);
 
     const player = new Player(id, name, age, position, attributes, potential);
+    player.homegrown = options.homegrown === true;
     if (options.scoutedLevel !== undefined) player.scoutedLevel = options.scoutedLevel;
     return player;
 }
@@ -489,9 +511,13 @@ export function generateRandomPlayer(id, minAge = 16, maxAge = 35, isAcademy = f
 export function generateAcademyIntake(startIndex, count = 3, options = {}) {
     const intake = [];
     for (let i = 0; i < count; i++) {
-        intake.push(generateRandomPlayer(startIndex + i, 13, 16, true, options));
+        intake.push(generateRandomPlayer(startIndex + i, 13, 16, true, { ...options, homegrown: true }));
     }
     return intake;
+}
+
+export function generateStartingAcademy(startIndex, count, dnaType = 'technique') {
+    return generateAcademyIntake(startIndex, count, { dnaTypes: [dnaType] });
 }
 
 // GDD #13: intake years are classified; golden generations are rare.
@@ -502,4 +528,3 @@ export function classifyIntake(intake) {
     if (roll < 0.3 || avgPotential >= 75) return 'strong';
     return 'standard';
 }
-

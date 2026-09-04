@@ -1,5 +1,6 @@
 import React from 'react';
 import { ACADEMY_LEVELS, maxDnaStrands, money } from '../logic/constants';
+import { facilityUpgradeWeeks } from '../logic/clubSystems';
 
 const labels = {
     trainingGround: 'Training Ground',
@@ -15,7 +16,7 @@ const descriptions = {
     dataHub: 'Improves scouting and analysis quality.'
 };
 
-const Facilities = ({ facilities, balance, costMultiplier = 75000, onUpgrade, academyLevel, academyUpgrade, onUpgradeAcademy }) => {
+const Facilities = ({ facilities, balance, costMultiplier = 75000, onUpgrade, academyLevel, academyUpgrade, onUpgradeAcademy, facilityUpgrade }) => {
     const currentAcademy = ACADEMY_LEVELS[(academyLevel || 1) - 1];
     const nextAcademy = ACADEMY_LEVELS[academyLevel] || null;
     const currentDnaSlots = maxDnaStrands(academyLevel || 1);
@@ -61,20 +62,24 @@ const Facilities = ({ facilities, balance, costMultiplier = 75000, onUpgrade, ac
                 {Object.entries(facilities).map(([key, level]) => {
                     const cost = level * costMultiplier;
                     const maxed = level >= 5;
+                    const isActive = facilityUpgrade?.facilityKey === key;
+                    const upgradeWeeks = facilityUpgradeWeeks(key, level + 1);
                     return (
                         <div className="card" key={key}>
                             <h3>{labels[key]}</h3>
                             <p className="stat-value">Level {level}</p>
                             <p style={{ color: 'var(--text-secondary)', minHeight: '40px' }}>{descriptions[key]}</p>
+                            {!maxed && !isActive && <p style={{ color: 'var(--text-secondary)', fontSize: '0.78rem' }}>{upgradeWeeks} weeks of construction</p>}
+                            {isActive && <p style={{ color: 'var(--accent-color)', fontWeight: 800 }}>{facilityUpgrade.weeksLeft} week(s) remaining</p>}
                             <div className="progress-bar" style={{ margin: '20px 0' }}>
                                 <div className="progress-fill" style={{ width: `${level * 20}%` }}></div>
                             </div>
                             <button
                                 className="table-action"
-                                disabled={maxed || balance < cost}
+                                disabled={maxed || balance < cost || Boolean(facilityUpgrade)}
                                 onClick={() => onUpgrade(key)}
                             >
-                                {maxed ? 'Max Level' : `Upgrade ${money(cost)}`}
+                                {maxed ? 'Max Level' : isActive ? 'Construction underway' : `Upgrade ${money(cost)}`}
                             </button>
                         </div>
                     );

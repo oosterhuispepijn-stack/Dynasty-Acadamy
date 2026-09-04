@@ -2,6 +2,8 @@
 
 This document describes the league universe and competition systems that are currently implemented in the game.
 
+> **Reconciled & accurate.** Cross-checked against `src/logic/league.js` and `src/logic/constants.js`: four tiers of **18 clubs** over a **34-week** season, 3-up/3-down, National Cup **32** / League Cup **16**, and a one-off Super Cup. Note the GDD's 20-team/38-week and 80/40-cup figures are the older design target — this doc reflects the shipped 18/34 and 32/16 reality. See [`Implementation_Status.md`](./Implementation_Status.md).
+
 ## League Pyramid
 
 - The game has a four-tier league pyramid.

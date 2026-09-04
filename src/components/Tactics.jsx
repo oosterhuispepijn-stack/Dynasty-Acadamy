@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FORMATIONS, PLAYING_STYLES, TEAM_TALKS, DNA_TYPES, CUSTOM_FORMATION_UNLOCK_LEVEL, activeDnaTypes, maxDnaStrands } from '../logic/constants';
+import { FORMATIONS, PLAYING_STYLES, TEAM_TALKS, DNA_TYPES, activeDnaTypes, maxDnaStrands } from '../logic/constants';
 import FormationPitch from './FormationPitch';
 import LineupPickerModal from './LineupPickerModal';
 import { buildAutoLineup, lineupSize, roleForSlotIndex, assignSlot, clearSlot } from '../logic/lineup';
@@ -25,7 +25,7 @@ const strengthBand = (strength) => {
     return 'Weak';
 };
 
-const Tactics = ({ club, dna, squad, tactics, opponent, onChange, onDnaChange, onPlayerClick }) => {
+const Tactics = ({ club, dna, squad, tactics, opponent, onChange, onDnaChange, allowDnaManagement = false, onPlayerClick }) => {
     const [editingSlot, setEditingSlot] = useState(null);
     const bestEleven = [...squad].sort((a, b) => b.skill - a.skill).slice(0, 11);
     const formation = FORMATIONS[tactics.formation] || FORMATIONS['4-3-3'];
@@ -108,15 +108,17 @@ const Tactics = ({ club, dna, squad, tactics, opponent, onChange, onDnaChange, o
                         Counters: {formation.counters?.join(', ') || 'none'}
                     </p>
                 </div>
-                <div className="card">
-                    <h3>DNA Synergy</h3>
-                    <p className="stat-value">{dnaFitsFormation || styleFitsDna ? '✓' : '—'}</p>
-                    <p style={{ color: 'var(--text-secondary)', fontSize: '0.8rem' }}>
-                        {dnaFitsFormation ? 'Formation fits your academy DNA. ' : ''}
-                        {styleFitsDna ? 'Playing style fits your DNA.' : ''}
-                        {!dnaFitsFormation && !styleFitsDna ? 'No DNA bonus with this setup.' : ''}
-                    </p>
-                </div>
+                {allowDnaManagement && (
+                    <div className="card">
+                        <h3>DNA Synergy</h3>
+                        <p className="stat-value">{dnaFitsFormation || styleFitsDna ? '✓' : '—'}</p>
+                        <p style={{ color: 'var(--text-secondary)', fontSize: '0.8rem' }}>
+                            {dnaFitsFormation ? 'Formation fits your academy DNA. ' : ''}
+                            {styleFitsDna ? 'Playing style fits your DNA.' : ''}
+                            {!dnaFitsFormation && !styleFitsDna ? 'No DNA bonus with this setup.' : ''}
+                        </p>
+                    </div>
+                )}
             </div>
 
             {/* Live pitch: pick a formation on the right and see your best eleven slot into it. */}
@@ -148,9 +150,6 @@ const Tactics = ({ club, dna, squad, tactics, opponent, onChange, onDnaChange, o
                             </button>
                         ))}
                     </div>
-                    <p style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', marginTop: '16px' }}>
-                        Custom formations unlock at Manager Level {CUSTOM_FORMATION_UNLOCK_LEVEL}+ {club?.level >= CUSTOM_FORMATION_UNLOCK_LEVEL ? '(unlocked - use sliders to fully customise your shape\'s behaviour)' : `(you are level ${club?.level ?? 1})`}.
-                    </p>
 
                     <h3 style={{ margin: '24px 0 16px' }}>Playing Style</h3>
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
@@ -204,7 +203,7 @@ const Tactics = ({ club, dna, squad, tactics, opponent, onChange, onDnaChange, o
                     ))}
                 </div>
 
-                <div className="card">
+                {allowDnaManagement && <div className="card">
                     <h3 style={{ marginBottom: '16px' }}>Academy DNA</h3>
                     <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '16px' }}>
                         Your DNA shapes the archetypes your academy produces and which formations/styles get a synergy bonus.
@@ -241,7 +240,7 @@ const Tactics = ({ club, dna, squad, tactics, opponent, onChange, onDnaChange, o
                     <p style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', marginTop: '8px' }}>
                         Higher focus accelerates academy development.
                     </p>
-                </div>
+                </div>}
             </div>
 
             {editingSlot !== null && (

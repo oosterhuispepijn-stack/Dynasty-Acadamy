@@ -1,8 +1,10 @@
 import { randInt, chance, pick } from './rng';
 import { generateRandomPlayer } from './player';
 import { poachingCompensation } from './transfers';
-import { staffSkill, staffTraitBonus, scoutRevealLevel } from './staff';
+import { staffSystemAbility, staffTraitBonus, scoutRevealLevel } from './staff';
 import { recruitmentScoutLevel } from './scouting';
+import { scoutingProspectQualityBonus } from './clubSystems';
+import { activeDnaTypes } from './constants';
 
 // ---------- Recruiting external youth talent (GDD #14) ----------
 
@@ -30,7 +32,7 @@ export function canRecruitExternally(club) {
 export function createRecruitmentTarget(id, club, options = {}) {
     const player = generateRandomPlayer(id, options.minAge ?? 13, options.maxAge ?? 18, true, {
         scoutedLevel: 0,
-        qualityBonus: options.qualityBonus ?? Math.floor(staffSkill(club, 'youthScout') / 25)
+        qualityBonus: options.qualityBonus ?? scoutingProspectQualityBonus(club)
     });
     const distance = randInt(5, 400);
     const factors = {
@@ -80,7 +82,8 @@ export function applyRecruitAction(target, actionId, club) {
     }
 
     if (actionId === 'offerScholarship') {
-        const threshold = 60 - staffSkill(club, 'recruiter') / 10;
+        const recruiterAbility = staffSystemAbility(club, 'recruiter', ['negotiation', 'judgingPotential', 'manManagement']);
+        const threshold = 60 - recruiterAbility / 10;
         const success = target.interest + randInt(-8, 8) >= threshold;
         return {
             target: { ...target, status: success ? 'signed' : 'monitoring', interest: success ? 100 : Math.max(5, target.interest - 10) },
@@ -93,7 +96,7 @@ export function applyRecruitAction(target, actionId, club) {
     }
 
     const gain = randInt(action.interest[0], action.interest[1])
-        + Math.floor(staffSkill(club, 'recruiter') / 30)
+        + Math.floor(staffSystemAbility(club, 'recruiter', ['negotiation', 'manManagement']) / 30)
         + staffTraitBonus(club, ['recruiter', 'youthScout'], 'recruitment');
     const updated = {
         ...target,
@@ -150,7 +153,8 @@ export function applyProtectionAction(player, actionId, context = {}) {
     if (action.needsMentor && !context.hasMentor) {
         return { player, cost: 0, success: false, message: 'You need a Club Legend Mentor on staff first.' };
     }
-    const gain = randInt(action.attachment[0], action.attachment[1]);
+    const gain = Math.max(1, Math.round(randInt(action.attachment[0], action.attachment[1])
+        * (action.needsMentor ? (context.mentorMultiplier || 1) : 1)));
     const updated = {
         ...player,
         homegrownAttachment: Math.min(100, (player.homegrownAttachment || 50) + gain),
@@ -175,6 +179,11 @@ export function processPoachingThreats(academy, club, options = {}) {
     const poached = [];
 
     const poachingDefenseTraitBonus = staffTraitBonus(club, ['recruiter', 'mentor', 'headOfYouth'], 'poachingDefense') * 3;
+    const staffDefense = Math.round(Math.max(
+        staffSystemAbility(club, 'recruiter', ['judgingPotential', 'negotiation']),
+        staffSystemAbility(club, 'mentor', ['manManagement', 'motivation']),
+        staffSystemAbility(club, 'headOfYouth', ['youthDevelopment', 'manManagement'])
+    ) / 12);
     const updated = academy.map(player => {
         const appeal = ((player.dynamicPotential ?? player.potential) - 60) + (player.skill - 40) / 2;
         if (appeal < 5) return player;
@@ -183,7 +192,8 @@ export function processPoachingThreats(academy, club, options = {}) {
             + (player.protection?.familySupport ? 8 : 0)
             + (player.protection?.wonderkidStatus ? 15 : 0)
             + (player.mentorId ? 6 : 0)
-            + poachingDefenseTraitBonus;
+            + poachingDefenseTraitBonus
+            + staffDefense;
         const threatChance = Math.max(0, (appeal - protection / 4) / 400) * multiplier;
 
         if (chance(threatChance * 3)) {
@@ -220,5 +230,9 @@ export function processPoachingThreats(academy, club, options = {}) {
 // Elite academies receive self-applications (GDD #14/#23).
 export function maybeSelfApplication(club, playerIdCounter) {
     if (!eliteStatus(club) || !chance(0.15)) return null;
-    return generateRandomPlayer(playerIdCounter, 14, 17, true, { qualityBonus: 6, scoutedLevel: 2 });
+    return generateRandomPlayer(playerIdCounter, 14, 17, true, {
+        qualityBonus: 6 + Math.max(0, scoutingProspectQualityBonus(club)),
+        scoutedLevel: 2,
+        dnaTypes: activeDnaTypes(club.dna, club.academyLevel)
+    });
 }

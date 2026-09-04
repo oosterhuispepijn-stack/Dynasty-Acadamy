@@ -279,7 +279,7 @@ export function processPromotionRelegation(world, playerTable, playerClubName) {
 
 // ---------- Cups (GDD #3) ----------
 
-export function createCup(cupId, world, playerClubName) {
+export function createCup(cupId, world, playerClubName, playerClubId = 'player-club') {
     const config = CUPS[cupId];
     const entrants = shuffle(world.aiClubs.map(c => c.name));
     const size = cupId === 'nationalCup' ? 32 : 16;
@@ -287,6 +287,8 @@ export function createCup(cupId, world, playerClubName) {
     return {
         id: cupId,
         name: config.name,
+        playerClubId,
+        playerClubName,
         roundIndex: 0,
         alive: shuffle(field),
         playerAlive: true,
@@ -295,12 +297,14 @@ export function createCup(cupId, world, playerClubName) {
     };
 }
 
-export function createSuperCup(leagueWinner, cupWinner, world, playerClubName) {
+export function createSuperCup(leagueWinner, cupWinner, world, playerClubName, playerClubId = 'player-club') {
     if (!leagueWinner || !cupWinner || leagueWinner === cupWinner) return null;
     const field = shuffle([leagueWinner, cupWinner]);
     return {
         id: 'superCup',
         name: CUPS.superCup.name,
+        playerClubId,
+        playerClubName,
         roundIndex: 0,
         alive: field,
         playerAlive: field.includes(playerClubName),
@@ -309,20 +313,21 @@ export function createSuperCup(leagueWinner, cupWinner, world, playerClubName) {
     };
 }
 
-export function playerCupTie(cup, playerClubName) {
-    if (!cup || cup.winner || !cup.playerAlive || !cup.alive?.includes(playerClubName)) return null;
+export function playerCupTie(cup, playerClubName, playerClubId = 'player-club') {
+    const identityName = cup?.playerClubId === playerClubId && cup.playerClubName ? cup.playerClubName : playerClubName;
+    if (!cup || cup.winner || !cup.playerAlive || !cup.alive?.includes(identityName)) return null;
     for (let i = 0; i < cup.alive.length; i += 2) {
         const home = cup.alive[i];
         const away = cup.alive[i + 1];
         if (!away) continue;
-        if (home === playerClubName || away === playerClubName) {
+        if (home === identityName || away === identityName) {
             return {
                 cupId: cup.id,
                 cupName: cup.name,
                 roundIndex: cup.roundIndex,
                 roundName: CUPS[cup.id]?.rounds[cup.roundIndex] || 'Cup Tie',
-                home: home === playerClubName,
-                opponent: home === playerClubName ? away : home,
+                home: home === identityName,
+                opponent: home === identityName ? away : home,
                 matchDay: 6
             };
         }
@@ -349,16 +354,17 @@ export function simulateCupRound(cup, world, playerClub, buildOpponent, simulate
     const winners = [];
     let playerTie = null;
     let earned = 0;
+    const identityName = cup.playerClubId === playerClub.id && cup.playerClubName ? cup.playerClubName : playerClub.name;
 
     for (let i = 0; i < alive.length; i += 2) {
         const home = alive[i];
         const away = alive[i + 1];
         if (!away) { winners.push(home); continue; }
-        const playerInvolved = home === playerClub.name || away === playerClub.name;
+        const playerInvolved = home === identityName || away === identityName;
         if (playerInvolved) {
-            const opponentName = home === playerClub.name ? away : home;
-            const result = simulatePlayerTie(opponentName, home === playerClub.name);
-            let playerWon = home === playerClub.name
+            const opponentName = home === identityName ? away : home;
+            const result = simulatePlayerTie(opponentName, home === identityName);
+            let playerWon = home === identityName
                 ? result.homeGoals > result.awayGoals
                 : result.awayGoals > result.homeGoals;
             if (result.homeGoals === result.awayGoals) playerWon = chance(0.5); // penalties
@@ -367,7 +373,7 @@ export function simulateCupRound(cup, world, playerClub, buildOpponent, simulate
             playerTie = {
                 round: roundName,
                 opponent: opponentName,
-                home: home === playerClub.name,
+                home: home === identityName,
                 score: `${result.homeGoals} - ${result.awayGoals}`,
                 won: playerWon,
                 penalties: result.homeGoals === result.awayGoals
@@ -385,6 +391,8 @@ export function simulateCupRound(cup, world, playerClub, buildOpponent, simulate
 
     const nextCup = {
         ...cup,
+        playerClubId: playerClub.id || cup.playerClubId || 'player-club',
+        playerClubName: playerClub.name,
         roundIndex: cup.roundIndex + 1,
         alive: winners,
         playerAlive: winners.includes(playerClub.name),
@@ -419,13 +427,13 @@ export function createContinentalCampaign(competitionId) {
 
 export const CONTINENTAL_WEEKS = { group: [8, 11, 14], knockout: [22, 26, 30, 33] };
 
-export function simulateContinentalWeek(campaign, week, playerStrength) {
+export function simulateContinentalWeek(campaign, week, playerStrength, aiStrengthModifier = 0) {
     if (!campaign || campaign.eliminated || campaign.winner) return { campaign, event: null };
     const groupWeekIndex = CONTINENTAL_WEEKS.group.indexOf(week);
     const koWeekIndex = CONTINENTAL_WEEKS.knockout.indexOf(week);
 
     if (campaign.stage === 'group' && groupWeekIndex !== -1) {
-        const opponentStrength = randInt(68, 90);
+        const opponentStrength = Math.max(1, Math.min(99, randInt(68, 90) + aiStrengthModifier));
         const result = MatchEngine.quickSimulate(playerStrength, opponentStrength);
         const won = result.homeGoals > result.awayGoals;
         const groupResults = [...campaign.groupResults, { won, score: `${result.homeGoals} - ${result.awayGoals}` }];
@@ -443,7 +451,7 @@ export function simulateContinentalWeek(campaign, week, playerStrength) {
     }
 
     if (campaign.stage === 'knockout' && koWeekIndex !== -1) {
-        const opponentStrength = randInt(72, 92);
+        const opponentStrength = Math.max(1, Math.min(99, randInt(72, 92) + aiStrengthModifier));
         const result = MatchEngine.quickSimulate(playerStrength, opponentStrength);
         let won = result.homeGoals > result.awayGoals;
         if (result.homeGoals === result.awayGoals) won = chance(0.5);

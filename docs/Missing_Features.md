@@ -1,6 +1,8 @@
 # Missing Features
 
-Full audit of every doc in `docs/` against the current `src/` implementation. Everything below is confirmed **not built** (or only a stub/text label) as of this pass. Anything not listed here — including items an older version of this doc used to flag (Super Cup, interactive cup matchdays, regional N/S/E/W youth divisions, per-match youth simulation modes) — is already implemented; those were corrected during this audit.
+Full audit of every doc in `docs/` against the current `src/` implementation. Everything below is confirmed **not built** (or only a stub/text label) as of this pass. Anything not listed here — including items earlier versions of this doc used to flag (Super Cup, interactive cup matchdays, regional N/S/E/W youth divisions, per-match youth simulation modes, **the live 2D match view, in-match substitutions and opponent-AI management, half-time team talks, persistent AI squads, personality-driven pros/cons, and save rename/duplicate/export-import**) — is already implemented; those were corrected during this audit.
+
+> For the authoritative, feature-by-feature status table (Implemented / Partially Implemented / Missing / Deliberately Simplified) with source-file and test links, see [`Implementation_Status.md`](./Implementation_Status.md).
 
 ## Core Gameplay
 
@@ -9,9 +11,10 @@ Full audit of every doc in `docs/` against the current `src/` implementation. Ev
 - **Custom formation editor** — `Tactics.jsx` only renders a text string ("Custom formations unlock at Manager Level 5+"); there is no actual editor (no placing players, no shape validation, no saving named formations).
 - **Player role assignments** — no advanced-forward/poacher/false-nine/etc. roles, only raw `position`.
 - **Set-piece preparation** — no corner/free-kick/penalty taker assignment.
-- **2D live match view** — no pitch visualization or playback; `Matchday.jsx` is a "Play Match" button plus a post-match report.
-- **In-match substitutions / tactical changes** — zero occurrences of "substitution" logic anywhere in `src/`; nothing to change mid-match.
-- **Half-time team talks** — `TEAM_TALKS` is a single pre-match selection for the whole game; no half-time-specific interaction.
+- **In-match time-wasting / tactical-foul instructions** — not modelled.
+- **Live position heatmaps & video replays** — the live match shows moving dots, a text event feed, and momentum, but no per-player heatmap or replay clips.
+
+> **Now implemented (was previously listed here):** the **2D live match view** (`src/logic/match.js` + `src/components/LiveMatch.jsx`, launched from `Matchday.jsx`), **in-match substitutions and opponent-AI management** (`substituteLive`, forced injury subs, `aiManage`), and **half-time team talks** with personality-dependent reactions (`applyHalfTimeTalk`). See §"Match Engine" in the GDD and the `tests/unit/game.test.js` live-match suites.
 
 ## Talent Recruitment, Poaching & Academy
 
@@ -29,7 +32,7 @@ Full audit of every doc in `docs/` against the current `src/` implementation. Ev
 
 ## Attributes & Personality (UI)
 
-- **FM-style pros/cons descriptor text for personality traits** — only the *hidden* attributes (Work Rate, Big Match Mentality, Injury Susceptibility, Team Chemistry, Controversy) get descriptor badges (e.g. "Thrives"/"Steady"/"Shrinks"). Personality traits (Professionalism, Ambition, Loyalty, Discipline, Leadership, Composure, Consistency, Adaptability, Versatility) are shown as raw 1–20 numbers only in both `PlayerModal.jsx` and `PlayerCompareModal.jsx`, with no "Model Professional"/"Very Ambitious" style text despite thresholds being proposed for exactly this in `Player_Personality_Traits.md`.
+- **Personality pros/cons — now implemented.** `deriveProsAndCons` (`src/logic/playerDisplay.js`) turns both standout attributes *and* personality traits into FM-style descriptors ("Model Professional", "Natural Leader", "Ice in His Veins", "Wilts Under Pressure", etc.), gated by scouting visibility, and surfaced in `PlayerModal.jsx` / `PlayerCompareModal.jsx`. Tested in `tests/unit/game.test.js` ("pros and cons" suite). *Remaining limitation:* the raw 1–20 personality numbers are still shown alongside the descriptors; there is no separate long-form scout paragraph.
 
 ## Legacy & Endgame
 
@@ -43,7 +46,7 @@ Full audit of every doc in `docs/` against the current `src/` implementation. Ev
 
 ## AI Clubs
 
-- **Fully persistent AI squads** — opponent elevens are still generated per match from an abstract club-strength number, not simulated as persistent rosters.
+- **Persistent AI squads — now implemented.** Every AI club owns a real 16-player roster generated at world creation (`createAiSquad`/`createPyramid`), aged/developed/regenerated each season (`progressAiClubs`), with club strength derived from the squad (`aiSquadStrength`) and opponents built from that roster in `buildOpponentTeam` (`src/App.jsx`). Old saves are backfilled by `ensureAiSquads`. Tested in `tests/unit/game.test.js` ("AI squad persistence" suite). *Remaining limitation (Deliberately Simplified):* AI-vs-AI fixtures across the pyramid still resolve via the cheap `quickSimulate(strength)` rather than a full live sim, and there is no persistent AI **transfer market** — only a light season-end star-swap churn in `progressAiClubs`, so individual AI signings aren't tracked across seasons.
 
 ## Backlog Items Confirmed Unbuilt (from `Improvement_Ideas.md`)
 
@@ -64,8 +67,8 @@ Full audit of every doc in `docs/` against the current `src/` implementation. Ev
 - Squad list filters/sorting/saved views — `Squad.jsx` is a bare unfiltered table.
 - Calendar deadlines beyond matches — the calendar shows fixtures but not contract expiries, promise deadlines, transfer window boundaries, sponsor renewals, or construction completions.
 - Inbox priority controls (archive/pin/category/unread counts).
-- Save-slot management polish — multiple named save slots already work, but rename/duplicate/export-import and a richer summary card (mode, difficulty, league position, balance, academy level, reputation) are missing.
-- Accessibility pass, save-schema regression tests, long-save performance benchmark, debug panel, normalized event log, telemetry snapshots, component test fixtures, season-rollover E2E test, data-driven tuning config — no corresponding code or test scaffolding exists for any of these.
+- Save-slot management — **mostly implemented**: multiple named save slots, **rename** (`renameSavedGame`), **duplicate** (`duplicateSavedGame`), **export** to `.dynasty.json` (`exportSavedGame`), and **import** (`importSavedGame`) all work in `src/App.jsx`, and each save stores a denormalized `summary` (season, week, day, mode, difficulty, tier, balance, academyLevel). *Remaining limitation:* the summary omits **league position** and **manager reputation**, so the load-screen card can't show those two without loading the save.
+- Accessibility pass, long-save performance benchmark, debug panel, normalized event log, telemetry snapshots, data-driven tuning config — no corresponding code exists for these. *(Note: a **test suite now exists** — `tests/unit/*.test.js` run under Vitest, a Playwright `tests/e2e/smoke.spec.js`, **save-schema regression tests** in `tests/unit/saveCompatibility.test.js`, and **save fixtures** in `tests/fixtures/saves/`. A dedicated season-rollover *E2E* test is still absent, though season rollover is covered by unit tests.)*
 
 ## Partially Implemented (worth knowing, not full gaps)
 

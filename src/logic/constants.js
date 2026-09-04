@@ -33,8 +33,6 @@ export const FORMATIONS = {
     '4-2-2-2': { DEF: 4, MID: 4, FWD: 2, counters: ['4-3-3', '4-3-1-2'], dnaFit: ['pace', 'athleticism'] }
 };
 
-export const CUSTOM_FORMATION_UNLOCK_LEVEL = 5;
-
 export const PLAYING_STYLES = {
     'tiki-taka': { name: 'Tiki-Taka', attack: 0.12, control: 0.2, defense: -0.05, requires: 'technique' },
     'gegenpressing': { name: 'Gegenpressing', attack: 0.18, control: 0.05, defense: 0.02, fatigue: 1.5, requires: 'athleticism' },
@@ -128,10 +126,13 @@ export const ACADEMY_LEVELS = [
 ];
 
 export const LEAGUE_TIERS = [
+    // `broadcast` is weekly TV income. Lower tiers were badly under-funded
+    // (a full squad ran a structural weekly deficit); the curve below keeps the
+    // base tier near break-even while still rewarding promotion.
     { tier: 1, name: 'Premier Division', prizeBase: 2000000, prizeStep: 120000, broadcast: 90000, promoted: 0, relegated: 3 },
-    { tier: 2, name: 'Championship', prizeBase: 800000, prizeStep: 45000, broadcast: 35000, promoted: 3, relegated: 3 },
-    { tier: 3, name: 'League One', prizeBase: 300000, prizeStep: 18000, broadcast: 12000, promoted: 3, relegated: 3 },
-    { tier: 4, name: 'League Two', prizeBase: 120000, prizeStep: 8000, broadcast: 5000, promoted: 3, relegated: 0 }
+    { tier: 2, name: 'Championship', prizeBase: 800000, prizeStep: 45000, broadcast: 60000, promoted: 3, relegated: 3 },
+    { tier: 3, name: 'League One', prizeBase: 300000, prizeStep: 18000, broadcast: 40000, promoted: 3, relegated: 3 },
+    { tier: 4, name: 'League Two', prizeBase: 120000, prizeStep: 8000, broadcast: 28000, promoted: 3, relegated: 0 }
 ];
 
 export const CUPS = {
@@ -146,18 +147,60 @@ export const CONTINENTAL = {
     conference: { name: 'Conference League', qualify: 'Finish 4th-5th in the Premier Division', prize: 900000 }
 };
 
-export const YOUTH_COMPETITIONS = [
-    { id: 'u13', name: 'U13 Regional League', maxAge: 13 },
-    { id: 'u15', name: 'U15 Regional League', maxAge: 15 },
-    { id: 'u17', name: 'U17 Regional League', maxAge: 17 },
-    { id: 'u19', name: 'U19 National Championship', maxAge: 19 },
-    { id: 'u21', name: 'U21 Reserve League', maxAge: 21 }
+// ---------------------------------------------------------------------------
+// Canonical youth age bands. This is the SINGLE source of truth for age
+// grouping across the whole game (academy grouping, youth leagues/cups,
+// contracts, loans, promotion, and UI labels). Bands are inclusive [min, max]
+// and must not overlap so every academy age maps to exactly one group. The
+// senior game caps academy membership at ACADEMY_MAX_AGE; players older than
+// that leave the academy at season end.
+export const ACADEMY_MIN_AGE = 13;
+export const ACADEMY_MAX_AGE = 21;
+
+export const AGE_GROUPS = [
+    { id: 'U13', minAge: 13, maxAge: 14 },
+    { id: 'U15', minAge: 15, maxAge: 16 },
+    { id: 'U17', minAge: 17, maxAge: 18 },
+    { id: 'U19', minAge: 19, maxAge: 20 },
+    { id: 'U21', minAge: 21, maxAge: 21 }
 ];
 
+export const getAgeGroup = (age) => {
+    const group = AGE_GROUPS.find(g => age >= g.minAge && age <= g.maxAge);
+    if (group) return group.id;
+    // Below the youngest band clamps into it; above the oldest band is senior.
+    return age > ACADEMY_MAX_AGE ? 'SENIOR' : AGE_GROUPS[0].id;
+};
+
+// The youngest age at which a player belongs to a given band. Used so systems
+// like loans/contracts/promotion express their thresholds through the bands
+// instead of re-hardcoding magic numbers.
+export const ageGroupMinAge = (groupId) => AGE_GROUPS.find(g => g.id === groupId)?.minAge;
+export const ageGroupMaxAge = (groupId) => AGE_GROUPS.find(g => g.id === groupId)?.maxAge;
+
+const COMPETITION_NAMES = {
+    U13: 'U13 Regional League',
+    U15: 'U15 Regional League',
+    U17: 'U17 Regional League',
+    U19: 'U19 National Championship',
+    U21: 'U21 Reserve League'
+};
+
+// One league per age band; each competition's maxAge is the band's max so
+// grouping and eligibility never drift apart.
+export const YOUTH_COMPETITIONS = AGE_GROUPS.map(g => ({
+    id: g.id.toLowerCase(),
+    name: COMPETITION_NAMES[g.id],
+    minAge: g.minAge,
+    maxAge: g.maxAge
+}));
+
+// Youth cups target a band (by id) rather than a loose age cap, so eligibility
+// stays tied to the canonical bands.
 export const YOUTH_CUPS = [
-    { id: 'national-youth-cup', name: 'National Youth Cup', maxAge: 19, week: 12, prestige: 3 },
-    { id: 'elite-academy-cup', name: 'Elite Academy Cup', maxAge: 17, week: 20, prestige: 4, minAcademyLevel: 3 },
-    { id: 'youth-champions-league', name: 'Youth Champions League', maxAge: 19, week: 26, prestige: 6, minPrestige: 70 }
+    { id: 'national-youth-cup', name: 'National Youth Cup', maxAge: ageGroupMaxAge('U19'), week: 12, prestige: 3 },
+    { id: 'elite-academy-cup', name: 'Elite Academy Cup', maxAge: ageGroupMaxAge('U17'), week: 20, prestige: 4, minAcademyLevel: 3 },
+    { id: 'youth-champions-league', name: 'Youth Champions League', maxAge: ageGroupMaxAge('U19'), week: 26, prestige: 6, minPrestige: 70 }
 ];
 
 export const YOUTH_REGIONS = ['North', 'South', 'East', 'West'];
@@ -242,19 +285,6 @@ export const toGrade = (value) => {
     if (value >= 40) return 'D';
     if (value >= 25) return 'E';
     return 'F';
-};
-
-export const AGE_GROUPS = [
-    { id: 'U13', maxAge: 13 },
-    { id: 'U15', maxAge: 15 },
-    { id: 'U17', maxAge: 17 },
-    { id: 'U19', maxAge: 19 },
-    { id: 'U21', maxAge: 21 }
-];
-
-export const getAgeGroup = (age) => {
-    const group = AGE_GROUPS.find(g => age <= g.maxAge);
-    return group ? group.id : 'SENIOR';
 };
 
 export const money = (value) => `$${Math.round(value).toLocaleString()}`;

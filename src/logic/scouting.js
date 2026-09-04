@@ -47,6 +47,7 @@ export function recruitmentScoutLevel(watchedWeeks = 0, staffRevealLevel = 0) {
 
 // Called once per week for every tracked report/shortlist entry - additive
 // only, so leaving a prospect alone is all it takes to learn more about him.
-export function progressScouting(list) {
-    return (list || []).map(entry => ({ ...entry, watched: (entry.watched || 1) + 1 }));
+export function progressScouting(list, progress = 1) {
+    const weeklyProgress = typeof progress === 'number' ? progress : 1;
+    return (list || []).map(entry => ({ ...entry, watched: (entry.watched || 1) + Math.max(1, weeklyProgress) }));
 }

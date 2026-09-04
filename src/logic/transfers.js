@@ -1,9 +1,67 @@
-import { randInt, chance, pick } from './rng';
-import { isTransferWindowOpen } from './constants';
+import { rand, randInt, chance, pick } from './rng';
+import { isTransferWindowOpen, ageGroupMinAge } from './constants';
 import { displayPositionForAge, marketValue, wageDemand, generateRandomPlayer } from './player';
-import { staffTraitBonus } from './staff';
+import { staffSystemAbility, staffTraitBonus } from './staff';
 
 export { isTransferWindowOpen };
+
+// ---- Manual sale with a negotiable sell-on clause (GDD #21) ----
+// The up-front fee for selling a squad player "now" to a found buyer. Demanding
+// a larger sell-on % trades immediate cash for a share of a future resale.
+export const MAX_SELL_ON_PCT = 30;
+const SELL_NOW_DISCOUNT = 0.9;   // "sell now" fee vs. holding out for a bidding war
+const SELL_ON_FEE_TRADEOFF = 0.6; // how hard the up-front fee drops per sell-on point
+
+export function pickSaleBuyer(world, player) {
+    const clubs = (world?.aiClubs || []).filter(Boolean);
+    if (clubs.length === 0) return 'a rival club';
+    // Better players attract stronger clubs.
+    const sorted = [...clubs].sort((a, b) => (b.strength || 60) - (a.strength || 60));
+    const pool = (player?.skill ?? 50) >= 70 ? sorted.slice(0, Math.max(1, Math.ceil(sorted.length / 4))) : sorted;
+    return pick(pool)?.name || clubs[0].name;
+}
+
+// Returns { fee, sellOnPct, base, buyer } for selling `player` with `sellOnPct`.
+export function computeSaleValuation(player, sellOnPct = 0, world = null) {
+    const pct = Math.max(0, Math.min(MAX_SELL_ON_PCT, Math.round(sellOnPct || 0)));
+    const base = Math.round(marketValue(player) * SELL_NOW_DISCOUNT);
+    const fee = Math.max(1000, Math.round(base * (1 - (pct / 100) * SELL_ON_FEE_TRADEOFF)));
+    return { fee, sellOnPct: pct, base, buyer: pickSaleBuyer(world, player) };
+}
+
+export function createSellOnClause({ player, buyer, sellOnPct, fee, season }) {
+    return {
+        id: `soc-${player.id}-${season}-${randInt(1000, 9999)}`,
+        playerId: player.id,
+        playerName: player.name,
+        buyer,
+        sellOnPct,
+        originalFee: fee,
+        season
+    };
+}
+
+// Season-end resolution of outstanding sell-on clauses. Each active clause has a
+// chance the buying club resells the player (once) at a marked-up fee, paying us
+// our percentage; unresolved clauses expire after a few seasons. Pure +
+// deterministic under setSeed.
+export function processSellOnClauses(clauses, season, { resaleChance = 0.35, maxAgeSeasons = 4 } = {}) {
+    const survivors = [];
+    const payouts = [];
+    (clauses || []).forEach(clause => {
+        const age = season - clause.season;
+        if (clause.sellOnPct > 0 && age >= 1 && chance(resaleChance)) {
+            const resaleFee = Math.round(clause.originalFee * (1.2 + rand() * 1.3)); // 1.2x - 2.5x
+            const amount = Math.round(resaleFee * clause.sellOnPct / 100);
+            payouts.push({ playerName: clause.playerName, buyer: clause.buyer, resaleFee, amount, sellOnPct: clause.sellOnPct });
+            // clause consumed on resale
+        } else if (age < maxAgeSeasons) {
+            survivors.push(clause);
+        }
+        // else: expired unused
+    });
+    return { clauses: survivors, payouts };
+}
 
 // GDD #16: whether a player would accept a move to the buying club.
 export function playerAcceptsMove(player, club, context = {}) {
@@ -56,7 +114,8 @@ export function evaluateContractOffer(player, club, wageOffer, years) {
         return { verdict: 'agent-block', demand, message: `${player.agent.name} is blocking the renewal - he wants a bigger club or a bigger fee.` };
     }
     const loyaltyBonus = ((player.personality?.loyalty ?? 10) - 10) * 0.02;
-    const negotiationBonus = staffTraitBonus(club, 'recruiter', 'negotiation') * 0.015;
+    const recruiterAbility = staffSystemAbility(club, 'recruiter', ['negotiation', 'manManagement']);
+    const negotiationBonus = recruiterAbility * 0.0012 + staffTraitBonus(club, 'recruiter', 'negotiation') * 0.015;
     const threshold = demand * (1 - loyaltyBonus - negotiationBonus);
     if (wageOffer >= threshold) {
         return { verdict: 'accept', demand, agentFee: player.agent ? player.agent.fee : 0 };
@@ -111,7 +170,8 @@ export function generateAgentOffer(playerIdCounter, week) {
 
 // Loans (GDD #31): loaned players develop faster and return at season end.
 export function canLoanOut(player) {
-    if (player.age < 17) return { allowed: false, reason: 'U17 players cannot go on loan yet.' };
+    // Loans unlock once a prospect reaches the U17 band (GDD: "loans begin").
+    if (player.age < ageGroupMinAge('U17')) return { allowed: false, reason: 'Players must reach the U17 age group before going on loan.' };
     if (player.loanedTo) return { allowed: false, reason: 'Already out on loan.' };
     return { allowed: true };
 }

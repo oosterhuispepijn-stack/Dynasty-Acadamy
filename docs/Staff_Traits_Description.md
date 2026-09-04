@@ -236,10 +236,10 @@ Staff traits are defined in `src/logic/staff.js`. Each staff member is generated
 
 The remaining catalog traits are not implemented yet because the game does not currently have the systems needed for them.
 
-Examples of missing systems:
+Examples of missing systems (or systems not yet wired to staff traits):
 
-- In-match substitution AI.
-- Team-talk delivery quality.
+- In-match substitution AI — *the live engine now has one (`aiManage` in `match.js`), but no staff trait feeds it.*
+- Team-talk delivery quality — *half-time team talks now exist (`applyHalfTimeTalk`), but their outcome isn't influenced by staff traits.*
 - Set-piece routines.
 - A dedicated Director or Assistant Manager role.
 - A manager job market.

@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { displayPositionForAge, wageDemand } from '../logic/player';
-import { money } from '../logic/constants';
+import { money, ageGroupMinAge } from '../logic/constants';
 
 const ContractRow = ({ player, club, onOffer, onPlayerClick, isAcademy }) => {
     const [wage, setWage] = useState(wageDemand(player, club.prestige || 50));
     const [years, setYears] = useState(3);
     const demand = wageDemand(player, club.prestige || 50);
     const isScholar = player.contract?.type !== 'professional';
-    const canGoPro = isScholar && player.age >= 17;
+    const canGoPro = isScholar && player.age >= ageGroupMinAge('U17');
 
     return (
         <tr>

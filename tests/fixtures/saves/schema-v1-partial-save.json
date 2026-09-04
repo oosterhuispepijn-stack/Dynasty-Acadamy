@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "week": 34,
+  "season": 4,
+  "day": 7,
+  "view": "dashboard",
+  "club": {
+    "name": "Heritage Athletic",
+    "gameMode": "founder",
+    "balance": 450000,
+    "academyLevel": 2,
+    "squad": [],
+    "academy": [
+      { "id": 8, "name": "Legacy Prospect", "age": 17, "position": "MID", "skill": 54, "potential": 82 }
+    ],
+    "history": [{ "clubName": "Heritage Athletic", "season": 3 }]
+  },
+  "world": {
+    "difficulty": "academy-director",
+    "leagueTables": {
+      "2": [{ "name": "Heritage Athletic", "played": 3, "won": 2, "drawn": 1, "lost": 0, "gf": 5, "ga": 2, "points": 7 }]
+    },
+    "legacy": { "trophies": [{ "name": "County Cup", "season": 2 }] },
+    "cups": {
+      "nationalCup": {
+        "id": "nationalCup",
+        "name": "National Cup",
+        "roundIndex": 0,
+        "alive": ["Heritage Athletic", "Capital City"],
+        "playerAlive": true
+      }
+    },
+    "youth": { "region": "North" },
+    "inbox": [{ "id": "old-message", "week": 1, "season": 4, "type": "board", "title": "Heritage Athletic review", "body": "Heritage Athletic remains on plan." }],
+    "academyUpgrade": { "targetLevel": 3 },
+    "recruitmentTargets": [
+      { "player": { "id": 99, "name": "Recruit Ninety Nine", "age": 15, "position": "FWD", "skill": 50, "potential": 79 } }
+    ],
+    "agentOffer": {
+      "player": { "id": 105, "name": "Agent One Oh Five", "age": 22, "position": "DEF", "skill": 63, "potential": 70 },
+      "askingPrice": 50000
+    }
+  },
+  "schedule": [
+    { "week": 1, "season": 4, "matches": [{ "home": "Heritage Athletic", "away": "Capital City", "played": true, "homeGoals": 1, "awayGoals": 0, "matchDay": 6 }] }
+  ],
+  "completedTaskIds": ["weekly-report"]
+}

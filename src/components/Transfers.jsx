@@ -1,10 +1,14 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { money, TRANSFER_WINDOWS } from '../logic/constants';
 import { displayPositionForAge, marketValue } from '../logic/player';
+import { computeSaleValuation, MAX_SELL_ON_PCT } from '../logic/transfers';
+
+const SELL_ON_OPTIONS = [0, 10, 20, MAX_SELL_ON_PCT];
 
 const Transfers = ({
     club, balance, week,
     incomingOffers, onRespondOffer, transferList, onToggleList,
+    onSellPlayer, sellOnClauses, world,
     agentOffer, onAgentOfferResponse, onLoanOut, onPlayerClick, message
 }) => {
     const windowOpen = TRANSFER_WINDOWS.some(w => week >= w.from && week <= w.to);
@@ -12,6 +16,9 @@ const Transfers = ({
     const listedIds = new Set(transferList || []);
     const loanable = club.academy.filter(p => p.age >= 17 && !p.loanedTo);
     const onLoan = club.academy.filter(p => p.loanedTo);
+    const [sellOnPct, setSellOnPct] = useState(0);
+    const canSell = club.squad.length > 11;
+    const outstanding = sellOnClauses || [];
 
     return (
         <div>
@@ -57,26 +64,72 @@ const Transfers = ({
                 </div>
             )}
 
-            <h3 style={{ marginBottom: '12px' }}>Your Squad — Transfer List & Values</h3>
-            <table style={{ marginBottom: '40px' }}>
-                <thead><tr><th>Player</th><th>Pos</th><th>Rating</th><th>Market Value</th><th>Status</th><th></th></tr></thead>
-                <tbody>
-                    {[...club.squad].sort((a, b) => b.skill - a.skill).map(p => (
-                        <tr key={p.id} onClick={() => onPlayerClick?.(p)} style={{ cursor: 'pointer' }}>
-                            <td><strong>{p.name}</strong></td>
-                            <td><span className="stat-badge">{displayPositionForAge(p.position, p.age)}</span></td>
-                            <td>{p.skill}</td>
-                            <td>{money(marketValue(p))}</td>
-                            <td>{listedIds.has(p.id) ? <span style={{ color: 'var(--accent-color)', fontWeight: 700, fontSize: '0.75rem' }}>LISTED</span> : <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>—</span>}</td>
-                            <td onClick={e => e.stopPropagation()}>
-                                <button className="table-action" onClick={() => onToggleList(p.id)}>
-                                    {listedIds.has(p.id) ? 'Unlist' : 'Transfer List'}
-                                </button>
-                            </td>
-                        </tr>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: '10px', marginBottom: '12px' }}>
+                <h3 style={{ margin: 0 }}>Your Squad — Transfer List & Direct Sale</h3>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }} onClick={e => e.stopPropagation()}>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Sell-on clause on direct sales:</span>
+                    {SELL_ON_OPTIONS.map(pct => (
+                        <button
+                            key={pct}
+                            className="table-action"
+                            onClick={() => setSellOnPct(pct)}
+                            style={sellOnPct === pct ? { background: 'var(--accent-color)', color: '#0a0e17', fontWeight: 800 } : undefined}
+                        >
+                            {pct}%
+                        </button>
                     ))}
+                </div>
+            </div>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', margin: '0 0 12px' }}>
+                "Sell" finds a buyer immediately at a small discount to market value. A higher sell-on % lowers the up-front fee but pays you that share of any future resale. Transfer-listing instead waits for AI bids. Minimum squad size is 11.
+            </p>
+            <table style={{ marginBottom: '32px' }}>
+                <thead><tr><th>Player</th><th>Pos</th><th>Rating</th><th>Market Value</th><th>Status</th><th>List</th><th>Direct sale</th></tr></thead>
+                <tbody>
+                    {[...club.squad].sort((a, b) => b.skill - a.skill).map(p => {
+                        const valuation = computeSaleValuation(p, sellOnPct, world);
+                        return (
+                            <tr key={p.id} onClick={() => onPlayerClick?.(p)} style={{ cursor: 'pointer' }}>
+                                <td><strong>{p.name}</strong></td>
+                                <td><span className="stat-badge">{displayPositionForAge(p.position, p.age)}</span></td>
+                                <td>{p.skill}</td>
+                                <td>{money(marketValue(p))}</td>
+                                <td>{listedIds.has(p.id) ? <span style={{ color: 'var(--accent-color)', fontWeight: 700, fontSize: '0.75rem' }}>LISTED</span> : <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>—</span>}</td>
+                                <td onClick={e => e.stopPropagation()}>
+                                    <button className="table-action" onClick={() => onToggleList(p.id)}>
+                                        {listedIds.has(p.id) ? 'Unlist' : 'List'}
+                                    </button>
+                                </td>
+                                <td onClick={e => e.stopPropagation()}>
+                                    <button
+                                        className="table-action"
+                                        disabled={!windowOpen || !canSell}
+                                        title={!windowOpen ? 'Transfer window closed' : !canSell ? 'Minimum squad of 11' : `Sell to ${valuation.buyer}`}
+                                        onClick={() => onSellPlayer?.(p.id, sellOnPct)}
+                                    >
+                                        Sell {money(valuation.fee)}
+                                    </button>
+                                </td>
+                            </tr>
+                        );
+                    })}
                 </tbody>
             </table>
+
+            {outstanding.length > 0 && (
+                <div className="card" style={{ marginBottom: '32px' }}>
+                    <h3 style={{ marginBottom: '8px' }}>📄 Outstanding Sell-on Clauses</h3>
+                    <p style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', margin: '0 0 10px' }}>
+                        If a buying club resells one of these players, you receive your percentage. Resolved at season end.
+                    </p>
+                    {outstanding.map(c => (
+                        <div key={c.id} className="control-row">
+                            <span><strong>{c.playerName}</strong> → {c.buyer} <small style={{ color: 'var(--text-secondary)' }}>(sold S{c.season} for {money(c.originalFee)})</small></span>
+                            <strong style={{ color: 'var(--accent-color)' }}>{c.sellOnPct}% sell-on</strong>
+                        </div>
+                    ))}
+                </div>
+            )}
 
             <h3 style={{ marginBottom: '12px' }}>Loans (17+ academy players)</h3>
             <div className="card">

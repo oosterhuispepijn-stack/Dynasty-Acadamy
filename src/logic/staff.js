@@ -79,6 +79,20 @@ export const NEGATIVE_STAFF_TRAITS = [
     { id: 'wants-bigger-job', name: 'Wants Bigger Job', category: 'Ambition', effect: 'May leave if club reputation is below their ambition', modifier: -2, tag: 'rating-only' }
 ];
 
+// Only generate traits for roles whose simulation paths consume their tag.
+// Generic rating/wage traits are cross-role because those effects are applied
+// by calculateStaffRating/createStaffMember for every staff member.
+export const ROLE_TRAIT_TAGS = {
+    coach: ['seniorGrowth', 'youthGrowth', 'morale', 'rating-only', 'wage'],
+    headOfYouth: ['youthGrowth', 'morale', 'poachingDefense', 'rating-only', 'wage'],
+    recruiter: ['recruitment', 'poachingDefense', 'negotiation', 'rating-only', 'wage'],
+    youthScout: ['recruitment', 'scoutReveal', 'poachingDefense', 'rating-only', 'wage'],
+    talentAnalyst: ['scoutReveal', 'rating-only', 'wage'],
+    sportsScientist: ['injury', 'rating-only', 'wage'],
+    psychologist: ['morale', 'rating-only', 'wage'],
+    mentor: ['youthGrowth', 'morale', 'poachingDefense', 'rating-only', 'wage']
+};
+
 const ROLE_ATTRIBUTE_WEIGHTS = {
     coach: { coaching: 0.28, tacticalKnowledge: 0.2, motivation: 0.16, discipline: 0.12, manManagement: 0.14, youthDevelopment: 0.1 },
     headOfYouth: { youthDevelopment: 0.32, judgingPotential: 0.22, manManagement: 0.14, coaching: 0.12, motivation: 0.1, discipline: 0.1 },
@@ -126,8 +140,9 @@ export function calculateStaffRating(staff) {
     return clamp(weighted + positive + negative + mentalityBonus);
 }
 
-const pickTraits = (pool, count) => {
-    const available = [...pool];
+const pickTraits = (pool, count, role) => {
+    const allowedTags = ROLE_TRAIT_TAGS[role] || ['rating-only', 'wage'];
+    const available = pool.filter(trait => allowedTags.includes(trait.tag));
     const traits = [];
     for (let i = 0; i < count && available.length > 0; i++) {
         const trait = pick(available);
@@ -166,8 +181,8 @@ export function createStaffMember(role, qualityMin = 30, qualityMax = 85) {
         pressureHandling: clamp(personalityTemplate.pressure + randInt(-14, 14), 1, 99),
         adaptability: clamp(base + randInt(-20, 20), 1, 99)
     };
-    const positiveTraits = pickTraits(POSITIVE_STAFF_TRAITS, randInt(1, 2));
-    const negativeTraits = pickTraits(NEGATIVE_STAFF_TRAITS, randInt(0, 2));
+    const positiveTraits = pickTraits(POSITIVE_STAFF_TRAITS, randInt(1, 2), role);
+    const negativeTraits = pickTraits(NEGATIVE_STAFF_TRAITS, randInt(0, 2), role);
     const wageTraitMultiplier = negativeTraits.some(t => t.tag === 'wage') ? 1.25 : 1;
     const draft = {
         role,
@@ -207,6 +222,19 @@ const allClubStaff = (club) => [
         .filter(([, s]) => s && s.name)
         .map(([role, s]) => migrateStaffMember({ ...s, role }))
 ];
+
+// Combines the displayed overall rating with the attributes that matter to a
+// specific system. The best person in that role is used, matching staffSkill.
+export function staffSystemAbility(club, role, attributes = []) {
+    const candidates = allClubStaff(club).filter(staff => staff.role === role);
+    if (candidates.length === 0) return 0;
+    return Math.max(...candidates.map(staff => {
+        const rating = staff.rating ?? calculateStaffRating(staff);
+        if (attributes.length === 0) return rating;
+        const attributeAverage = attributes.reduce((sum, key) => sum + (staff.attributes?.[key] ?? rating), 0) / attributes.length;
+        return clamp(rating * 0.45 + attributeAverage * 0.55, 0, 99);
+    }));
+}
 
 // Sums the modifier of every trait tagged `tag` held by staff in the given
 // role(s), so a trait can nudge a real calculation (growth rate, injury
@@ -280,10 +308,11 @@ export function migrateStaffMember(staff) {
 
 // Scouting reveal level for hidden attributes (GDD #9).
 export function scoutRevealLevel(club) {
-    const analyst = staffSkill(club, 'talentAnalyst');
-    const scout = staffSkill(club, 'youthScout');
+    const analyst = staffSystemAbility(club, 'talentAnalyst', ['judgingAbility', 'judgingPotential', 'tacticalKnowledge']);
+    const scout = staffSystemAbility(club, 'youthScout', ['judgingAbility', 'judgingPotential']);
     const traitBonus = staffTraitBonus(club, ['talentAnalyst', 'youthScout'], 'scoutReveal') * 2;
-    const best = Math.max(analyst, scout) + traitBonus;
+    const dataHubBonus = Math.max(0, (club.facilities?.dataHub || 1) - 1) * 5;
+    const best = Math.max(analyst, scout) + traitBonus + dataHubBonus;
     if (best >= 75) return 3;
     if (best >= 55) return 2;
     if (best >= 30) return 1;

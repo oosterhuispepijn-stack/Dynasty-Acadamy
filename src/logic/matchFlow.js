@@ -1,0 +1,186 @@
+import { MatchEngine, cardSuspension } from './match';
+import { isDefender, isGoalkeeper } from './player';
+import {
+    clubStrength, teamsForTier, tableFromSchedule, sortTable,
+    simulateCupRound, cupRoundThisWeek, playerCupTie
+} from './league';
+import { boardConfidenceDelta } from './economy';
+import { makeInboxItem } from './events';
+import { isPlayerFixtureTeam } from './saveCompatibility';
+
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+// Applies a finished match result to the player's squad: appearances, goals,
+// assists, ratings, clean sheets, cards, injuries, fitness, form, and morale.
+// Shared by both the league and cup flows so they stay in lock-step.
+export function applyResultToSquad(squad, result, isPlayerHome) {
+    const isWinner = (isPlayerHome && result.result === 'H') || (!isPlayerHome && result.result === 'A');
+    const isDraw = result.result === 'D';
+    const ourCleanSheet = isPlayerHome ? result.homeCleanSheet : result.awayCleanSheet;
+    return squad.map(p => {
+        if (!result.playedPlayers.includes(p.id)) return p;
+        const goalsInMatch = result.scorers.filter(id => id === p.id).length;
+        const assistsInMatch = result.assists.filter(id => id === p.id).length;
+        const cardsForPlayer = result.cards.filter(c => c.playerId === p.id);
+        const injuryForPlayer = result.injuries.find(i => i.playerId === p.id);
+        const rating = result.ratings[p.id] || 6;
+        const apps = p.stats.appearances;
+        const newAvg = Math.round((((p.stats.avgRating || 0) * apps) + rating) / (apps + 1) * 10) / 10;
+        const yellowsThisMatch = cardsForPlayer.filter(c => c.card === 'yellow').length;
+        const redsThisMatch = cardsForPlayer.filter(c => c.card === 'red').length;
+        const redCard = redsThisMatch > 0;
+        // Prefer the live engine's minutes-based end-of-match fitness; fall back
+        // to a flat drain for results without per-player fitness (legacy paths).
+        const endFitness = result.fitness?.[p.id];
+        const fitness = endFitness != null
+            ? clamp(Math.round(endFitness), 10, 100)
+            : Math.max(20, (p.fitness ?? 100) - 12);
+        // Suspension: red card and/or season yellow-card accumulation.
+        const ban = cardSuspension({
+            redCards: redsThisMatch,
+            yellowCards: yellowsThisMatch,
+            priorSeasonYellows: p.stats.yellowCards || 0
+        });
+        return {
+            ...p,
+            form: clamp(p.form + (isWinner ? 5 : isDraw ? 1 : -3), 1, 100),
+            morale: clamp((p.morale ?? 75) + (isWinner ? 3 : isDraw ? 0 : -3), 5, 100),
+            fitness,
+            suspension: ban > 0 ? ban : p.suspension,
+            injury: injuryForPlayer ? { type: injuryForPlayer.type, weeksOut: injuryForPlayer.weeksOut } : p.injury,
+            stats: {
+                ...p.stats,
+                appearances: apps + 1,
+                goals: p.stats.goals + goalsInMatch,
+                assists: (p.stats.assists || 0) + assistsInMatch,
+                cleanSheets: (p.stats.cleanSheets || 0) + ((ourCleanSheet && (isGoalkeeper(p.position) || isDefender(p.position))) ? 1 : 0),
+                yellowCards: (p.stats.yellowCards || 0) + cardsForPlayer.filter(c => c.card === 'yellow').length,
+                redCards: (p.stats.redCards || 0) + (redCard ? 1 : 0),
+                avgRating: newAvg
+            }
+        };
+    });
+}
+
+// Applies a finished league result and simulates the rest of that round using
+// persistent AI strengths. Returns a fresh { club, world, schedule } derived
+// only from the passed-in state, plus the display bits App needs. Pure: no
+// React state is touched, so the caller can advance the week from this result.
+export function applyLeagueResult({ club, world, schedule, week, result, prep }) {
+    const { playerMatch, currentWeekSchedule, isPlayerHome } = prep;
+
+    const simulatedMatches = currentWeekSchedule.matches.map(m => {
+        if (isPlayerFixtureTeam(m, 'home', club) || isPlayerFixtureTeam(m, 'away', club)) {
+            return { ...m, played: true, homeGoals: result.homeGoals, awayGoals: result.awayGoals };
+        }
+        const quick = MatchEngine.quickSimulate(
+            clubStrength(world.aiClubs, m.home),
+            clubStrength(world.aiClubs, m.away)
+        );
+        return { ...m, played: true, homeGoals: quick.homeGoals, awayGoals: quick.awayGoals };
+    });
+    const nextSchedule = schedule.map(w =>
+        w.week === week ? { ...w, matches: simulatedMatches } : w
+    );
+
+    const isWinner = (isPlayerHome && result.result === 'H') || (!isPlayerHome && result.result === 'A');
+    const isDraw = result.result === 'D';
+
+    const nextClub = {
+        ...club,
+        squad: applyResultToSquad(club.squad, result, isPlayerHome),
+        reputation: clamp(club.reputation + (isWinner ? 1 : isDraw ? 0 : -1), 1, 100)
+    };
+
+    // Board confidence responds to the result and the resulting league position.
+    const teams = teamsForTier(world.aiClubs, world.playerTier, club.name, world.playerTier);
+    const table = sortTable(tableFromSchedule(nextSchedule, teams));
+    const position = Math.max(1, table.findIndex(r => r.name === club.name) + 1);
+    const nextWorld = {
+        ...world,
+        boardConfidence: clamp(
+            (world.boardConfidence ?? 60) + boardConfidenceDelta(isWinner ? 'W' : isDraw ? 'D' : 'L', position, world.playerTier),
+            0, 100
+        )
+    };
+
+    return { ok: true, club: nextClub, world: nextWorld, schedule: nextSchedule, playerMatch, isPlayerHome, position };
+}
+
+// Applies a finished cup tie: cup progression, prize money, prestige, trophies,
+// inbox, and squad stats. Returns a fresh { club, world } derived only from the
+// passed-in state, plus display bits. Pure: no React state is touched.
+export function applyCupResult({ club, world, week, season, result, prep }) {
+    const { cupMatch, isPlayerHome } = prep;
+    const cup = world.cups?.[cupMatch.cupId];
+    if (!cup || cup.winner) {
+        return { ok: false, message: 'This cup tie is no longer available.' };
+    }
+    const opponentName = cupMatch.opponent;
+    const outcome = simulateCupRound(cup, world, club, null, () => result);
+    if (!outcome.playerTie) {
+        return { ok: false, message: 'Could not play this cup tie.' };
+    }
+    const isWinner = outcome.playerTie.won;
+    const wonTrophy = outcome.cup.winner === club.name;
+
+    const nextClub = {
+        ...club,
+        squad: applyResultToSquad(club.squad, result, isPlayerHome),
+        balance: club.balance + outcome.prize,
+        prestige: wonTrophy ? Math.min(100, (club.prestige || 0) + 4) : club.prestige,
+        reputation: clamp(club.reputation + (isWinner ? 1 : -1), 1, 100)
+    };
+
+    const text = `${outcome.roundName}: ${outcome.playerTie.home ? club.name : opponentName} ${outcome.playerTie.score} ${outcome.playerTie.home ? opponentName : club.name}${outcome.playerTie.penalties ? ' (pens)' : ''} - ${isWinner ? 'THROUGH!' : 'eliminated'}${isWinner && outcome.prize ? ` (+$${outcome.prize.toLocaleString()})` : ''}`;
+    const nextWorld = {
+        ...world,
+        cups: { ...world.cups, [cupMatch.cupId]: outcome.cup },
+        legacy: wonTrophy
+            ? { ...world.legacy, trophies: [...world.legacy.trophies, { name: outcome.cup.name, season }] }
+            : world.legacy,
+        inbox: [
+            makeInboxItem(week, season, 'result', outcome.cup.name, text),
+            ...(wonTrophy ? [makeInboxItem(week, season, 'award', `🏆 ${outcome.cup.name} WINNERS!`, `You lifted the ${outcome.cup.name}! Prestige +4.`)] : []),
+            ...(world.inbox || [])
+        ].slice(0, 120)
+    };
+
+    return { ok: true, club: nextClub, world: nextWorld, outcome, isWinner, isPlayerHome, cupMatch, opponentName };
+}
+
+// The senior fixture the player must play this week, mirroring prepareMatch's
+// cup-over-league priority: a cup tie replaces the league fixture on cup weeks.
+// Returns null when there is no such fixture (none scheduled, or the priority
+// fixture is not a cup tie the player is in).
+function seniorFixtureForWeek({ schedule, world, club, week }) {
+    const dueCup = cupRoundThisWeek(week)
+        .map(({ cupId, roundIndex }) => {
+            const cup = world.cups?.[cupId];
+            if (!cup || cup.roundIndex !== roundIndex) return null;
+            const tie = playerCupTie(cup, club.name, club.id);
+            return tie ? { competition: cup.name, opponent: tie.opponent, matchDay: tie.matchDay, isCup: true, played: false } : null;
+        })
+        .find(Boolean);
+    if (dueCup) return dueCup;
+
+    const weekSchedule = schedule.find(m => m.week === week);
+    const match = weekSchedule?.matches?.find(m => isPlayerFixtureTeam(m, 'home', club) || isPlayerFixtureTeam(m, 'away', club));
+    if (!match) return null;
+    return {
+        competition: null,
+        opponent: isPlayerFixtureTeam(match, 'home', club) ? match.away : match.home,
+        matchDay: match.matchDay,
+        isCup: false,
+        played: !!match.played
+    };
+}
+
+// Returns the player's senior fixture for this week when it is due (its match
+// day has arrived) but still unplayed, otherwise null. Used to block advancing
+// the day/week/season past a fixture that would otherwise be silently orphaned.
+export function getDueUnplayedFixture({ schedule, world, club, week, day }) {
+    const fixture = seniorFixtureForWeek({ schedule, world, club, week });
+    if (!fixture || fixture.played) return null;
+    return fixture.matchDay <= day ? fixture : null;
+}

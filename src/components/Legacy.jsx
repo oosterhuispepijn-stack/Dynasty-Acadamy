@@ -1,11 +1,14 @@
 import React from 'react';
 import { legacyScore } from '../logic/legacy';
 import { LEAGUE_TIERS, PRESTIGE_MILESTONES } from '../logic/constants';
+import { founderObjectiveProgress } from '../logic/objectives';
 
 const Legacy = ({ world, club }) => {
     const legacy = world.legacy;
     const score = legacyScore(legacy, club);
     const milestone = [...PRESTIGE_MILESTONES].reverse().find(m => (club.prestige || 0) >= m.at);
+    const founderProgress = founderObjectiveProgress(club);
+    const founderObjective = world.founderObjective;
 
     return (
         <div>
@@ -23,6 +26,17 @@ const Legacy = ({ world, club }) => {
                     <p className="stat-value">{club.prestige}</p>
                     <p style={{ fontSize: '0.75rem', color: 'var(--accent-color)' }}>{milestone ? milestone.label : 'Unknown academy'}</p>
                 </div>
+                {club.gameMode === 'founder' && (
+                    <div className="card">
+                        <h3>Founder Objective</h3>
+                        <p className="stat-value" style={{ color: founderObjective?.completed ? 'var(--success-color)' : 'var(--accent-color)' }}>
+                            {founderObjective?.completed ? 'Complete' : `${Math.round(founderProgress.percentage * 100)}%`}
+                        </p>
+                        <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                            Win the Champions League with at least 80% homegrown players in the winning XI.
+                        </p>
+                    </div>
+                )}
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '24px' }}>

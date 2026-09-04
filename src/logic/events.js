@@ -140,6 +140,20 @@ export function maybeGenerateStoryEvent(academy, week, season) {
     };
 }
 
+export function applyStoryEffect(player, effect = {}, storyText = '') {
+    const clampValue = (value, min, max) => Math.max(min, Math.min(max, value));
+    return {
+        ...player,
+        morale: clampValue((player.morale ?? 75) + (effect.morale || 0), 5, 100),
+        form: clampValue((player.form ?? 50) + (effect.form || 0), 1, 100),
+        dynamicPotential: clampValue((player.dynamicPotential ?? player.potential) + (effect.potential || 0), player.skill, 99),
+        personality: effect.ambition
+            ? { ...player.personality, ambition: clampValue((player.personality?.ambition ?? 10) + effect.ambition, 1, 20) }
+            : player.personality,
+        storyLog: storyText ? [...(player.storyLog || []), storyText] : (player.storyLog || [])
+    };
+}
+
 // ---------- Golden generation (GDD #13) ----------
 
 function dnaReputationLine(dnaTypes = []) {

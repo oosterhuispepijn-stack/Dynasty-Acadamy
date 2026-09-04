@@ -11,9 +11,11 @@ export function computeWeeklyFinances(club, world, options = {}) {
     const attendanceRate = 0.5 + (club.reputation || 50) / 200; // 0.5 - 1.0
     const ticketYield = hardcore?.reducedTicketYield ? 15 : 25;
     const tickets = Math.round(club.stadium.capacity * attendanceRate * ticketYield * incomeMultiplier);
-    const merchandise = Math.round((club.reputation || 50) * 320 * incomeMultiplier);
+    const merchandise = Math.round((club.reputation || 50) * 360 * incomeMultiplier);
     const broadcast = Math.round(tierConfig.broadcast * incomeMultiplier);
-    const sponsorship = Math.round((club.sponsorDeal?.weekly ?? (hardcore?.reducedSponsorIncome ? 2500 : 15000)) * incomeMultiplier);
+    // Baseline (un-signed) sponsorship floor. A negotiated `sponsorDeal.weekly`
+    // scales higher with reputation/prestige (see generateSponsorOffers).
+    const sponsorship = Math.round((club.sponsorDeal?.weekly ?? (hardcore?.reducedSponsorIncome ? 4000 : 22000)) * incomeMultiplier);
 
     const squadWages = (club.squad || []).reduce((sum, p) => sum + (p.contract?.wage || 0), 0);
     const academyWages = (club.academy || []).reduce((sum, p) => sum + (p.contract?.type === 'professional' ? p.contract.wage : 250), 0);

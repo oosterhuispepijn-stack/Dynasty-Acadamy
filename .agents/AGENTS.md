@@ -62,25 +62,24 @@ The app has no backend. Persistent game data is stored in `localStorage` by `src
 - Start development server: `npm run dev`
 - Create production build: `npm run build`
 - Preview production build: `npm run preview`
+- Run unit tests: `npm test` (Vitest — runs `tests/unit`)
+- Run end-to-end tests: `npm run test:e2e` (Playwright — runs `tests/e2e`)
 
 ## Testing Strategy
 
-There is currently no committed test suite or Playwright config. `@playwright/test` is installed, but no npm test script exists.
+The project **has a committed test suite and a Playwright config** (`playwright.config.js`). Toolchain versions are aligned so only one Vite copy installs: **Vite 5** for the app and **Vitest 3** for unit tests (Vitest bundles a Vite-5-compatible runtime — do not bump Vitest to a major that requires Vite 6+ without also upgrading Vite and `@vitejs/plugin-react`).
 
-For every change, run:
+- **Unit tests (Vitest):** `npm test` runs everything under `tests/unit/` — `game.test.js` (players, live match engine, league/cups, economy, engine weekly tick + season rollover, youth, recruitment, transfers, staff, scouting, pros/cons), `modesDifficulty.test.js`, `saveCompatibility.test.js`, and `systemsIntegration.test.js`.
+- **End-to-end (Playwright):** `npm run test:e2e` runs `tests/e2e/smoke.spec.js` (new save, visiting every screen, a full week including a live match, the calendar, player modal/compare, tactics pitch, scouting, staff market). It boots the dev server via `playwright.config.js` (`webServer`).
+- **Fixtures:** `tests/fixtures/saves/` holds legacy/partial save JSON for schema-migration regression tests.
+- Tests seed the RNG (`setSeed`) for determinism — keep new randomness behind the seedable `rng` helpers so tests stay reproducible.
 
-```bash
-npm run build
-```
+For every change, run `npm run build`, `npm test`, and (for UI/flow changes) `npm run test:e2e`.
 
-Recommended future coverage:
+Recommended future coverage worth adding:
 
-- Unit tests for `src/logic/player.js`, especially rating weights, academy generation, and development boundaries.
-- Unit tests for `src/logic/match.js`, especially empty squads, best-eleven selection, result shape, and scorer selection.
-- Unit tests for `src/logic/dateUtils.js`, especially international/winter break offsets.
-- Browser or Playwright smoke tests for creating a save, loading a save, advancing days, playing a match, promoting an academy player, scouting, signing a transfer target, upgrading facilities, and changing settings.
-
-When adding tests, add an npm script such as `test` or `test:e2e` and document it here.
+- A season-rollover end-to-end (Playwright) test (rollover is currently covered only by unit tests).
+- Component-level tests for the larger screens (currently exercised only through the e2e smoke flow).
 
 ## Contributor Rules
 

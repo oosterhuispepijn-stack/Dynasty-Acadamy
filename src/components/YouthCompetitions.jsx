@@ -9,8 +9,8 @@ import LineupPickerModal from './LineupPickerModal';
 const EVENT_ICONS = { goal: '⚽', 'yellow-card': '🟨', 'red-card': '🟥', injury: '🤕', chance: '💥' };
 const HIGHLIGHT_TYPES = ['goal', 'red-card', 'injury'];
 
-// Full 80-team tables are too long to render in one screen - show the top of
-// the table plus a window around the manager's own row.
+// Show the top of the table plus a window around the manager's own row, so
+// larger divisions still fit on one screen.
 const visibleRows = (table, playerTeam) => {
     const playerIndex = table.findIndex(r => r.name === playerTeam);
     const top = table.slice(0, 8).map((row, i) => ({ row, pos: i + 1 }));
@@ -33,7 +33,7 @@ const MatchReportPanel = ({ preview, mode, onModeChange, playerTeamName }) => {
                 <h3 style={{ margin: 0 }}>{homeName} {report.homeGoals} - {report.awayGoals} {awayName}</h3>
                 <div style={{ display: 'flex', gap: '6px' }}>
                     <button className="table-action" style={mode === 'highlights' ? { background: 'var(--accent-color)', color: '#0a0e17', fontWeight: 800 } : undefined} onClick={() => onModeChange('highlights')}>Highlights</button>
-                    <button className="table-action" style={mode === 'full' ? { background: 'var(--accent-color)', color: '#0a0e17', fontWeight: 800 } : undefined} onClick={() => onModeChange('full')}>Full Match</button>
+                    <button className="table-action" style={mode === 'full' ? { background: 'var(--accent-color)', color: '#0a0e17', fontWeight: 800 } : undefined} onClick={() => onModeChange('full')}>Full Report</button>
                 </div>
             </div>
             <div style={{ maxHeight: '260px', overflowY: 'auto', marginTop: '12px' }}>
@@ -151,7 +151,7 @@ const YouthCompetitions = ({ youth, academy, clubName, week, youthTactics, onYou
         <div>
             <h2 style={{ marginBottom: '8px' }}>Youth Competitions</h2>
             <p style={{ color: 'var(--text-secondary)', marginBottom: '24px' }}>
-                Each age group plays in an 80-team {youth?.region || 'regional'} division. A team needs at least 5 registered players or its fixtures are skipped.
+                Each age group plays a home-and-away season in your {youth?.region || 'regional'} division. A team needs at least 5 registered players or its fixtures are skipped.
             </p>
 
             <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', flexWrap: 'wrap' }}>

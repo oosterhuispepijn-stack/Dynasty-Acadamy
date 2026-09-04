@@ -1,0 +1,26 @@
+{
+  "week": 3,
+  "season": 1,
+  "day": 2,
+  "view": "academy",
+  "playerIdCounter": "broken",
+  "club": {
+    "name": "Old Borough FC",
+    "balance": 125000,
+    "leagueName": "League Two",
+    "squad": [
+      { "id": 12, "name": "Senior Twelve", "age": 25, "position": "MID", "skill": 61, "potential": 68 }
+    ],
+    "academy": [
+      { "id": 41, "name": "Youth Forty One", "age": 16, "position": "FWD", "skill": 48, "potential": 76 }
+    ],
+    "stadium": { "name": "Borough Ground", "capacity": 2500 },
+    "dna": { "academyFocus": 60, "attackingStyle": 55 }
+  },
+  "scoutReports": [
+    { "id": 77, "name": "Scout Seventy Seven", "age": 18, "position": "DEF", "skill": 52, "potential": 72 }
+  ],
+  "transferTargets": [
+    { "id": 64, "name": "Target Sixty Four", "age": 20, "position": "GK", "skill": 55, "potential": 69 }
+  ]
+}

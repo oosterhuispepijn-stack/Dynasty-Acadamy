@@ -4,11 +4,11 @@ import { toGrade } from '../logic/constants';
 import { displayPositionForAge, visibilityForAge } from '../logic/player';
 
 const GROUP_DESCRIPTIONS = {
-    U13: 'Partial visibility: raw grades only. Potential unknown.',
-    U15: 'Potential revealed as a range. Personalities are emerging.',
-    U17: 'Mentoring, loans, and specialist training available.',
-    U19: 'Professional contracts and first-team promotion available.',
-    U21: 'Reserve bridge to senior football.'
+    U13: 'Ages 13-14. Partial visibility: raw grades only. Potential unknown.',
+    U15: 'Ages 15-16. Potential revealed as a range. Personalities are emerging.',
+    U17: 'Ages 17-18. Mentoring, loans, professional contracts, and first-team promotion unlock here.',
+    U19: 'Ages 19-20. Polished prospects on the cusp of senior football.',
+    U21: 'Age 21. Reserve bridge to senior football.'
 };
 
 const PotentialCell = ({ player }) => {

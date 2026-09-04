@@ -4,7 +4,7 @@ This is the subset of [`Staff_Traits_Catalog.md`](./Staff_Traits_Catalog.md) tha
 
 Each staff member is generated with 1–2 positive traits and 0–2 negative traits (`createStaffMember`). Every trait carries a `tag` that a real system reads via `staffTraitBonus(club, roles, tag)` — traits are not just flavor text on a card, they move actual numbers. The `tag` column below says which system; `rating-only` means it currently only feeds the staff member's overall rating (`calculateStaffRating`) and isn't hooked into a specific mechanic yet.
 
-38 of the catalog's 210 traits are implemented. The rest depend on systems the game doesn't have yet (in-match substitution AI, a dedicated director role, a manager job market, set-piece-specific coaching, club culture score) — see the note at the end.
+38 of the catalog's 210 traits are implemented (21 positive + 17 negative). The remaining 172 depend on systems the game doesn't have yet (a dedicated director role, a manager job market, set-piece-specific coaching, club culture score) or aren't wired to staff yet even where the system now exists (in-match substitution AI and half-time team talks exist in `match.js` but no staff trait feeds them) — see the note at the end.
 
 ## Positive Traits (21)
 
@@ -71,9 +71,9 @@ Each staff member is generated with 1–2 positive traits and 0–2 negative tra
 
 ## Not implemented
 
-The other ~173 traits in the catalog need game systems that don't exist yet, e.g.:
+The other **172** traits in the catalog (210 total − 38 wired) need game systems that either don't exist yet or aren't hooked into staff traits, e.g.:
 
-- In-match substitution AI, team-talk delivery quality, set-piece routines
+- Set-piece routines (missing). *Note:* in-match **substitution AI** (`aiManage`) and **half-time team talks** (`applyHalfTimeTalk`) now exist in `src/logic/match.js`, so the traits that depend on those systems could now be wired, but none currently are.
 - A dedicated Director/Assistant Manager role (several "Business" and "Specialist Role" traits assume this)
 - A manager job market / staff leaving for bigger clubs
 - Club culture as a tracked, evolving score
