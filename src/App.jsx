@@ -1845,8 +1845,8 @@ function App() {
         )}
         {view === 'league' && <League schedule={schedule} clubName={club.name} currentWeek={week} leagueName={LEAGUE_TIERS[world.playerTier - 1].name} />}
         {view === 'competitions' && <Competitions world={world} clubName={club.name} />}
-        {view === 'scouting' && <Scouting reports={scoutReports} onGenerateReports={generateScoutReports} onShortlist={addScoutTarget} onDismiss={dismissScoutedPlayer} transferTargets={transferTargets} recruitmentTargets={world.recruitmentTargets || []} onPlayerClick={setSelectedPlayer} />}
-        {view === 'shortlist' && <Shortlist targets={transferTargets} balance={club.balance} week={week} onBid={bidOnTarget} onDismiss={dismissScoutedPlayer} onPlayerClick={setSelectedPlayer} />}
+        {view === 'scouting' && <Scouting reports={scoutReports} onGenerateReports={generateScoutReports} onShortlist={addScoutTarget} onDismiss={dismissScoutedPlayer} transferTargets={transferTargets} recruitmentTargets={world.recruitmentTargets || []} staffRevealLevel={scoutRevealLevel(club)} onPlayerClick={setSelectedPlayer} />}
+        {view === 'shortlist' && <Shortlist targets={transferTargets} balance={club.balance} week={week} onBid={bidOnTarget} onDismiss={dismissScoutedPlayer} staffRevealLevel={scoutRevealLevel(club)} onPlayerClick={setSelectedPlayer} />}
         {view === 'tactics' && <Tactics club={club} dna={club.dna} squad={club.squad} tactics={club.tactics || DEFAULT_TACTICS} opponent={upcomingOpponentClub} onChange={updateTactics} onDnaChange={updateDna} onPlayerClick={setSelectedPlayer} />}
         {view === 'training' && (
           <Training

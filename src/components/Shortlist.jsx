@@ -10,9 +10,9 @@ const ACCURACY_FILTERS = [
     { id: 'excellent', label: 'Excellent only', min: 85 }
 ];
 
-const ShortlistRow = ({ player, balance, onBid, onDismiss, onPlayerClick, windowOpen }) => {
+const ShortlistRow = ({ player, balance, onBid, onDismiss, onPlayerClick, windowOpen, staffRevealLevel }) => {
     const [bid, setBid] = useState(player.askingPrice);
-    const accuracy = scoutAccuracy(player.watched);
+    const accuracy = scoutAccuracy(player.watched, staffRevealLevel);
     const rating = scoutedEstimate(player.skill, accuracy);
     const potential = scoutedEstimate(player.potential, accuracy);
     return (
@@ -50,7 +50,7 @@ const ShortlistRow = ({ player, balance, onBid, onDismiss, onPlayerClick, window
 // same senior-transfer targets Scouting produces. Deliberately has no
 // connection to the academy poaching system (recruitment.js/world.recruitmentTargets) -
 // it only helps you find already-scouted players more easily.
-const Shortlist = ({ targets, balance, week, onBid, onDismiss, onPlayerClick }) => {
+const Shortlist = ({ targets, balance, week, onBid, onDismiss, staffRevealLevel = 0, onPlayerClick }) => {
     const [maxPrice, setMaxPrice] = useState('');
     const [maxAge, setMaxAge] = useState('');
     const [position, setPosition] = useState('all');
@@ -64,7 +64,7 @@ const Shortlist = ({ targets, balance, week, onBid, onDismiss, onPlayerClick }) 
         if (maxPrice && p.askingPrice > Number(maxPrice)) return false;
         if (maxAge && p.age > Number(maxAge)) return false;
         if (position !== 'all' && p.position !== position) return false;
-        if (scoutAccuracy(p.watched) < minAccuracy) return false;
+        if (scoutAccuracy(p.watched, staffRevealLevel) < minAccuracy) return false;
         return true;
     });
 
@@ -122,7 +122,7 @@ const Shortlist = ({ targets, balance, week, onBid, onDismiss, onPlayerClick }) 
                     <thead><tr><th>Target</th><th>Pos</th><th>Age</th><th>Rating</th><th>Potential</th><th>Asking</th><th>Accuracy</th><th>Your Bid</th></tr></thead>
                     <tbody>
                         {filtered.map(p => (
-                            <ShortlistRow key={p.id} player={p} balance={balance} onBid={onBid} onDismiss={onDismiss} onPlayerClick={onPlayerClick} windowOpen={windowOpen} />
+                            <ShortlistRow key={p.id} player={p} balance={balance} onBid={onBid} onDismiss={onDismiss} onPlayerClick={onPlayerClick} windowOpen={windowOpen} staffRevealLevel={staffRevealLevel} />
                         ))}
                     </tbody>
                 </table>

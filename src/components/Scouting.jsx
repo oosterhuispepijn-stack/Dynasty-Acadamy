@@ -4,7 +4,7 @@ import { scoutAccuracy, accuracyTier, scoutedEstimate, recruitmentEstimate } fro
 
 const REVEAL_LABELS = ['Unknown', 'Glimpsed', 'Assessed', 'Fully Scouted'];
 
-const Scouting = ({ reports, onGenerateReports, onShortlist, onDismiss, transferTargets, recruitmentTargets, onPlayerClick }) => {
+const Scouting = ({ reports, onGenerateReports, onShortlist, onDismiss, transferTargets, recruitmentTargets, staffRevealLevel = 0, onPlayerClick }) => {
     const shortlistedIds = new Set(transferTargets.map(p => p.id));
     const activeRecruitmentTargets = (recruitmentTargets || []).filter(t => t.status === 'monitoring' || t.status === 'battle');
 
@@ -41,7 +41,7 @@ const Scouting = ({ reports, onGenerateReports, onShortlist, onDismiss, transfer
                     </thead>
                     <tbody>
                         {reports.map(player => {
-                            const accuracy = scoutAccuracy(player.watched);
+                            const accuracy = scoutAccuracy(player.watched, staffRevealLevel);
                             const grade = scoutedEstimate(player.scoutGrade, accuracy);
                             const potential = scoutedEstimate(player.potential, accuracy);
                             return (

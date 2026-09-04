@@ -539,6 +539,12 @@ describe('youth system', () => {
 });
 
 describe('time-based scouting', () => {
+    it('applies senior scouting staff as an accuracy bonus without changing the default', () => {
+        expect(scoutAccuracy(3, 0)).toBe(scoutAccuracy(3));
+        expect(scoutAccuracy(3, 2)).toBe(scoutAccuracy(3) + 20);
+        expect(scoutAccuracy(50, 3)).toBe(100);
+    });
+
     it('accuracy rises with weeks watched and caps at 100', () => {
         expect(scoutAccuracy(1)).toBeLessThan(scoutAccuracy(3));
         expect(scoutAccuracy(3)).toBeLessThan(scoutAccuracy(6));

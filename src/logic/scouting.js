@@ -1,11 +1,13 @@
-// Senior-transfer scouting accuracy: purely time-based, never a cash cost.
+// Senior-transfer scouting accuracy: time-based with a staff reveal bonus,
+// never a cash cost.
 // A prospect's grade/potential estimate sharpens automatically every week
 // they stay on the scouting list or shortlist - no ongoing fee, no relation
 // to the academy poaching system (recruitment.js), which is deliberately
 // left untouched so this never affects poaching odds or costs.
 
-export function scoutAccuracy(watchedWeeks = 1) {
-    return Math.min(100, 30 + (Math.max(1, watchedWeeks) - 1) * 14);
+export function scoutAccuracy(watchedWeeks = 1, staffRevealLevel = 0) {
+    const staffBonus = Math.max(0, Number(staffRevealLevel) || 0) * 10;
+    return Math.min(100, 30 + (Math.max(1, watchedWeeks) - 1) * 14 + staffBonus);
 }
 
 export function accuracyTier(accuracy) {
