@@ -41,3 +41,5 @@ pub mod staff;
 pub mod player_display;
 #[path = "../../promises-rs/src/port.rs"]
 pub mod promises;
+#[path = "../../match-rs/src/port.rs"]
+pub mod r#match;

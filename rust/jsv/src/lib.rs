@@ -178,6 +178,47 @@ pub fn values(v: &Value) -> impl Iterator<Item = &Value> {
     v.as_object().into_iter().flat_map(|o| o.values())
 }
 
+/// The array index a property key stands for (`"0"` to `"4294967294"`, written canonically).
+fn index_key(key: &str) -> Option<u32> {
+    let n: u32 = key.parse().ok()?;
+    (n != u32::MAX && n.to_string() == key).then_some(n)
+}
+
+/// `obj[key] = value` with JS property order: integer-like keys (player ids) sit first in
+/// ascending order, other keys in insertion order. An existing key keeps its place.
+pub fn put(map: &mut Map<String, Value>, key: String, value: Value) {
+    if let Some(slot) = map.get_mut(&key) {
+        *slot = value;
+        return;
+    }
+    match index_key(&key) {
+        Some(n) => {
+            let at = map
+                .keys()
+                .position(|k| index_key(k).is_none_or(|m| m > n))
+                .unwrap_or(map.len());
+            map.shift_insert(at, key, value);
+        }
+        None => {
+            map.insert(key, value);
+        }
+    }
+}
+
+/// JS `a === b`: primitives by value (numbers numerically), objects and arrays never equal
+/// (the engine never compares an object with itself through `===`).
+pub fn same(a: &Value, b: &Value) -> bool {
+    match (as_num(a), as_num(b)) {
+        (Some(x), Some(y)) => x == y,
+        (Some(_), None) | (None, Some(_)) => false,
+        (None, None) => match (a, b) {
+            (Value::Object(_), _) if is_undefined(a) => is_undefined(b),
+            (Value::Object(_) | Value::Array(_), _) => false,
+            _ => a == b,
+        },
+    }
+}
+
 /// Sets `obj[key] = value` on an object value (no-op on non-objects).
 pub fn set(obj: &mut Value, key: &str, value: Value) {
     if let Value::Object(o) = obj {
@@ -298,6 +339,27 @@ mod tests {
         assert_eq!(to_str(&undefined()), "undefined");
         assert_eq!(to_str(&json!(["a", null, 2])), "a,,2");
         assert_eq!(number_to_string(1e21), "1e+21");
+    }
+
+    #[test]
+    fn integer_keys_sort_first_like_js_objects() {
+        let mut m = Map::new();
+        put(&mut m, "b".into(), json!(1));
+        put(&mut m, "12".into(), json!(2));
+        put(&mut m, "3".into(), json!(3));
+        put(&mut m, "a".into(), json!(4));
+        put(&mut m, "12".into(), json!(5));
+        let keys: Vec<&str> = m.keys().map(String::as_str).collect();
+        assert_eq!(keys, ["3", "12", "b", "a"]);
+        assert_eq!(m["12"], json!(5));
+    }
+
+    #[test]
+    fn strict_equality_compares_numbers_by_value() {
+        assert!(same(&json!(1), &json!(1.0)));
+        assert!(!same(&json!(1), &json!("1")));
+        assert!(!same(&json!({}), &json!({})));
+        assert!(same(&undefined(), &undefined()));
     }
 
     #[test]

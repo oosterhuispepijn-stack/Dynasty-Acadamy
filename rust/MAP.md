@@ -23,7 +23,7 @@ Recording recipe per engine unit (ADR-003, ADR-005, ADR-009):
 | 1 | legacy.js | 105 | done: gate passed, 385/385 |
 | 1 | player.js | 534 | done: gate passed, 10552/10552 (bench: slower, ADR-016) |
 | 2 | staff.js | 320 | done: gate passed, 4675/4675 |
-| 2 | match.js | 742 | open |
+| 2 | match.js | 742 | done: gate passed, 113/113 + MatchEngine shim 275/275 (ADR-017) |
 | 2 | playerDisplay.js | 132 | done: gate passed, 339/339 |
 | 2 | promises.js | 224 | done: gate passed, 430/430 |
 | 3 | clubSystems.js | 94 | open |
@@ -48,4 +48,4 @@ App.jsx, main.jsx, src/components/* (32 files) -> Dioxus (ADR-008), proof per AD
 
 ## Open questions
 
-None.
+ADR-018: data model for speed (waiting on the user).

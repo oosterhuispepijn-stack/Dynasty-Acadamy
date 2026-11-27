@@ -164,3 +164,38 @@ at each checkpoint, never assumed. Also: the generated `Player` class wrapper ne
 `dead_code = "allow"` in `player-rs` (rust-anything generator).
 Note for the lift: `std::time::SystemTime` panics on `wasm32-unknown-unknown`; the clock seed
 and `Date.now()` must come from `js_sys::Date::now()` there.
+
+## ADR-017: MatchEngine is recorded through a shim
+Status: accepted (2026-11-28)
+Context: `MatchEngine` is an exported object whose methods change a match state in place and
+call each other through `this`; rust-anything records exported functions' return values only.
+Decision: `rust/shims/matchEngine.js` exports one function per method that returns the result
+and the state afterwards (slot objects are passed by index). `rust/shims/capture-match.mjs`
+wraps the real methods while 14 simulated and 6 scripted live matches run (injuries,
+suspensions, small squads, manual lineups, legacy DNA tactics, AI sides, half-time talks,
+tactic, formation and preset changes, valid and invalid substitutions, calls after full time)
+and keeps up to 24 calls per method as inputs. The shim crate `matchengine-rs` calls
+`engine::match`; the engine code itself lives in `match-rs/src/port.rs`. Its 52 MB of cases are
+regenerated, not committed (commands in `matchengine-rs/.gitignore`).
+Consequences: 275/275 recorded engine calls match; three seeded full matches with AI
+management also produce identical JSON in Rust and JS.
+
+## ADR-018: The data model must share like JS (proposed, waiting on the user)
+Status: proposed (2026-11-28)
+Context: Measured natively, release build, same results as JS:
+- 300 seeded full matches: JS 389 µs/match, faithful Rust 15 203 µs (39x slower); 9 483 µs
+  (24x) with mimalloc. `createLive` alone: 4.8-6.1 ms, of which `getBestEleven` 416 µs.
+- Cause: `serde_json::Value` has no sharing. Cloning one player costs 7-12 µs (every map entry
+  and key is its own allocation), and `json!` with a borrowed value re-serializes it. JS shares
+  references: `{...club}` copies one level and shares the rest. The weekly tick spreads `club`
+  and `world` (about 100 AI clubs with squads) every week, so the remaining units would be far
+  slower than JS if ported the same way.
+Options:
+- A. An Rc-shared JS value type in `jsv` (strings, arrays and objects behind `Rc`, copy on
+  write): clones and spreads cost what they cost in JS; ports stay line for line; mechanical
+  swap in the 17 ported units.
+- B. Typed structs for all game data, serde at the edges: fastest, but a rewrite of the engine
+  with the recorded cases as the spec.
+- C. A for the whole engine, then typed state for the match engine only (the measured hot
+  path, about 40% of a season's run time).
+Recommendation: C.
