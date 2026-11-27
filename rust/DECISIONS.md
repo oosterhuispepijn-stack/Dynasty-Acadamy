@@ -1,0 +1,111 @@
+# Decisions: Dynasty Academy to Rust
+
+Architecture decision records for the port. Numbered in order, never renumbered. A changed
+decision gets a new ADR that supersedes the old one.
+
+## ADR-001: Port the whole app, engine and UI
+Status: accepted (2026-11-27)
+Context: `analyze --whole-app` found a library-shaped app: the game engine in `src/logic/`
+(4987 lines, 26 files) and a React UI (`src/App.jsx`, `src/components/`, `src/main.jsx`,
+about 6400 lines) that it marked "keep".
+Decision: Both move to Rust. The engine first, then the UI in a Rust web UI framework (choice
+in a later ADR).
+Consequences: The finished app is one Rust/WebAssembly program with no JS-Rust bridge at run
+time. The React UI stays as the reference until cutover.
+
+## ADR-002: The goal is speed
+Status: accepted (2026-11-27)
+Context: Profiling `bench/simulate.mjs` (20 seasons, 3000 matches): match engine ~40%,
+`generateRandomPlayer` ~31%, `processWeeklyTick` ~21%, `weightsForPosition` 20% self time.
+Engine calls pass whole player and club objects, so a per-function bridge copies them.
+Decision: Speed is the measure. Every unit is benched against the original; a slower unit is
+reported, never hidden. Speed is judged on the whole engine path (a week tick, a full match),
+where the bridge cost is paid once, and finally on the pure Rust app, where it is gone.
+Consequences: Individual units may bench slower through the bridge while in progress.
+
+## ADR-003: Prove with napi and pinned randomness, ship as WebAssembly
+Status: accepted (2026-11-27)
+Context: The engine draws from a shared RNG (`src/logic/rng.js`, mulberry32, falling back to
+`Math.random` because the app never seeds it), so plain recordings are not reproducible
+(209/222 outputs differed between two recordings of `generateRandomPlayer`).
+`record --pin-clock` fixes `Math.random` and `Date.now()` but needs the napi bridge.
+Decision: Bridge every engine unit with napi and record with `--pin-clock`. The shipped app
+is built for `wasm32-unknown-unknown`.
+Consequences: Needs the Rust GNU toolchain (installed; the MSVC Build Tools install was
+cancelled), the wasm32 target and wasm-bindgen-cli.
+
+## ADR-004: One unit per file of src/logic, in dependency order
+Status: accepted (2026-11-27)
+Context: The analyzer treats `src/logic/` as one 4987-line unit.
+Decision: Split per file (or a few files that import each other in a cycle), ported leaves
+first: `rng`, `constants`, `dateUtils` and the other files with no internal imports, then the
+files that use them, ending with `engine` and `saveCompatibility`.
+Consequences: Each unit gets its own crate, cases and gate.
+
+## ADR-005: Same results for the same seed
+Status: accepted (2026-11-27)
+Decision: For the same RNG seed and clock, the port gives exactly the same integers, strings,
+object key order and save JSON. Floats may differ by at most 1e-9 relative
+(`--float-tolerance 1e-9`, absolute below 1).
+Consequences: `indexmap` / serde_json `preserve_order` wherever key order reaches output;
+`js::math_round` and `js::number_to_string` for JS number semantics.
+
+## ADR-006: Saves stay compatible both ways
+Status: accepted (2026-11-27)
+Decision: Existing `localStorage` saves (all slots, save migration, import/export) load
+unchanged in the Rust app, and saves the Rust app writes load in the JS app.
+Consequences: The save JSON shape, key order and the localStorage keys are a contract.
+
+## ADR-007: Drop the earlier generateRandomPlayer crate; bench stays JS
+Status: accepted (2026-11-27)
+Decision: `rust/generate-random-player-rs` (wasm bridge, unreproducible recording) is deleted;
+`player.js` is redone in its wave. `bench/` is a dev-only JS workload outside the port.
+
+## ADR-008: Dioxus for the UI
+Status: accepted (2026-11-27)
+Context: The user left the framework open ("whichever fits best"). The UI is ~6400 lines of
+React function components built on `useState`/`useEffect`/`useMemo`, with one large
+`App.jsx` holding game state. Speed (ADR-002) comes from the engine and from removing the
+JS-Rust bridge, not from DOM rendering, which goes through the browser either way.
+Decision: Dioxus (web, WebAssembly). Its components re-run like React components and its hooks
+map one to one (`use_signal`, `use_effect`, `use_memo`), so the port can keep the original's
+structure, which the skill requires before any idiomatic pass. Leptos's run-once components
+would mean re-deriving every value as a reactive closure across 6400 lines: more risk of
+behaviour drift for a rendering speed gain this UI does not need.
+Consequences: `src/App.css`, `index.html` fonts and `stadium_bg.jpg` are reused as is. The UI
+proof is ADR-011.
+
+## ADR-009: Record real calls, not generated garbage inputs
+Status: accepted (2026-11-27)
+Context: `record`'s generated cases feed wrongly typed values (objects into `randInt`) and
+pin JS coercion results such as `"NaN[object Object]"` and V8 error texts. The Rust app is typed
+and never receives such values; matching them would mean emulating JS coercion across 5000
+lines for no user-visible behaviour.
+Decision: Engine units record with `--count 0 --from-tests` (the Vitest suite) plus
+`--inputs` from real workloads and targeted edge cases, always with `--pin-clock` and
+`--float-tolerance 1e-9`. Every place the original throws on purpose still needs a recorded
+failing case (gate checks it).
+Consequences: Coverage is what the game actually does. Wrong-type inputs are out of scope.
+
+## ADR-010: Toolchain on this machine
+Status: accepted (2026-11-27)
+Context: The MSVC Build Tools install was cancelled (exit 1602, no admin). The Rust GNU
+toolchain needs `dlltool` + `as` (WinLibs MinGW, installed per user) and napi on windows-gnu
+needs `LIBNODE_PATH`; napi-sys loads Node's symbols at run time (`dyn-symbols`), so an empty
+import archive is enough.
+Decision: `. rust/env.sh` before any cargo or rust-anything command. Generated crates get
+`useless_conversion = "allow"` in `[lints.clippy]`: the generator writes `f64::from(f64)`
+for `f64` results (a rust-anything bug; the setting survives `refresh`).
+
+## ADR-011: UI proof
+Status: accepted (2026-11-27)
+Decision: The Rust UI passes `tests/e2e/smoke.spec.js` unchanged, and screenshots of Home,
+Dashboard, Squad, Academy, Matchday, Live Match, Finances and Recruitment match the React app
+on the same save.
+
+## ADR-012: Branch, then replace
+Status: accepted (2026-11-27)
+Decision: All port work happens on the `rust-port` branch. The React app stays as the
+reference; once the user has tested the branch and approves, the Rust app replaces it.
+Checkpoints: none; work continues until blocked or a decision is needed (MAP.md and
+HANDOFF.md stay current). The unslop design pass runs after the faithful port, on the Rust UI.

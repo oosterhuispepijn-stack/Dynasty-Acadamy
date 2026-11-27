@@ -1,0 +1,51 @@
+# Port map: Dynasty Academy to Rust
+
+Goal: the whole app (engine + UI) as a Rust/WebAssembly browser game, for speed
+(ADR-001, ADR-002). Branch `rust-port` (ADR-012). Decisions: [DECISIONS.md](DECISIONS.md).
+Measured state: `rust-anything map --write` -> PORT_MAP.md. Setup: `. rust/env.sh` (ADR-010).
+
+Recording recipe per engine unit (ADR-003, ADR-005, ADR-009):
+`rust-anything record rust/<unit>-rs --pin-clock --float-tolerance 1e-9 --count 0 --from-tests -- node C:/Users/pepijn.oh/Dynasty-Acadamy/node_modules/vitest/vitest.mjs run --root C:/Users/pepijn.oh/Dynasty-Acadamy tests/unit`
+
+## Engine units (src/logic), by wave
+
+| Wave | Unit | Lines | State |
+| ---: | --- | ---: | --- |
+| 0 | rng.js | 53 | done: gate passed, 487/487 |
+| 0 | constants.js | 290 | open |
+| 0 | dateUtils.js | 15 | open |
+| 0 | formationLayouts.js | 71 | open |
+| 0 | gameModes.js | 57 | open |
+| 0 | scouting.js | 53 | open |
+| 1 | difficulty.js | 60 | open |
+| 1 | economy.js | 81 | open |
+| 1 | events.js | 225 | open |
+| 1 | legacy.js | 105 | open |
+| 1 | player.js | 534 | open |
+| 2 | staff.js | 320 | open |
+| 2 | match.js | 742 | open |
+| 2 | playerDisplay.js | 132 | open |
+| 2 | promises.js | 224 | open |
+| 3 | clubSystems.js | 94 | open |
+| 3 | transfers.js | 190 | open |
+| 3 | objectives.js | 39 | open |
+| 3 | lineup.js | 105 | open |
+| 3 | league.js | 467 | open |
+| 4 | scoutingMissions.js | 117 | open |
+| 4 | recruitment.js | 285 | open |
+| 4 | youth.js | 407 | open |
+| 5 | engine.js | 927 | open |
+| 6 | saveCompatibility.js | 121 | open |
+| 7 | matchFlow.js | 186 | open |
+
+## UI (after the engine)
+
+App.jsx, main.jsx, src/components/* (32 files) -> Dioxus (ADR-008), proof per ADR-011.
+
+## Out of scope
+
+`bench/` stays JS (ADR-007). Wrong-type inputs (ADR-009).
+
+## Open questions
+
+None.
