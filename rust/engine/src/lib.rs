@@ -35,3 +35,7 @@ pub mod player;
 pub mod events;
 #[path = "../../legacy-rs/src/port.rs"]
 pub mod legacy;
+#[path = "../../staff-rs/src/port.rs"]
+pub mod staff;
+#[path = "../../playerdisplay-rs/src/port.rs"]
+pub mod player_display;
