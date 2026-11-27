@@ -109,3 +109,22 @@ Decision: All port work happens on the `rust-port` branch. The React app stays a
 reference; once the user has tested the branch and approves, the Rust app replaces it.
 Checkpoints: none; work continues until blocked or a decision is needed (MAP.md and
 HANDOFF.md stay current). The unslop design pass runs after the faithful port, on the Rust UI.
+
+## ADR-013: Patch the generated wire decoder for marker results
+Status: accepted (2026-11-27)
+Context: For exports returning a dynamic value, the generated `index.cjs` reads results over a
+binary wire whose decoder (`rDyn`) does not revive one-key marker objects such as
+`{"$date": ISO}`; the JSON path does. A ported function returning a `Date` (e.g.
+`getDateForWeekAndDay`) therefore reached JS as a plain object (0/164 cases).
+Decision: `rust/patch-wire.sh <crate>` patches that one line to revive markers like the JSON
+path. Re-run it after every `refresh` of a crate whose results can hold a marker.
+Consequences: A rust-anything bug to report upstream; the patch disappears with the bridge at
+the lift.
+
+## ADR-014: Typed entry points live in `port::native`
+Status: accepted (2026-11-27)
+Context: `refresh` bridges every top-level `pub fn` in `port.rs`, so typed helpers for other
+crates became extra JS exports.
+Decision: Bridged functions keep the original's signatures; typed versions that other engine
+crates and the UI call go in `pub mod native` inside `port.rs`. Data tables are `pub static`
+`LazyLock<Value>` built with `json!` in the source's key order.

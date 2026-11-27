@@ -12,11 +12,11 @@ Recording recipe per engine unit (ADR-003, ADR-005, ADR-009):
 | Wave | Unit | Lines | State |
 | ---: | --- | ---: | --- |
 | 0 | rng.js | 53 | done: gate passed, 487/487 |
-| 0 | constants.js | 290 | open |
-| 0 | dateUtils.js | 15 | open |
-| 0 | formationLayouts.js | 71 | open |
-| 0 | gameModes.js | 57 | open |
-| 0 | scouting.js | 53 | open |
+| 0 | constants.js | 290 | done: gate passed, 185/185 |
+| 0 | dateUtils.js | 15 | done: gate passed, 164/164 (ADR-013 patch) |
+| 0 | formationLayouts.js | 71 | done: gate passed, 12/12 |
+| 0 | gameModes.js | 57 | done: gate passed, 175/175 |
+| 0 | scouting.js | 53 | done: gate passed, 122/122 |
 | 1 | difficulty.js | 60 | open |
 | 1 | economy.js | 81 | open |
 | 1 | events.js | 225 | open |
