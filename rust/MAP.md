@@ -19,8 +19,8 @@ Recording recipe per engine unit (ADR-003, ADR-005, ADR-009):
 | 0 | scouting.js | 53 | done: gate passed, 122/122 |
 | 1 | difficulty.js | 60 | done: gate passed, 445/445 |
 | 1 | economy.js | 81 | done: gate passed, 660/660 |
-| 1 | events.js | 225 | open |
-| 1 | legacy.js | 105 | open |
+| 1 | events.js | 225 | done: gate passed, 2178/2178 |
+| 1 | legacy.js | 105 | done: gate passed, 385/385 |
 | 1 | player.js | 534 | done: gate passed, 10552/10552 (bench: slower, ADR-016) |
 | 2 | staff.js | 320 | open |
 | 2 | match.js | 742 | open |

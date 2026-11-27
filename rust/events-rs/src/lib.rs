@@ -255,12 +255,12 @@ static S_MAKE_INBOX_ITEM_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "makeInboxItemWire")]
 pub fn make_inbox_item_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let week: serde_json::Value = wire::read_value(r, &S_MAKE_INBOX_ITEM_0)?;
-        let season: serde_json::Value = wire::read_value(r, &S_MAKE_INBOX_ITEM_1)?;
-        let r#type: serde_json::Value = wire::read_value(r, &S_MAKE_INBOX_ITEM_2)?;
-        let title: serde_json::Value = wire::read_value(r, &S_MAKE_INBOX_ITEM_3)?;
-        let body: serde_json::Value = wire::read_value(r, &S_MAKE_INBOX_ITEM_4)?;
-        let extra: Option<serde_json::Value> = wire::read_dyn_opt(r)?;
+        let week: Value = wire::read_value(r, &S_MAKE_INBOX_ITEM_0)?;
+        let season: Value = wire::read_value(r, &S_MAKE_INBOX_ITEM_1)?;
+        let r#type: Value = wire::read_value(r, &S_MAKE_INBOX_ITEM_2)?;
+        let title: Value = wire::read_value(r, &S_MAKE_INBOX_ITEM_3)?;
+        let body: Value = wire::read_value(r, &S_MAKE_INBOX_ITEM_4)?;
+        let extra: Option<Value> = wire::read_dyn_opt(r)?;
         let out = &port::make_inbox_item(week, season, r#type, title, body, extra)?;
         wire::write_value(w, out, &S_MAKE_INBOX_ITEM_OUT)?;
         Ok(())
@@ -276,11 +276,9 @@ static S_MAYBE_GENERATE_PRIVATE_LIFE_EVENT_OUT: wire::Schema = wire::Schema::Dyn
 #[napi(js_name = "maybeGeneratePrivateLifeEventWire")]
 pub fn maybe_generate_private_life_event_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let academy: serde_json::Value =
-            wire::read_value(r, &S_MAYBE_GENERATE_PRIVATE_LIFE_EVENT_0)?;
-        let week: serde_json::Value = wire::read_value(r, &S_MAYBE_GENERATE_PRIVATE_LIFE_EVENT_1)?;
-        let season: serde_json::Value =
-            wire::read_value(r, &S_MAYBE_GENERATE_PRIVATE_LIFE_EVENT_2)?;
+        let academy: Value = wire::read_value(r, &S_MAYBE_GENERATE_PRIVATE_LIFE_EVENT_0)?;
+        let week: Value = wire::read_value(r, &S_MAYBE_GENERATE_PRIVATE_LIFE_EVENT_1)?;
+        let season: Value = wire::read_value(r, &S_MAYBE_GENERATE_PRIVATE_LIFE_EVENT_2)?;
         let out = &port::maybe_generate_private_life_event(academy, week, season)?;
         wire::write_value(w, out, &S_MAYBE_GENERATE_PRIVATE_LIFE_EVENT_OUT)?;
         Ok(())
@@ -295,8 +293,8 @@ static S_RESOLVE_PRIVATE_LIFE_ACTION_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "resolvePrivateLifeActionWire")]
 pub fn resolve_private_life_action_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let item: serde_json::Value = wire::read_value(r, &S_RESOLVE_PRIVATE_LIFE_ACTION_0)?;
-        let action_id: serde_json::Value = wire::read_value(r, &S_RESOLVE_PRIVATE_LIFE_ACTION_1)?;
+        let item: Value = wire::read_value(r, &S_RESOLVE_PRIVATE_LIFE_ACTION_0)?;
+        let action_id: Value = wire::read_value(r, &S_RESOLVE_PRIVATE_LIFE_ACTION_1)?;
         let out = &port::resolve_private_life_action(item, action_id)?;
         wire::write_value(w, out, &S_RESOLVE_PRIVATE_LIFE_ACTION_OUT)?;
         Ok(())
@@ -312,9 +310,9 @@ static S_MAYBE_GENERATE_STORY_EVENT_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "maybeGenerateStoryEventWire")]
 pub fn maybe_generate_story_event_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let academy: serde_json::Value = wire::read_value(r, &S_MAYBE_GENERATE_STORY_EVENT_0)?;
-        let week: serde_json::Value = wire::read_value(r, &S_MAYBE_GENERATE_STORY_EVENT_1)?;
-        let season: serde_json::Value = wire::read_value(r, &S_MAYBE_GENERATE_STORY_EVENT_2)?;
+        let academy: Value = wire::read_value(r, &S_MAYBE_GENERATE_STORY_EVENT_0)?;
+        let week: Value = wire::read_value(r, &S_MAYBE_GENERATE_STORY_EVENT_1)?;
+        let season: Value = wire::read_value(r, &S_MAYBE_GENERATE_STORY_EVENT_2)?;
         let out = &port::maybe_generate_story_event(academy, week, season)?;
         wire::write_value(w, out, &S_MAYBE_GENERATE_STORY_EVENT_OUT)?;
         Ok(())
@@ -328,8 +326,8 @@ static S_APPLY_STORY_EFFECT_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "applyStoryEffectWire")]
 pub fn apply_story_effect_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let player: serde_json::Value = wire::read_value(r, &S_APPLY_STORY_EFFECT_0)?;
-        let effect: Option<serde_json::Value> = wire::read_dyn_opt(r)?;
+        let player: Value = wire::read_value(r, &S_APPLY_STORY_EFFECT_0)?;
+        let effect: Option<Value> = wire::read_dyn_opt(r)?;
         let story_text: Option<String> = r.opt_js(|r| r.string16())?;
         let out = &port::apply_story_effect(player, effect, story_text)?;
         wire::write_value(w, out, &S_APPLY_STORY_EFFECT_OUT)?;
@@ -347,11 +345,11 @@ static S_GOLDEN_GENERATION_NEWS_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "goldenGenerationNewsWire")]
 pub fn golden_generation_news_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let classification: serde_json::Value = wire::read_value(r, &S_GOLDEN_GENERATION_NEWS_0)?;
-        let season: serde_json::Value = wire::read_value(r, &S_GOLDEN_GENERATION_NEWS_1)?;
-        let week: serde_json::Value = wire::read_value(r, &S_GOLDEN_GENERATION_NEWS_2)?;
-        let intake_names: serde_json::Value = wire::read_value(r, &S_GOLDEN_GENERATION_NEWS_3)?;
-        let dna_types: Option<serde_json::Value> = wire::read_dyn_opt(r)?;
+        let classification: Value = wire::read_value(r, &S_GOLDEN_GENERATION_NEWS_0)?;
+        let season: Value = wire::read_value(r, &S_GOLDEN_GENERATION_NEWS_1)?;
+        let week: Value = wire::read_value(r, &S_GOLDEN_GENERATION_NEWS_2)?;
+        let intake_names: Value = wire::read_value(r, &S_GOLDEN_GENERATION_NEWS_3)?;
+        let dna_types: Option<Value> = wire::read_dyn_opt(r)?;
         let out =
             &port::golden_generation_news(classification, season, week, intake_names, dna_types)?;
         wire::write_value(w, out, &S_GOLDEN_GENERATION_NEWS_OUT)?;
@@ -367,8 +365,8 @@ static S_GENERATE_PRESS_CONFERENCE_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "generatePressConferenceWire")]
 pub fn generate_press_conference_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let week: serde_json::Value = wire::read_value(r, &S_GENERATE_PRESS_CONFERENCE_0)?;
-        let season: serde_json::Value = wire::read_value(r, &S_GENERATE_PRESS_CONFERENCE_1)?;
+        let week: Value = wire::read_value(r, &S_GENERATE_PRESS_CONFERENCE_0)?;
+        let season: Value = wire::read_value(r, &S_GENERATE_PRESS_CONFERENCE_1)?;
         let out = &port::generate_press_conference(week, season)?;
         wire::write_value(w, out, &S_GENERATE_PRESS_CONFERENCE_OUT)?;
         Ok(())
@@ -383,8 +381,8 @@ static S_RESOLVE_PRESS_ACTION_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "resolvePressActionWire")]
 pub fn resolve_press_action_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let item: serde_json::Value = wire::read_value(r, &S_RESOLVE_PRESS_ACTION_0)?;
-        let action_id: serde_json::Value = wire::read_value(r, &S_RESOLVE_PRESS_ACTION_1)?;
+        let item: Value = wire::read_value(r, &S_RESOLVE_PRESS_ACTION_0)?;
+        let action_id: Value = wire::read_value(r, &S_RESOLVE_PRESS_ACTION_1)?;
         let out = &port::resolve_press_action(item, action_id)?;
         wire::write_value(w, out, &S_RESOLVE_PRESS_ACTION_OUT)?;
         Ok(())

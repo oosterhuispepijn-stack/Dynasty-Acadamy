@@ -31,3 +31,7 @@ pub mod difficulty;
 pub mod economy;
 #[path = "../../player-rs/src/port.rs"]
 pub mod player;
+#[path = "../../events-rs/src/port.rs"]
+pub mod events;
+#[path = "../../legacy-rs/src/port.rs"]
+pub mod legacy;

@@ -114,12 +114,20 @@ pub fn str_of(v: &Value) -> Option<&str> {
 
 /// JS `Math.max(a, b)`: NaN wins.
 pub fn max(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() { f64::NAN } else { a.max(b) }
+    if a.is_nan() || b.is_nan() {
+        f64::NAN
+    } else {
+        a.max(b)
+    }
 }
 
 /// JS `Math.min(a, b)`: NaN wins.
 pub fn min(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() { f64::NAN } else { a.min(b) }
+    if a.is_nan() || b.is_nan() {
+        f64::NAN
+    } else {
+        a.min(b)
+    }
 }
 
 /// `Math.max(lo, Math.min(hi, v))`.
@@ -177,6 +185,91 @@ pub fn set(obj: &mut Value, key: &str, value: Value) {
     }
 }
 
+/// JS `String(v)` / `${v}` for engine values: strings as they are, numbers as V8 prints them,
+/// `undefined`, `null`, `true`/`false`, arrays joined with commas, objects as `[object Object]`.
+pub fn to_str(v: &Value) -> String {
+    match v {
+        Value::String(s) => s.clone(),
+        Value::Null => "null".into(),
+        Value::Bool(b) => b.to_string(),
+        Value::Array(list) => list
+            .iter()
+            .map(|x| {
+                if is_nullish(x) {
+                    String::new()
+                } else {
+                    to_str(x)
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(","),
+        _ if is_undefined(v) => "undefined".into(),
+        _ => match as_num(v) {
+            Some(n) => number_to_string(n),
+            None => "[object Object]".into(),
+        },
+    }
+}
+
+/// JS `Number.prototype.toString()` (what `${n}` and `String(n)` print): `1e+21`, `5e-324`,
+/// `0` for `-0`, `NaN`, `Infinity`, and the shortest digits that read back as the same number
+/// (the closest of them on a tie, as V8 picks). The digits come from serde_json's printer, several
+/// times faster than `format!`.
+pub fn number_to_string(x: f64) -> String {
+    if x.is_nan() {
+        return "NaN".into();
+    }
+    if x.is_infinite() {
+        return if x > 0.0 { "Infinity" } else { "-Infinity" }.into();
+    }
+    if x == 0.0 {
+        return "0".into();
+    }
+    if x.fract() == 0.0 && x.abs() < 9007199254740992.0 {
+        return (x as i64).to_string();
+    }
+    let json = serde_json::to_string(&x).unwrap_or_default();
+    let (sign, json) = match json.strip_prefix('-') {
+        Some(rest) => ("-", rest),
+        None => ("", json.as_str()),
+    };
+    let (mantissa, exponent) = match json.find(['e', 'E']) {
+        Some(i) => (&json[..i], json[i + 1..].parse::<i64>().unwrap_or(0)),
+        None => (json, 0),
+    };
+    let (int, frac) = mantissa.split_once('.').unwrap_or((mantissa, ""));
+    let all = format!("{int}{frac}");
+    let lead = all.len() - all.trim_start_matches('0').len();
+    let digits = all[lead..].trim_end_matches('0');
+    let k = digits.len() as i64;
+    let n = int.len() as i64 - lead as i64 + exponent;
+    let mut out = String::with_capacity(digits.len() + 8);
+    out.push_str(sign);
+    if k <= n && n <= 21 {
+        out.push_str(digits);
+        out.extend(std::iter::repeat_n('0', (n - k) as usize));
+    } else if 0 < n && n <= 21 {
+        out.push_str(&digits[..n as usize]);
+        out.push('.');
+        out.push_str(&digits[n as usize..]);
+    } else if -6 < n && n <= 0 {
+        out.push_str("0.");
+        out.extend(std::iter::repeat_n('0', (-n) as usize));
+        out.push_str(digits);
+    } else {
+        let e = n - 1;
+        out.push_str(&digits[..1]);
+        if k > 1 {
+            out.push('.');
+            out.push_str(&digits[1..]);
+        }
+        out.push('e');
+        out.push(if e < 0 { '-' } else { '+' });
+        out.push_str(&e.abs().to_string());
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -196,6 +289,15 @@ mod tests {
         assert_eq!(or(&json!(0), 50.0), 50.0);
         assert_eq!(nn(&json!(0), 50.0), 0.0);
         assert_eq!(nn(get(&json!({}), "x"), 7.0), 7.0);
+    }
+
+    #[test]
+    fn strings_follow_js_to_string() {
+        assert_eq!(to_str(&json!(3)), "3");
+        assert_eq!(to_str(&json!(0.1)), "0.1");
+        assert_eq!(to_str(&undefined()), "undefined");
+        assert_eq!(to_str(&json!(["a", null, 2])), "a,,2");
+        assert_eq!(number_to_string(1e21), "1e+21");
     }
 
     #[test]
