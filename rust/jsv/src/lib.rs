@@ -1,0 +1,205 @@
+//! JS value semantics over `serde_json::Value`, shared by every engine unit.
+//!
+//! The engine passes plain JS objects around. Recordings mark the values JSON lacks with one-key
+//! objects (`{"$undefined": true}`, `{"$num": "NaN"}`); these helpers read and write them the way
+//! the original JS behaves: a missing key is `undefined`, `||` and `??` follow JS truthiness and
+//! nullishness, and `Math.max`/`Math.min` let NaN win.
+
+#![forbid(unsafe_code)]
+
+use serde_json::{Map, Value, json};
+use std::sync::LazyLock;
+
+/// The `undefined` marker.
+pub static UNDEFINED: LazyLock<Value> = LazyLock::new(|| json!({ "$undefined": true }));
+
+/// A fresh `undefined`.
+pub fn undefined() -> Value {
+    UNDEFINED.clone()
+}
+
+/// `v === undefined`.
+pub fn is_undefined(v: &Value) -> bool {
+    matches!(v, Value::Object(o) if o.len() == 1 && o.get("$undefined") == Some(&Value::Bool(true)))
+}
+
+/// `v == null`: `null` or `undefined`.
+pub fn is_nullish(v: &Value) -> bool {
+    v.is_null() || is_undefined(v)
+}
+
+/// `obj[key]`: `undefined` for a missing key or a non-object.
+pub fn get<'a>(v: &'a Value, key: &str) -> &'a Value {
+    match v {
+        Value::Object(o) => o.get(key).unwrap_or(&UNDEFINED),
+        _ => &UNDEFINED,
+    }
+}
+
+/// `obj?.a?.b?.c`.
+pub fn path<'a>(v: &'a Value, keys: &[&str]) -> &'a Value {
+    keys.iter().fold(v, |at, k| get(at, k))
+}
+
+/// A number read from a value: plain or `$num`-marked.
+pub fn as_num(v: &Value) -> Option<f64> {
+    match v {
+        Value::Number(n) => n.as_f64(),
+        Value::Object(o) if o.len() == 1 => match o.get("$num")?.as_str()? {
+            "NaN" => Some(f64::NAN),
+            "Infinity" => Some(f64::INFINITY),
+            "-Infinity" => Some(f64::NEG_INFINITY),
+            "-0" => Some(-0.0),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// JS `Number(v)` for engine values: numbers, booleans, `null` (0), numeric strings;
+/// `undefined`, objects and arrays are NaN.
+pub fn num(v: &Value) -> f64 {
+    match v {
+        Value::Null => 0.0,
+        Value::Bool(b) => f64::from(u8::from(*b)),
+        Value::String(s) if s.trim().is_empty() => 0.0,
+        Value::String(s) => s.trim().parse().unwrap_or(f64::NAN),
+        _ => as_num(v).unwrap_or(f64::NAN),
+    }
+}
+
+/// JS truthiness.
+pub fn truthy(v: &Value) -> bool {
+    match v {
+        Value::Null => false,
+        Value::Bool(b) => *b,
+        Value::String(s) => !s.is_empty(),
+        Value::Number(_) | Value::Object(_) => match as_num(v) {
+            Some(n) => n != 0.0 && !n.is_nan(),
+            None => !is_undefined(v),
+        },
+        Value::Array(_) => true,
+    }
+}
+
+/// `v || d` where the result is used as a number.
+pub fn or(v: &Value, d: f64) -> f64 {
+    if truthy(v) { num(v) } else { d }
+}
+
+/// `v ?? d` where the result is used as a number.
+pub fn nn(v: &Value, d: f64) -> f64 {
+    if is_nullish(v) { d } else { num(v) }
+}
+
+/// `v || d` for values.
+pub fn or_v<'a>(v: &'a Value, d: &'a Value) -> &'a Value {
+    if truthy(v) { v } else { d }
+}
+
+/// `v ?? d` for values.
+pub fn nn_v<'a>(v: &'a Value, d: &'a Value) -> &'a Value {
+    if is_nullish(v) { d } else { v }
+}
+
+/// `typeof v === 'number'`.
+pub fn is_number(v: &Value) -> bool {
+    as_num(v).is_some()
+}
+
+/// `typeof v === 'string'` and its text.
+pub fn str_of(v: &Value) -> Option<&str> {
+    v.as_str()
+}
+
+/// JS `Math.max(a, b)`: NaN wins.
+pub fn max(a: f64, b: f64) -> f64 {
+    if a.is_nan() || b.is_nan() { f64::NAN } else { a.max(b) }
+}
+
+/// JS `Math.min(a, b)`: NaN wins.
+pub fn min(a: f64, b: f64) -> f64 {
+    if a.is_nan() || b.is_nan() { f64::NAN } else { a.min(b) }
+}
+
+/// `Math.max(lo, Math.min(hi, v))`.
+pub fn clamp(v: f64, lo: f64, hi: f64) -> f64 {
+    max(lo, min(hi, v))
+}
+
+/// JS `Math.round`: halves toward +infinity, `-0` for negatives that round to zero.
+pub fn round(x: f64) -> f64 {
+    if !x.is_finite() || x == x.trunc() {
+        return x;
+    }
+    let floor = x.floor();
+    let r = if x - floor >= 0.5 { floor + 1.0 } else { floor };
+    if r == 0.0 && x < 0.0 { -0.0 } else { r }
+}
+
+/// A JS number as a value: integers print as integers; NaN, infinities and -0 are marked.
+pub fn number(n: f64) -> Value {
+    if n.is_nan() {
+        json!({ "$num": "NaN" })
+    } else if n.is_infinite() {
+        json!({ "$num": if n > 0.0 { "Infinity" } else { "-Infinity" } })
+    } else if n == 0.0 && n.is_sign_negative() {
+        json!({ "$num": "-0" })
+    } else if n.fract() == 0.0 && n.abs() < 9_007_199_254_740_992.0 {
+        Value::from(n as i64)
+    } else {
+        Value::from(n)
+    }
+}
+
+/// `{ ...v }`: a shallow copy of an object (empty for anything else).
+pub fn spread(v: &Value) -> Map<String, Value> {
+    v.as_object().cloned().unwrap_or_default()
+}
+
+/// The elements of an array (`v || []`).
+pub fn items(v: &Value) -> &[Value] {
+    v.as_array().map(Vec::as_slice).unwrap_or_default()
+}
+
+/// `Object.values(v)` of an object.
+pub fn values(v: &Value) -> impl Iterator<Item = &Value> {
+    v.as_object().into_iter().flat_map(|o| o.values())
+}
+
+/// Sets `obj[key] = value` on an object value (no-op on non-objects).
+pub fn set(obj: &mut Value, key: &str, value: Value) {
+    if let Value::Object(o) = obj {
+        o.insert(key.to_string(), value);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn truthiness_follows_js() {
+        assert!(!truthy(&json!(0)));
+        assert!(!truthy(&json!("")));
+        assert!(!truthy(&undefined()));
+        assert!(!truthy(&json!({ "$num": "NaN" })));
+        assert!(truthy(&json!({})));
+        assert!(truthy(&json!([])));
+    }
+
+    #[test]
+    fn defaults_follow_or_and_nullish() {
+        assert_eq!(or(&json!(0), 50.0), 50.0);
+        assert_eq!(nn(&json!(0), 50.0), 0.0);
+        assert_eq!(nn(get(&json!({}), "x"), 7.0), 7.0);
+    }
+
+    #[test]
+    fn round_and_number_match_js() {
+        assert_eq!(round(-2.5), -2.0);
+        assert!(round(-0.4).is_sign_negative());
+        assert_eq!(number(3.0), json!(3));
+        assert_eq!(number(-0.0), json!({ "$num": "-0" }));
+    }
+}

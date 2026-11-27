@@ -1,0 +1,156 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "C:\\Users\\pepijn.oh\\Dynasty-Acadamy",
+  "unit": "src/logic/legacy.js",
+  "language": "ts",
+  "kind": "napi",
+  "crate_name": "legacy-rs",
+  "exports": [
+    {
+      "name": "createLegacy",
+      "file": "src/logic/legacy.js",
+      "line": 4,
+      "params": [],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "updateRecords",
+      "file": "src/logic/legacy.js",
+      "line": 23,
+      "params": [
+        {
+          "name": "legacy",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "players",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "processRetirements",
+      "file": "src/logic/legacy.js",
+      "line": 44,
+      "params": [
+        {
+          "name": "squad",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "season",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "ballonDorCheck",
+      "file": "src/logic/legacy.js",
+      "line": 66,
+      "params": [
+        {
+          "name": "squad",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "season",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "managerRepDelta",
+      "file": "src/logic/legacy.js",
+      "line": 75,
+      "params": [
+        {
+          "name": "arg0",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "legacyScore",
+      "file": "src/logic/legacy.js",
+      "line": 90,
+      "params": [
+        {
+          "name": "legacy",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "club",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "randomInternationalCallUps",
+      "file": "src/logic/legacy.js",
+      "line": 103,
+      "params": [
+        {
+          "name": "academyGraduatesInSquad",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "float_tolerance": 1e-9
+}

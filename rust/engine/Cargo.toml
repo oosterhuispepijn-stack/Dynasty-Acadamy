@@ -1,0 +1,16 @@
+[package]
+name = "engine"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+description = "Every engine unit's port.rs as one library (ADR-015)"
+
+[dependencies]
+jsv = { path = "../jsv" }
+serde = "1"
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip", "unbounded_depth"] }
+sys-locale = "0.3"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

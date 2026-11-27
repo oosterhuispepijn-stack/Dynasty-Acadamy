@@ -1,0 +1,31 @@
+//! The whole engine as one library: every unit's `port.rs`, included in place (ADR-015).
+//!
+//! Each unit crate in `rust/<unit>-rs` keeps its own `src/port.rs` (what `gate` checks) and
+//! depends on this crate to call the other units as `engine::<unit>`. Here every port is
+//! compiled once, so module state the original keeps per module (the RNG, id counters) exists
+//! once, as in the JS app.
+
+#![forbid(unsafe_code)]
+
+extern crate self as engine;
+
+/// The generated JS helpers every port uses as `crate::js` (identical in every unit crate).
+#[path = "../../rng-rs/src/js.rs"]
+pub mod js;
+
+#[path = "../../rng-rs/src/port.rs"]
+pub mod rng;
+#[path = "../../constants-rs/src/port.rs"]
+pub mod constants;
+#[path = "../../dateutils-rs/src/port.rs"]
+pub mod date_utils;
+#[path = "../../formationlayouts-rs/src/port.rs"]
+pub mod formation_layouts;
+#[path = "../../gamemodes-rs/src/port.rs"]
+pub mod game_modes;
+#[path = "../../scouting-rs/src/port.rs"]
+pub mod scouting;
+#[path = "../../difficulty-rs/src/port.rs"]
+pub mod difficulty;
+#[path = "../../economy-rs/src/port.rs"]
+pub mod economy;

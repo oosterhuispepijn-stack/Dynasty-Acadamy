@@ -6,6 +6,7 @@
 
 #![forbid(unsafe_code)]
 
+#[path = "port/pinned.rs"]
 mod pinned;
 
 use serde_json::Value;
@@ -25,69 +26,44 @@ fn mulberry32_next(state: &mut u32) -> f64 {
     f64::from(t ^ (t >> 14)) / 4_294_967_296.0
 }
 
-/// JS `Number(value)` for the values a seed can be.
+/// JS `Number(seed)` for the seeds the engine passes: numbers, booleans and numeric strings.
 fn to_number(value: &Value) -> f64 {
     match value {
-        Value::Null => 0.0,
         Value::Bool(b) => f64::from(u8::from(*b)),
-        Value::Number(n) => n.as_f64().unwrap_or(f64::NAN),
-        Value::String(s) => string_to_number(s),
-        Value::Array(items) => match items.as_slice() {
-            [] => 0.0,
-            [only] => match only {
-                Value::Array(_) | Value::Object(_) => to_number(only),
-                Value::Null => 0.0,
-                Value::String(s) => string_to_number(s),
-                other => to_number(other),
-            },
-            _ => f64::NAN,
-        },
-        Value::Object(_) => f64::NAN,
-    }
-}
-
-/// JS `Number(string)`: trimmed, empty is 0, decimal or `0x`/`0o`/`0b`, else NaN.
-fn string_to_number(s: &str) -> f64 {
-    let t = s.trim();
-    if t.is_empty() {
-        return 0.0;
-    }
-    let radix = |p: &str, r: u32| u64::from_str_radix(p, r).map_or(f64::NAN, |v| v as f64);
-    if let Some(rest) = t.strip_prefix("0x").or_else(|| t.strip_prefix("0X")) {
-        return radix(rest, 16);
-    }
-    if let Some(rest) = t.strip_prefix("0o").or_else(|| t.strip_prefix("0O")) {
-        return radix(rest, 8);
-    }
-    if let Some(rest) = t.strip_prefix("0b").or_else(|| t.strip_prefix("0B")) {
-        return radix(rest, 2);
-    }
-    match t {
-        "Infinity" | "+Infinity" => f64::INFINITY,
-        "-Infinity" => f64::NEG_INFINITY,
-        _ if t.chars().all(|c| c.is_ascii_digit() || "+-.eE".contains(c)) => {
-            t.parse().unwrap_or(f64::NAN)
-        }
-        _ => f64::NAN,
+        Value::String(s) if s.trim().is_empty() => 0.0,
+        Value::String(s) => s.trim().parse().unwrap_or(f64::NAN),
+        other => crate::js::as_number(other).unwrap_or(f64::NAN),
     }
 }
 
 /// JS `x >>> 0`.
 fn to_uint32(x: f64) -> u32 {
-    if !x.is_finite() {
-        return 0;
+    if x.is_finite() {
+        x.trunc().rem_euclid(4_294_967_296.0) as u32
+    } else {
+        0
     }
-    x.trunc().rem_euclid(4_294_967_296.0) as u32
 }
 
-/// Port of `setSeed` (`src/logic/rng.js:15`).
+/// One draw: the seeded mulberry32 when seeded, else the platform's random numbers.
+fn draw() -> f64 {
+    STATE.with(|cell| match cell.get() {
+        Some(mut state) => {
+            let r = mulberry32_next(&mut state);
+            cell.set(Some(state));
+            r
+        }
+        None => pinned::random(),
+    })
+}
+
+/// Port of `setSeed` (`src/logic/rng.js:15`): `Number(seed) || 1`, or unseeded for null.
 pub fn set_seed(seed: Value) -> Result<(), String> {
     let next = if seed.is_null() || crate::js::is_undefined(&seed) {
         None
     } else {
         let n = to_number(&seed);
-        let n = if n == 0.0 || n.is_nan() { 1.0 } else { n };
-        Some(to_uint32(n))
+        Some(to_uint32(if n == 0.0 || n.is_nan() { 1.0 } else { n }))
     };
     STATE.with(|cell| cell.set(next));
     Ok(())
@@ -95,65 +71,90 @@ pub fn set_seed(seed: Value) -> Result<(), String> {
 
 /// Port of `rand` (`src/logic/rng.js:19`).
 pub fn rand() -> Result<f64, String> {
-    Ok(STATE.with(|cell| match cell.get() {
-        Some(mut state) => {
-            let r = mulberry32_next(&mut state);
-            cell.set(Some(state));
-            r
-        }
-        None => pinned::random(),
-    }))
+    Ok(draw())
 }
 
 /// Port of `randInt` (`src/logic/rng.js:23`).
 pub fn rand_int(min: f64, max: f64) -> Result<f64, String> {
-    let r = rand()?;
-    Ok((r * (max - min + 1.0)).floor() + min)
+    Ok(native::rand_int(min, max))
 }
 
 /// Port of `chance` (`src/logic/rng.js:27`).
 pub fn chance(probability: f64) -> Result<bool, String> {
-    Ok(rand()? < probability)
+    Ok(native::chance(probability))
 }
 
 /// Port of `pick` (`src/logic/rng.js:31`): `undefined` for an empty list.
 pub fn pick(list: Vec<Value>) -> Result<Value, String> {
-    let r = rand()?;
-    let index = (r * list.len() as f64).floor() as usize;
-    Ok(list
-        .into_iter()
-        .nth(index)
+    Ok(native::pick(&list)
+        .cloned()
         .unwrap_or_else(crate::js::undefined))
 }
 
 /// Port of `pickWeighted` (`src/logic/rng.js:35`): entries are `{ value, weight }`.
 pub fn pick_weighted(entries: Vec<Value>) -> Result<Value, String> {
-    let weight = |e: &Value| e.get("weight").and_then(Value::as_f64).unwrap_or(f64::NAN);
-    let total: f64 = entries.iter().map(weight).sum();
-    let mut roll = rand()? * total;
-    for entry in &entries {
-        roll -= weight(entry);
-        if roll <= 0.0 {
-            return Ok(entry
-                .get("value")
-                .cloned()
-                .unwrap_or_else(crate::js::undefined));
-        }
-    }
-    entries
-        .last()
-        .map(|e| e.get("value").cloned().unwrap_or_else(crate::js::undefined))
+    let pairs: Vec<(Value, f64)> = entries
+        .iter()
+        .map(|e| {
+            let value = e.get("value").cloned().unwrap_or_else(crate::js::undefined);
+            (
+                value,
+                e.get("weight").and_then(Value::as_f64).unwrap_or(f64::NAN),
+            )
+        })
+        .collect();
+    native::pick_weighted(&pairs)
+        .cloned()
         .ok_or_else(|| "TypeError: Cannot read properties of undefined (reading 'value')".into())
 }
 
 /// Port of `shuffle` (`src/logic/rng.js:46`): Fisher-Yates on a copy.
 pub fn shuffle(list: Vec<Value>) -> Result<Vec<Value>, String> {
-    let mut copy = list;
-    for i in (1..copy.len()).rev() {
-        let j = (rand()? * (i + 1) as f64).floor() as usize;
-        copy.swap(i, j);
+    Ok(native::shuffle(&list))
+}
+
+/// Typed versions for the other engine crates: the same draws as the exported functions.
+pub mod native {
+    /// `rand()`.
+    pub fn rand() -> f64 {
+        super::draw()
     }
-    Ok(copy)
+    /// `Math.random()` outside `rng.js`: while unseeded, the same stream `rand()` reads.
+    pub fn math_random() -> f64 {
+        super::pinned::random()
+    }
+    /// `randInt(min, max)`.
+    pub fn rand_int(min: f64, max: f64) -> f64 {
+        (rand() * (max - min + 1.0)).floor() + min
+    }
+    /// `chance(probability)`.
+    pub fn chance(probability: f64) -> bool {
+        rand() < probability
+    }
+    /// `pick(list)` on a slice: `None` where JS gives `undefined`.
+    pub fn pick<T>(list: &[T]) -> Option<&T> {
+        list.get((rand() * list.len() as f64).floor() as usize)
+    }
+    /// `shuffle(list)`: Fisher-Yates on a copy.
+    pub fn shuffle<T: Clone>(list: &[T]) -> Vec<T> {
+        let mut copy = list.to_vec();
+        for i in (1..copy.len()).rev() {
+            let j = (rand() * (i + 1) as f64).floor() as usize;
+            copy.swap(i, j);
+        }
+        copy
+    }
+    /// `pickWeighted` over `(value, weight)` pairs; `None` for no entries.
+    pub fn pick_weighted<T>(entries: &[(T, f64)]) -> Option<&T> {
+        let mut roll = rand() * entries.iter().fold(0.0, |sum, (_, w)| sum + w);
+        for (value, weight) in entries {
+            roll -= weight;
+            if roll <= 0.0 {
+                return Some(value);
+            }
+        }
+        entries.last().map(|(v, _)| v)
+    }
 }
 
 #[cfg(test)]
@@ -173,7 +174,7 @@ mod tests {
     fn seed_coercion_follows_number_or_one() {
         assert_eq!(to_uint32(-1.0), 4_294_967_295);
         assert!(to_number(&json!({})).is_nan());
-        assert_eq!(to_number(&json!([" 7 "])), 7.0);
+        assert_eq!(to_number(&json!(" 7 ")), 7.0);
         assert_eq!(to_number(&json!("")), 0.0);
     }
 

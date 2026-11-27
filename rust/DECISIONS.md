@@ -128,3 +128,19 @@ crates became extra JS exports.
 Decision: Bridged functions keep the original's signatures; typed versions that other engine
 crates and the UI call go in `pub mod native` inside `port.rs`. Data tables are `pub static`
 `LazyLock<Value>` built with `json!` in the source's key order.
+
+## ADR-015: One engine library includes every unit's port.rs
+Status: accepted (2026-11-28)
+Context: A unit crate that depends on another unit crate links both crates' napi registrations
+into one `.node`; the second `rustAnythingWireInit` replaces the first ("the wire buffers are
+not registered"). The generated `lib.rs` has no feature to turn the bindings off.
+Decision: `rust/engine` is a plain library whose modules are the units' `src/port.rs` files,
+included with `#[path]` (`engine::rng`, `engine::constants`, ...; `extern crate self as engine`
+so the same paths work inside it). Unit crates depend on `engine` and call other units only as
+`engine::<unit>`. A port's own submodules use `#[path = "port/<name>.rs"]` so they resolve from
+both places. Shared JS value semantics live in `rust/jsv`.
+Consequences: The port code stays in each unit's `port.rs`, where `gate` checks it. Module state
+the original keeps (the RNG, id counters) exists once in the engine, as in the JS app.
+`Math.random` outside `rng.js` (promises.js, scoutingMissions.js) draws from `engine::rng`'s
+stream, which is the same stream as unseeded `rand()`, as in JS. Adding a unit means adding its
+line to `rust/engine/src/lib.rs`.
