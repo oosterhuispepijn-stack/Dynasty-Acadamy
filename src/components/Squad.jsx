@@ -1,6 +1,7 @@
 import React from 'react';
 import { displayPositionForAge } from '../logic/player';
 import { getRatingBadgeClass } from '../logic/playerDisplay';
+import Face from './Face';
 
 const Squad = ({ squad, onPlayerClick, compareIds, onToggleCompare }) => {
     return (
@@ -30,7 +31,10 @@ const Squad = ({ squad, onPlayerClick, compareIds, onToggleCompare }) => {
                                 />
                             </td>
                             <td>
-                                <div style={{ fontWeight: 700 }}>{p.name}</div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                    <Face seed={`${p.id}-${p.name}`} age={p.age} size={30} title={p.name} />
+                                    <span style={{ fontWeight: 700 }}>{p.name}</span>
+                                </div>
                             </td>
                             <td><span className="stat-badge">{displayPositionForAge(p.position, p.age)}</span></td>
                             <td>{p.age}</td>
@@ -52,10 +56,10 @@ const Squad = ({ squad, onPlayerClick, compareIds, onToggleCompare }) => {
                             </td>
                             <td>
                                 {p.injury && p.injury.weeksOut > 0
-                                    ? <span style={{ fontSize: '0.75rem', color: 'var(--danger-color)', fontWeight: 700 }}>🤕 {p.injury.type} ({p.injury.weeksOut}w)</span>
+                                    ? <span className="status-pill status-warn">{p.injury.type} ({p.injury.weeksOut}w)</span>
                                     : p.suspension > 0
-                                        ? <span style={{ fontSize: '0.75rem', color: 'var(--danger-color)', fontWeight: 700 }}>🟥 SUSPENDED ({p.suspension}w)</span>
-                                        : <span style={{ fontSize: '0.75rem', color: 'var(--success-color)', fontWeight: 700 }}>MATCH READY</span>}
+                                        ? <span className="status-pill status-down">Suspended ({p.suspension}w)</span>
+                                        : <span className="status-pill status-up">Match Ready</span>}
                             </td>
                         </tr>
                     ))}

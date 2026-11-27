@@ -5,6 +5,7 @@ import { staffSystemAbility, staffTraitBonus, scoutRevealLevel } from './staff';
 import { recruitmentScoutLevel } from './scouting';
 import { scoutingProspectQualityBonus } from './clubSystems';
 import { activeDnaTypes } from './constants';
+import { createPromise } from './promises';
 
 // ---------- Recruiting external youth talent (GDD #14) ----------
 
@@ -144,14 +145,33 @@ export const PROTECTION_ACTIONS = {
     loyaltyProgramme: { name: 'Loyalty Programme', cost: 10000, attachment: [8, 15] },
     familySupport: { name: 'Family Support Package', cost: 6000, attachment: [5, 12] },
     academyPromise: { name: 'Promise: First-Team Pathway', cost: 0, attachment: [10, 18], promise: true },
+    wonderkidStatus: { name: 'Wonderkid Protection', cost: 20000, attachment: [6, 10], wonderkid: true },
     assignMentor: { name: 'Assign Mentor', cost: 0, attachment: [6, 10], needsMentor: true }
 };
+
+// Slot-limited by academy level so Wonderkid Protection is a scarce choice, not
+// a blanket buff applied to the whole intake.
+export function wonderkidSlots(club) {
+    return 1 + Math.floor((club?.academyLevel || 1) / 2);
+}
+
+export function wonderkidCount(academy) {
+    return (academy || []).filter(p => p?.protection?.wonderkidStatus).length;
+}
 
 export function applyProtectionAction(player, actionId, context = {}) {
     const action = PROTECTION_ACTIONS[actionId];
     if (!action) return { player, message: 'Unknown action.' };
     if (action.needsMentor && !context.hasMentor) {
         return { player, cost: 0, success: false, message: 'You need a Club Legend Mentor on staff first.' };
+    }
+    if (action.wonderkid) {
+        if (player.protection?.wonderkidStatus) {
+            return { player, cost: 0, success: false, message: `${player.name} already holds Wonderkid Protection.` };
+        }
+        if ((context.wonderkidSlotsAvailable ?? 1) <= 0) {
+            return { player, cost: 0, success: false, message: 'No Wonderkid Protection slots free — upgrade the academy or release a protected prospect first.' };
+        }
     }
     const gain = Math.max(1, Math.round(randInt(action.attachment[0], action.attachment[1])
         * (action.needsMentor ? (context.mentorMultiplier || 1) : 1)));
@@ -161,14 +181,41 @@ export function applyProtectionAction(player, actionId, context = {}) {
         protection: {
             ...player.protection,
             loyaltyProgramme: player.protection?.loyaltyProgramme || actionId === 'loyaltyProgramme',
-            familySupport: player.protection?.familySupport || actionId === 'familySupport'
+            familySupport: player.protection?.familySupport || actionId === 'familySupport',
+            wonderkidStatus: player.protection?.wonderkidStatus || actionId === 'wonderkidStatus'
         },
         mentorId: actionId === 'assignMentor' ? (context.mentorId || 'club-mentor') : player.mentorId,
+        // Protecting a wonderkid raises his standing — and his wage expectations.
+        contract: action.wonderkid
+            ? { ...player.contract, wage: Math.round((player.contract?.wage || 0) * 1.1) }
+            : player.contract,
         promises: action.promise
-            ? [...(player.promises || []), { type: 'first-team-pathway', madeWeek: context.week, deadlineSeasonWeek: 30, kept: null }]
+            ? [...(player.promises || []), createPromise('first-team-pathway', { season: context.season, week: context.week, player })]
             : player.promises
     };
-    return { player: updated, cost: action.cost, success: true, message: `${action.name}: attachment +${gain} (now ${updated.homegrownAttachment}).` };
+    const extra = action.wonderkid ? ' Wonderkid status set — expect a higher wage demand and extra rival attention.' : '';
+    return { player: updated, cost: action.cost, success: true, message: `${action.name}: attachment +${gain} (now ${updated.homegrownAttachment}).${extra}` };
+}
+
+// Attachment drifts on its own each week from tenure, youth involvement, and
+// academy success, and decays for unhappy or ready-but-unused prospects — so a
+// player's bond with the club evolves without the manager clicking buttons.
+export function accrueHomegrownAttachment(academy) {
+    return (academy || []).map(player => {
+        const youthApps = player.youthStats?.matches || 0;
+        const avgRating = player.youthStats?.avgRating || 0;
+        let gain = 0;
+        if (chance(0.35)) gain += 1;                          // tenure at the club
+        if (youthApps > 0 && chance(0.4)) gain += 1;          // involvement
+        if (avgRating >= 7 && chance(0.5)) gain += 1;         // academy success
+        let loss = 0;
+        if ((player.morale ?? 75) < 45 && chance(0.4)) loss += 1;                      // unhappy drifts away
+        if (youthApps === 0 && (player.skill ?? 0) >= 55 && chance(0.25)) loss += 1;    // ready but ignored
+        const delta = gain - loss;
+        if (delta === 0) return player;
+        const next = Math.max(0, Math.min(100, (player.homegrownAttachment ?? 50) + delta));
+        return next === player.homegrownAttachment ? player : { ...player, homegrownAttachment: next };
+    });
 }
 
 // Weekly rival poaching pressure on your best prospects.

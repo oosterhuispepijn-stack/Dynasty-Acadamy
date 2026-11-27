@@ -1,5 +1,6 @@
 import React from 'react';
 import { displayPositionForAge, isGoalkeeper } from '../logic/player';
+import Face from './Face';
 
 const FOCUS_OPTIONS = [
     { value: '', label: 'Balanced' },
@@ -41,18 +42,23 @@ const Training = ({ club, onSetFocus, onSetMentor, onPlayerClick, mentors }) => 
                     {trainees.map(p => (
                         <tr key={p.id}>
                             <td>
-                                <div style={{ fontWeight: 700, cursor: 'pointer' }} onClick={() => onPlayerClick?.(p)}>{p.name}</div>
-                                <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-                                    {displayPositionForAge(p.position, p.age)} • Work rate: {p.hidden?.workRate >= 70 ? 'High' : p.hidden?.workRate >= 40 ? 'Average' : 'Low'}
-                                    {p.development?.lastMatchRating ? ` • Last youth rating: ${p.development.lastMatchRating}` : ''}
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                    <Face seed={`${p.id}-${p.name}`} age={p.age} size={30} title={p.name} />
+                                    <div>
+                                        <div style={{ fontWeight: 700, cursor: 'pointer' }} onClick={() => onPlayerClick?.(p)}>{p.name}</div>
+                                        <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                                            {displayPositionForAge(p.position, p.age)} • Work rate: {p.hidden?.workRate >= 70 ? 'High' : p.hidden?.workRate >= 40 ? 'Average' : 'Low'}
+                                            {p.development?.lastMatchRating ? ` • Last youth rating: ${p.development.lastMatchRating}` : ''}
+                                        </div>
+                                    </div>
                                 </div>
                             </td>
                             <td>{p.age}</td>
-                            <td style={{ fontWeight: 700 }}>{p.skill} <span style={{ color: 'var(--accent-color)' }}>→ {p.dynamicPotential ?? p.potential}</span></td>
+                            <td className="mono" style={{ fontWeight: 700 }}>{p.skill} <span style={{ color: 'var(--paper-dim)' }}>→ {p.dynamicPotential ?? p.potential}</span></td>
                             <td>
                                 {p.injury && p.injury.weeksOut > 0
-                                    ? <span style={{ color: 'var(--danger-color)', fontSize: '0.75rem', fontWeight: 700 }}>🤕 {p.injury.type} ({p.injury.weeksOut}w)</span>
-                                    : <span style={{ fontSize: '0.75rem', color: (p.fitness ?? 100) < 60 ? 'var(--danger-color)' : 'var(--success-color)' }}>Fitness {p.fitness ?? 100}%</span>}
+                                    ? <span className="status-pill status-warn">{p.injury.type} ({p.injury.weeksOut}w)</span>
+                                    : <span className="status-pill" style={{ color: (p.fitness ?? 100) < 60 ? 'var(--warn)' : 'var(--up)' }}>Fitness {p.fitness ?? 100}%</span>}
                             </td>
                             <td>
                                 <select

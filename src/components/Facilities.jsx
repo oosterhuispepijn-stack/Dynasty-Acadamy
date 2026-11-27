@@ -29,7 +29,7 @@ const Facilities = ({ facilities, balance, costMultiplier = 75000, onUpgrade, ac
             <div className="card" style={{ marginBottom: '32px', borderColor: 'var(--accent-color)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
                     <div>
-                        <h3 style={{ margin: 0 }}>🎓 Academy Infrastructure — Level {academyLevel}: {currentAcademy.name}</h3>
+                        <h3 style={{ margin: 0 }}>Academy Infrastructure — Level {academyLevel}: {currentAcademy.name}</h3>
                         <p style={{ color: 'var(--text-secondary)', margin: '8px 0 0', fontSize: '0.85rem' }}>
                             Current unlocks: {currentAcademy.unlocks}
                         </p>
@@ -44,13 +44,13 @@ const Facilities = ({ facilities, balance, costMultiplier = 75000, onUpgrade, ac
                         )}
                     </div>
                     {academyUpgrade ? (
-                        <span style={{ color: 'var(--accent-color)', fontWeight: 800 }}>🏗 Upgrading — {academyUpgrade.weeksLeft} week(s) left</span>
+                        <span style={{ color: 'var(--accent-color)', fontWeight: 800 }}>Upgrading — {academyUpgrade.weeksLeft} week(s) left</span>
                     ) : nextAcademy ? (
                         <button className="primary-action" disabled={balance < nextAcademy.cost} onClick={onUpgradeAcademy}>
                             {balance < nextAcademy.cost ? `Need ${money(nextAcademy.cost)}` : `Begin Upgrade — ${money(nextAcademy.cost)}`}
                         </button>
                     ) : (
-                        <span style={{ color: 'var(--success-color)', fontWeight: 800 }}>🌍 Global Talent Centre — maxed</span>
+                        <span style={{ color: 'var(--success-color)', fontWeight: 800 }}>Global Talent Centre — maxed</span>
                     )}
                 </div>
                 <div className="progress-bar" style={{ marginTop: '20px' }}>

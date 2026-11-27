@@ -1,7 +1,9 @@
 import React, { useEffect, useReducer, useState } from 'react';
+import Icon, { MatchEvent } from './Icon';
 import { MatchEngine } from '../logic/match';
 import { MATCH_PRESETS, PLAYING_STYLES, TEAM_TALKS, FORMATIONS } from '../logic/constants';
 import { displayPositionForAge } from '../logic/player';
+import Face from './Face';
 
 const LIVE_SLIDERS = [
     { field: 'tempo', label: 'Tempo' },
@@ -11,7 +13,7 @@ const LIVE_SLIDERS = [
     { field: 'passRisk', label: 'Pass Risk' }
 ];
 
-const EVENT_ICONS = { goal: '⚽', 'yellow-card': '🟨', 'red-card': '🟥', injury: '🤕', chance: '💥', sub: '🔁', tactic: '📋' };
+
 
 // Live match-fitness readout: green when fresh, amber when tiring, red when spent.
 // This is the manager's key substitution signal, so it appears on every XI row.
@@ -243,10 +245,10 @@ const LiveMatch = ({ live, onFinish }) => {
                     </button>
                 ) : (
                     <>
-                        <button className="topbar-button" onClick={() => setSpeed(0)} disabled={speed === 0} style={{ opacity: speed === 0 ? 0.5 : 1 }}>⏸ Pause</button>
-                        <button className="topbar-button" onClick={() => setSpeed(1)} disabled={speed === 1} style={{ opacity: speed === 1 ? 0.5 : 1 }}>▶ Play</button>
-                        <button className="topbar-button" onClick={() => setSpeed(3)} disabled={speed === 3} style={{ opacity: speed === 3 ? 0.5 : 1 }}>⏩ Fast</button>
-                        <button className="topbar-button" onClick={instant}>⚡ Instant Result</button>
+                        <button className="topbar-button" onClick={() => setSpeed(0)} disabled={speed === 0} style={{ opacity: speed === 0 ? 0.5 : 1 }}>Pause</button>
+                        <button className="topbar-button" onClick={() => setSpeed(1)} disabled={speed === 1} style={{ opacity: speed === 1 ? 0.5 : 1 }}>Play</button>
+                        <button className="topbar-button" onClick={() => setSpeed(3)} disabled={speed === 3} style={{ opacity: speed === 3 ? 0.5 : 1 }}>Fast</button>
+                        <button className="topbar-button accent" onClick={instant}>Instant Result</button>
                     </>
                 )}
             </div>
@@ -393,7 +395,7 @@ const LiveMatch = ({ live, onFinish }) => {
                                     onClick={() => bringOn(p.id)}
                                     style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 6px', fontSize: '0.76rem', cursor: 'pointer', borderRadius: '6px' }}
                                 >
-                                    <span>🔁 {p.name}</span>
+                                    <span style={{ display: 'flex', alignItems: 'center', gap: '7px' }}><Icon name="swap" size={14} style={{ color: 'var(--paper-dim)' }} /><Face seed={`${p.id}-${p.name}`} age={p.age} size={22} title={p.name} />{p.name}</span>
                                     <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                         <span style={{ color: 'var(--text-secondary)' }}>{displayPositionForAge(p.position, p.age)} · {p.skill}</span>
                                         <FitnessPill value={p.fitness} />
@@ -411,7 +413,7 @@ const LiveMatch = ({ live, onFinish }) => {
                             {latestEvents.map((event, i) => (
                                 <div key={`${event.minute}-${i}`} style={{ display: 'flex', gap: '8px', marginBottom: '8px', fontSize: '0.78rem' }}>
                                     <span style={{ minWidth: '30px', fontWeight: 800, color: 'var(--text-secondary)' }}>{event.minute}'</span>
-                                    <span>{EVENT_ICONS[event.type] || '•'}</span>
+                                    <span><MatchEvent type={event.type} /></span>
                                     <span style={{ color: event.team === playerSideKey ? 'var(--accent-color)' : 'var(--text-color)' }}>{event.text}</span>
                                 </div>
                             ))}

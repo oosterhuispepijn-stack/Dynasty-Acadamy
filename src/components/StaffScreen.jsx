@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { STAFF_ROLES, money } from '../logic/constants';
 import { STAFF_ATTRIBUTES, calculateStaffRating, migrateStaffMember, staffFitForClub } from '../logic/staff';
+import Face from './Face';
 
 const ROLE_KEY_ATTRIBUTES = {
     coach: ['coaching', 'tacticalKnowledge', 'motivation'],
@@ -75,11 +76,14 @@ const StaffCard = ({ staff, club, action, actionLabel, muted }) => {
     return (
         <div className="card" style={{ display: 'grid', gap: '16px', opacity: muted ? 0.72 : 1 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: '16px', alignItems: 'flex-start' }}>
-                <div>
-                    <h3 style={{ color: 'var(--text-color)', fontSize: '1rem', marginBottom: '4px' }}>{normalized.name}</h3>
-                    <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.78rem' }}>
-                        {normalized.roleName || STAFF_ROLES[normalized.role]?.name || normalized.role} - {normalized.age}y - {money(normalized.wage)}/w
-                    </p>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+                    <Face seed={`${normalized.id}-${normalized.name}`} age={normalized.age} size={44} title={normalized.name} />
+                    <div style={{ minWidth: 0 }}>
+                        <h3 style={{ color: 'var(--text-color)', fontSize: '1rem', marginBottom: '4px' }}>{normalized.name}</h3>
+                        <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.78rem' }}>
+                            {normalized.roleName || STAFF_ROLES[normalized.role]?.name || normalized.role} - {normalized.age}y - {money(normalized.wage)}/w
+                        </p>
+                    </div>
                 </div>
                 <div style={{ textAlign: 'right' }}>
                     <p className="stat-value" style={{ margin: 0, fontSize: '1.6rem' }}>{rating}</p>

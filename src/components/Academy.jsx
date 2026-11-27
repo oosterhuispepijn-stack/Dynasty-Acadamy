@@ -2,6 +2,8 @@ import React from 'react';
 import { splitAcademyByAgeGroup, promotionCheck } from '../logic/youth';
 import { toGrade } from '../logic/constants';
 import { displayPositionForAge, visibilityForAge } from '../logic/player';
+import Face from './Face';
+import Icon from './Icon';
 
 const GROUP_DESCRIPTIONS = {
     U13: 'Ages 13-14. Partial visibility: raw grades only. Potential unknown.',
@@ -86,15 +88,21 @@ const Academy = ({ academy, onPlayerClick, onPromote, compareIds, onToggleCompar
                                             />
                                         </td>
                                         <td>
-                                            <div style={{ fontWeight: 700 }}>
-                                                {p.name}
-                                                {p.loanedTo && <span className="stat-badge" style={{ marginLeft: '8px', fontSize: '0.6rem' }}>ON LOAN</span>}
-                                                {p.injury && p.injury.weeksOut > 0 && <span style={{ marginLeft: '8px' }}>🤕</span>}
-                                                {(p.protection?.wonderkidStatus || (p.potential >= 88)) && <span style={{ marginLeft: '6px' }}>🌟</span>}
-                                            </div>
-                                            <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
-                                                {p.contract?.type === 'professional' ? 'Pro contract' : 'Scholarship'}
-                                                {p.development?.lastMatchRating ? ` • Last match: ${p.development.lastMatchRating}` : ''}
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                                <Face seed={`${p.id}-${p.name}`} age={p.age} size={30} title={p.name} />
+                                                <div>
+                                                    <div style={{ fontWeight: 700 }}>
+                                                        {p.name}
+                                                        {p.loanedTo && <span className="stat-badge" style={{ marginLeft: '8px', fontSize: '0.6rem' }}>ON LOAN</span>}
+                                                        {p.injury && p.injury.weeksOut > 0 && <Icon name="injury" size={14} title="Injured" style={{ marginLeft: '8px', color: 'var(--down)', verticalAlign: 'middle' }} />}
+                                                        {p.protection?.wonderkidStatus && <Icon name="shield" size={14} title="Wonderkid Protection" style={{ marginLeft: '6px', color: 'var(--up)', verticalAlign: 'middle' }} />}
+                                                        {p.potential >= 88 && <Icon name="star" size={14} title="Elite potential" style={{ marginLeft: '6px', color: 'var(--tier-good)', verticalAlign: 'middle' }} />}
+                                                    </div>
+                                                    <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
+                                                        {p.contract?.type === 'professional' ? 'Pro contract' : 'Scholarship'}
+                                                        {p.development?.lastMatchRating ? ` • Last match: ${p.development.lastMatchRating}` : ''}
+                                                    </div>
+                                                </div>
                                             </div>
                                         </td>
                                         <td><span className="stat-badge" style={{ background: 'rgba(45, 212, 191, 0.1)', color: 'var(--secondary-color)' }}>{displayPositionForAge(p.position, p.age)}</span></td>

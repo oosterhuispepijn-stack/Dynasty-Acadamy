@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { money, TRANSFER_WINDOWS } from '../logic/constants';
 import { displayPositionForAge } from '../logic/player';
 import { scoutAccuracy, accuracyTier, scoutedEstimate } from '../logic/scouting';
+import Face from './Face';
 
 const ACCURACY_FILTERS = [
     { id: 'any', label: 'Any accuracy', min: 0 },
@@ -18,8 +19,13 @@ const ShortlistRow = ({ player, balance, onBid, onDismiss, onPlayerClick, window
     return (
         <tr onClick={() => onPlayerClick?.(player)} style={{ cursor: 'pointer' }}>
             <td>
-                <strong>{player.name}</strong>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Career goal: {player.careerGoal || '—'}</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <Face seed={`${player.id}-${player.name}`} age={player.age} size={30} title={player.name} />
+                    <div>
+                        <strong>{player.name}</strong>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Career goal: {player.careerGoal || '—'}</div>
+                    </div>
+                </div>
             </td>
             <td><span className="stat-badge">{displayPositionForAge(player.position, player.age)}</span></td>
             <td>{player.age}</td>

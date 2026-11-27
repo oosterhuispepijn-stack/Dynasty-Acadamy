@@ -71,7 +71,7 @@ const Tactics = ({ club, dna, squad, tactics, opponent, onChange, onDnaChange, a
 
             {opponent && (
                 <div className="card" style={{ marginBottom: '24px', borderColor: 'var(--accent-color)' }}>
-                    <h3 style={{ marginBottom: '4px' }}>🔭 Opponent Analysis — {opponent.name}</h3>
+                    <h3 style={{ marginBottom: '4px' }}>Opponent Analysis — {opponent.name}</h3>
                     <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '16px' }}>
                         Your upcoming fixture. Use this to pick a formation and style before Saturday.
                     </p>

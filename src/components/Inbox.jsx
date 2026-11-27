@@ -1,15 +1,18 @@
 import React, { useState } from 'react';
+import Icon from './Icon';
 
 const TYPE_ICONS = {
-    media: '📰',
-    'private-life': '🏠',
-    poaching: '🚨',
-    transfer: '💸',
-    board: '🏛',
-    award: '🏆',
-    result: '⚽',
-    press: '🎙',
-    story: '📖'
+    media: 'bell',
+    'private-life': 'home',
+    poaching: 'shield',
+    transfer: 'transfers',
+    board: 'legacy',
+    award: 'trophy',
+    result: 'matchday',
+    press: 'star',
+    story: 'contracts',
+    promise: 'handshake',
+    scouting: 'scouting'
 };
 
 const Inbox = ({ inbox, onAction, onMarkRead }) => {
@@ -46,7 +49,10 @@ const Inbox = ({ inbox, onAction, onMarkRead }) => {
                     {items.map(item => (
                         <div key={item.id} className="card" style={{ opacity: item.resolved && item.actions ? 0.65 : 1 }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                                <h3 style={{ margin: 0 }}>{TYPE_ICONS[item.type] || '✉'} {item.title}</h3>
+                                <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                    <Icon name={TYPE_ICONS[item.type] || 'inbox'} size={16} style={{ color: 'var(--spot-bright)' }} />
+                                    {item.title}
+                                </h3>
                                 <span style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', whiteSpace: 'nowrap' }}>S{item.season} W{item.week}</span>
                             </div>
                             <p style={{ color: 'var(--text-secondary)', lineHeight: 1.6, margin: '12px 0' }}>{item.body}</p>

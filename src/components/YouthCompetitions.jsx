@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
+import { MatchEvent } from './Icon';
 import { sortTable } from '../logic/league';
 import { splitAcademyByAgeGroup } from '../logic/youth';
 import { FORMATIONS } from '../logic/constants';
 import { lineupSize, roleForSlotIndex, assignSlot, clearSlot, buildAutoLineup } from '../logic/lineup';
 import FormationPitch from './FormationPitch';
 import LineupPickerModal from './LineupPickerModal';
+import Face from './Face';
 
-const EVENT_ICONS = { goal: '⚽', 'yellow-card': '🟨', 'red-card': '🟥', injury: '🤕', chance: '💥' };
+
 const HIGHLIGHT_TYPES = ['goal', 'red-card', 'injury'];
 
 // Show the top of the table plus a window around the manager's own row, so
@@ -41,7 +43,7 @@ const MatchReportPanel = ({ preview, mode, onModeChange, playerTeamName }) => {
                 {events.map((event, i) => (
                     <div key={i} style={{ display: 'flex', gap: '12px', marginBottom: '10px', fontSize: '0.82rem' }}>
                         <span style={{ minWidth: '38px', fontWeight: 800, color: 'var(--text-secondary)' }}>{event.minute}'</span>
-                        <span>{EVENT_ICONS[event.type] || '•'}</span>
+                        <span><MatchEvent type={event.type} /></span>
                         <span style={{ color: event.team === 'home' ? 'var(--accent-color)' : 'var(--text-color)' }}>{event.text}</span>
                     </div>
                 ))}
@@ -228,7 +230,7 @@ const YouthCompetitions = ({ youth, academy, clubName, week, youthTactics, onYou
                                 <div key={cup.id} className="control-row">
                                     <span>{cup.name} <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>(week {cup.week})</span></span>
                                     <strong style={{ color: cup.won ? 'var(--success-color)' : 'var(--text-secondary)' }}>
-                                        {!cup.played ? 'Upcoming' : cup.won ? '🏆 WON' : `Out (R${cup.roundsWon + 1})`}
+                                        {!cup.played ? 'Upcoming' : cup.won ? 'WON' : `Out (R${cup.roundsWon + 1})`}
                                     </strong>
                                 </div>
                             ))}
@@ -238,7 +240,7 @@ const YouthCompetitions = ({ youth, academy, clubName, week, youthTactics, onYou
                             <h3>Squad Development Ratings</h3>
                             {groupPlayers.slice(0, 8).map(p => (
                                 <div key={p.id} className="control-row" style={{ cursor: 'pointer' }} onClick={() => onPlayerClick?.(p)}>
-                                    <span>{p.name} <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>({p.youthStats?.matches || 0} matches, {p.youthStats?.goals || 0} goals)</span></span>
+                                    <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><Face seed={`${p.id}-${p.name}`} age={p.age} size={24} title={p.name} /><span>{p.name} <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>({p.youthStats?.matches || 0} matches, {p.youthStats?.goals || 0} goals)</span></span></span>
                                     <strong>
                                         {p.youthStats?.avgRating ? `${p.youthStats.avgRating} avg` : '—'}
                                         <span style={{ marginLeft: '8px', fontSize: '0.7rem', color: 'var(--accent-color)' }}>T:{p.development?.tacticalGrade || '-'} M:{p.development?.mentalGrade || '-'}</span>

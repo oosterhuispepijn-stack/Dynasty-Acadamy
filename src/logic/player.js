@@ -282,8 +282,10 @@ export class Player {
         this.injury = null;
         this.suspension = 0;
         this.homegrownAttachment = randInt(40, 80);
+        this.familyTrust = 60; // how much the family backs the club's handling of him
         this.homegrown = false;
         this.loanedTo = null;
+        this.hasBeenLoaned = false;
         this.bTeam = false;
         this.mentorId = null;
         this.trainingFocus = null;
@@ -337,8 +339,10 @@ export function migratePlayer(player) {
     if (upgraded.injury === undefined) upgraded.injury = null;
     if (upgraded.suspension === undefined) upgraded.suspension = 0;
     if (upgraded.homegrownAttachment === undefined) upgraded.homegrownAttachment = randInt(40, 80);
+    if (upgraded.familyTrust === undefined) upgraded.familyTrust = 60;
     if (upgraded.homegrown === undefined) upgraded.homegrown = false;
     if (upgraded.loanedTo === undefined) upgraded.loanedTo = null;
+    if (upgraded.hasBeenLoaned === undefined) upgraded.hasBeenLoaned = false;
     if (upgraded.bTeam === undefined) upgraded.bTeam = false;
     if (upgraded.mentorId === undefined) upgraded.mentorId = null;
     if (upgraded.trainingFocus === undefined) upgraded.trainingFocus = null;

@@ -41,7 +41,7 @@ const Legacy = ({ world, club }) => {
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '24px' }}>
                 <div className="card">
-                    <h3>🏆 Trophy Cabinet</h3>
+                    <h3>Trophy Cabinet</h3>
                     {legacy.trophies.length === 0
                         ? <p style={{ color: 'var(--text-secondary)', margin: 0 }}>Empty. For now.</p>
                         : legacy.trophies.map((t, i) => (
@@ -50,7 +50,7 @@ const Legacy = ({ world, club }) => {
                 </div>
 
                 <div className="card">
-                    <h3>🏛 Hall of Fame</h3>
+                    <h3>Hall of Fame</h3>
                     {legacy.hallOfFame.length === 0
                         ? <p style={{ color: 'var(--text-secondary)', margin: 0 }}>Legends are made over decades, not weeks.</p>
                         : legacy.hallOfFame.map((entry, i) => (
@@ -62,7 +62,7 @@ const Legacy = ({ world, club }) => {
                 </div>
 
                 <div className="card">
-                    <h3>📖 Club Records</h3>
+                    <h3>Club Records</h3>
                     {Object.entries({
                         'All-time top scorer': legacy.records.topScorer,
                         'Most appearances': legacy.records.mostAppearances,
@@ -77,7 +77,7 @@ const Legacy = ({ world, club }) => {
                 </div>
 
                 <div className="card">
-                    <h3>🌍 Ballon d'Or Winners</h3>
+                    <h3>Ballon d'Or Winners</h3>
                     {legacy.ballonDorWinners.length === 0
                         ? <p style={{ color: 'var(--text-secondary)', margin: 0 }}>Produce a 92+ rated superstar and the world will notice.</p>
                         : legacy.ballonDorWinners.map((b, i) => (
@@ -86,7 +86,7 @@ const Legacy = ({ world, club }) => {
                 </div>
 
                 <div className="card">
-                    <h3>🌟 Legendary Intakes</h3>
+                    <h3>Legendary Intakes</h3>
                     {legacy.bestIntakes.length === 0
                         ? <p style={{ color: 'var(--text-secondary)', margin: 0 }}>Golden generations appear roughly once a decade.</p>
                         : legacy.bestIntakes.map((intake, i) => (
@@ -98,13 +98,13 @@ const Legacy = ({ world, club }) => {
                 </div>
 
                 <div className="card">
-                    <h3>📜 Season History</h3>
+                    <h3>Season History</h3>
                     {legacy.seasonHistory.length === 0
                         ? <p style={{ color: 'var(--text-secondary)', margin: 0 }}>Your first season is still being written.</p>
                         : [...legacy.seasonHistory].reverse().map((s, i) => (
                             <div key={i} className="control-row">
                                 <span>S{s.season}: {LEAGUE_TIERS[s.tier - 1]?.name}, {s.position}{['st', 'nd', 'rd'][s.position - 1] || 'th'}</span>
-                                <strong>{s.trophies.length ? `🏆×${s.trophies.length}` : ''} Rep {s.managerRep}</strong>
+                                <strong>{s.trophies.length ? `×${s.trophies.length} trophies` : ''} Rep {s.managerRep}</strong>
                             </div>
                         ))}
                 </div>

@@ -92,7 +92,7 @@ const CupCard = ({ cup, clubName }) => {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
                 <h3 style={{ margin: 0 }}>{cup.name}</h3>
                 <span style={{ fontWeight: 800, color: cup.winner === clubName ? 'var(--success-color)' : cup.playerAlive ? 'var(--accent-color)' : 'var(--danger-color)' }}>
-                    {cup.winner === clubName ? '🏆 WON' : cup.winner ? `Winner: ${cup.winner}` : cup.playerAlive ? 'Still in it' : 'Eliminated'}
+                    {cup.winner === clubName ? 'WON' : cup.winner ? `Winner: ${cup.winner}` : cup.playerAlive ? 'Still in it' : 'Eliminated'}
                 </span>
             </div>
             <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: '8px 0 16px' }}>
@@ -103,7 +103,7 @@ const CupCard = ({ cup, clubName }) => {
                 : cup.playerResults.map((tie, i) => (
                     <div key={i} className="control-row">
                         <span>{tie.round}: {tie.home ? 'vs' : 'at'} {tie.opponent}</span>
-                        <strong style={{ color: tie.won ? 'var(--success-color)' : 'var(--danger-color)' }}>{tie.score}{tie.penalties ? ' (p)' : ''} {tie.won ? '✓' : '✗'}</strong>
+                        <strong style={{ color: tie.won ? 'var(--success-color)' : 'var(--danger-color)' }}>{tie.score}{tie.penalties ? ' (p)' : ''} {tie.won ? 'W' : 'L'}</strong>
                     </div>
                 ))}
         </div>
@@ -129,9 +129,9 @@ const Competitions = ({ world, clubName }) => {
                 {continental && (
                     <div className="card" style={{ borderColor: 'var(--accent-color)' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                            <h3 style={{ margin: 0 }}>⭐ {continental.name}</h3>
+                            <h3 style={{ margin: 0 }}>{continental.name}</h3>
                             <span style={{ fontWeight: 800, color: continental.winner ? 'var(--success-color)' : continental.eliminated ? 'var(--danger-color)' : 'var(--accent-color)' }}>
-                                {continental.winner ? '🏆 CHAMPIONS' : continental.eliminated ? 'Eliminated' : continental.stage === 'group' ? 'Group stage' : 'Knockouts'}
+                                {continental.winner ? 'CHAMPIONS' : continental.eliminated ? 'Eliminated' : continental.stage === 'group' ? 'Group stage' : 'Knockouts'}
                             </span>
                         </div>
                         <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: '8px 0 16px' }}>Winner's prize: {money(continental.prize)}</p>

@@ -123,7 +123,7 @@ const Finances = ({ club, world, finances, onAcceptSponsor, onExpandStadium }) =
                         {club.stadium.name}: <strong style={{ color: 'var(--text-color)' }}>{club.stadium.capacity.toLocaleString()}</strong> seats.
                     </p>
                     {world.stadiumUpgrade ? (
-                        <p style={{ color: 'var(--accent-color)', fontWeight: 700 }}>🏗 +{world.stadiumUpgrade.seats.toLocaleString()} seats — {world.stadiumUpgrade.weeksLeft} week(s) left</p>
+                        <p style={{ color: 'var(--accent-color)', fontWeight: 700 }}>+{world.stadiumUpgrade.seats.toLocaleString()} seats — {world.stadiumUpgrade.weeksLeft} week(s) left</p>
                     ) : (
                         <button className="table-action" disabled={club.balance < expansionCost} onClick={onExpandStadium}>
                             Add {expansionSeats.toLocaleString()} seats — {money(expansionCost)} (8 weeks)

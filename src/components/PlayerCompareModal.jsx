@@ -2,6 +2,7 @@ import React from 'react';
 import { ATTRIBUTE_GROUPS, toTwentyScale, money, STORY_ARCHETYPES } from '../logic/constants';
 import { displayPositionForAge, isGoalkeeper, marketValue, potentialTier, visibilityForAge } from '../logic/player';
 import { GROUP_LABELS, ATTRIBUTE_LABELS, PERSONALITY_LABELS, attrColor } from '../logic/playerDisplay';
+import Face from './Face';
 
 // One color per compared player, reused across the legend, radar chart, and
 // name headers so a player is visually identifiable throughout the screen.
@@ -211,6 +212,7 @@ const PlayerCompareModal = ({ players, onClose, onRemove }) => {
                             >
                                 &times;
                             </button>
+                            <Face seed={`${player.id}-${player.name}`} age={player.age} size={40} title={player.name} style={{ margin: '0 auto 6px' }} />
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
                                 <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: colors[i], flexShrink: 0 }} />
                                 <span style={{ fontWeight: 800, fontSize: '0.9rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{player.name}</span>

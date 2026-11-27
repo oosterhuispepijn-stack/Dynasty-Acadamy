@@ -1,5 +1,6 @@
 import React from 'react';
 import { getDateForWeekAndDay } from '../logic/dateUtils';
+import Face from './Face';
 
 const Dashboard = ({ club, nextMatch, week, day, dayPlan, tasks, completedTaskIds, recentForm, scoutReportsCount, onNavigate, onPlayerClick }) => {
     const prospects = club.academy.slice(0, 3);
@@ -82,9 +83,9 @@ const Dashboard = ({ club, nextMatch, week, day, dayPlan, tasks, completedTaskId
 
             <div className="dashboard-lower-grid">
                 <div className="task-list">
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '4px' }}>
-                        <h3 style={{ fontSize: '1rem', fontWeight: 800, margin: 0 }}>{dayPlan?.name || 'Monday'} - {dayPlan?.focus || 'Training Centre'}</h3>
-                        <span style={{ fontSize: '0.75rem', fontWeight: 800, color: allDone ? 'var(--success-color)' : 'var(--accent-color)' }}>
+                    <div className="board-head">
+                        <h3>{dayPlan?.name || 'Monday'} — {dayPlan?.focus || 'Training Centre'}</h3>
+                        <span className="mono" style={{ fontSize: '0.75rem', fontWeight: 600, color: allDone ? 'var(--up)' : 'var(--paper-dim)' }}>
                             {doneCount}/{todaysTasks.length} done
                         </span>
                     </div>
@@ -104,32 +105,28 @@ const Dashboard = ({ club, nextMatch, week, day, dayPlan, tasks, completedTaskId
                     {todaysTasks.map(task => {
                         const isDone = completedTaskIds?.has(task.id);
                         return (
-                            <div key={task.id} className="task-item" style={{
-                                opacity: isDone ? 0.7 : 1,
-                                borderLeft: isDone ? '4px solid var(--success-color)' : '4px solid var(--accent-color)',
-                                paddingLeft: '12px'
-                            }}>
-                                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
-                                    <span style={{ fontSize: '1.1rem' }}>{isDone ? '✅' : '📌'}</span>
-                                    <div>
-                                        <h4 style={{ margin: 0, fontSize: '0.95rem', textDecoration: isDone ? 'line-through' : 'none' }}>
+                            <div key={task.id} className={`task-item${isDone ? ' is-done' : ''}`}>
+                                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', minWidth: 0 }}>
+                                    <span className={`task-check${isDone ? ' checked' : ''}`} aria-hidden="true">
+                                        {isDone && (
+                                            <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                                                <path d="M2.5 6.5L5 9L9.5 3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                                            </svg>
+                                        )}
+                                    </span>
+                                    <div style={{ minWidth: 0 }}>
+                                        <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: isDone ? 'var(--paper-dim)' : 'var(--paper)' }}>
                                             {task.title}
                                         </h4>
-                                        <p style={{ margin: '4px 0', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>{task.description}</p>
-                                        <p style={{ margin: 0, fontSize: '0.7rem', color: 'var(--accent-color)', fontWeight: 700, textTransform: 'uppercase' }}>{dayPlan?.focus}</p>
+                                        <p style={{ margin: '3px 0 0', fontSize: '0.82rem', color: 'var(--paper-dim)', lineHeight: 1.45 }}>{task.description}</p>
                                     </div>
                                 </div>
                                 <button
-                                    className="stat-badge"
-                                    style={{
-                                        border: 'none', cursor: 'pointer', padding: '8px 16px',
-                                        background: isDone ? 'rgba(16, 185, 129, 0.2)' : 'var(--accent-gradient)',
-                                        color: isDone ? 'var(--success-color)' : '#0a0e17',
-                                        fontWeight: 800
-                                    }}
+                                    className="table-action"
                                     onClick={() => onNavigate(task.view)}
+                                    style={isDone ? { background: 'transparent', color: 'var(--up)', borderColor: 'var(--up-wash)' } : undefined}
                                 >
-                                    {isDone ? '✓ Done' : task.action}
+                                    {isDone ? 'Done' : task.action}
                                 </button>
                             </div>
                         );
@@ -137,12 +134,15 @@ const Dashboard = ({ club, nextMatch, week, day, dayPlan, tasks, completedTaskId
                 </div>
 
                 <div className="progress-container">
-                    <h3 style={{ fontSize: '1rem', fontWeight: 800, marginBottom: '20px' }}>Player Development Progress</h3>
+                    <div className="board-head">
+                        <h3>Player Development</h3>
+                        <span className="kicker">Academy</span>
+                    </div>
                     {prospects.length > 0 ? prospects.map(p => (
                         <div key={p.id} className="progress-item" style={{ cursor: 'pointer' }} onClick={() => onPlayerClick?.(p)}>
                             <div className="progress-label">
-                                <span>{p.name}</span>
-                                <span style={{ color: 'var(--accent-color)', fontWeight: 800 }}>{Math.min(99, Math.floor(p.skill * 1.2))}%</span>
+                                <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><Face seed={`${p.id}-${p.name}`} age={p.age} size={22} title={p.name} />{p.name}</span>
+                                <span className="mono" style={{ color: 'var(--paper)', fontWeight: 700 }}>{Math.min(99, Math.floor(p.skill * 1.2))}%</span>
                             </div>
                             <div className="progress-bar">
                                 <div className="progress-fill" style={{ width: `${Math.min(99, p.skill * 1.2)}%` }}></div>

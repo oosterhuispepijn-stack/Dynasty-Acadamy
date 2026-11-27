@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { displayPositionForAge, wageDemand } from '../logic/player';
 import { money, ageGroupMinAge } from '../logic/constants';
+import Face from './Face';
 
 const ContractRow = ({ player, club, onOffer, onPlayerClick, isAcademy }) => {
     const [wage, setWage] = useState(wageDemand(player, club.prestige || 50));
@@ -12,9 +13,14 @@ const ContractRow = ({ player, club, onOffer, onPlayerClick, isAcademy }) => {
     return (
         <tr>
             <td>
-                <div style={{ fontWeight: 700, cursor: 'pointer' }} onClick={() => onPlayerClick?.(player)}>{player.name}</div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-                    {player.agent ? `Agent: ${player.agent.name}` : 'No agent'} • Goal: {player.careerGoal}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <Face seed={`${player.id}-${player.name}`} age={player.age} size={30} title={player.name} />
+                    <div>
+                        <div style={{ fontWeight: 700, cursor: 'pointer' }} onClick={() => onPlayerClick?.(player)}>{player.name}</div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                            {player.agent ? `Agent: ${player.agent.name}` : 'No agent'} • Goal: {player.careerGoal}
+                        </div>
+                    </div>
                 </div>
             </td>
             <td><span className="stat-badge">{displayPositionForAge(player.position, player.age)}</span></td>

@@ -1,50 +1,51 @@
 import React from 'react';
+import Icon from './Icon';
 
 const NAV_SECTIONS = [
     {
         title: 'Club',
         items: [
-            { id: 'dashboard', label: 'Dashboard', icon: '📊' },
-            { id: 'inbox', label: 'Inbox', icon: '✉️' },
-            { id: 'squad', label: 'Squad', icon: '👥' },
-            { id: 'tactics', label: 'Tactics', icon: '📋' },
-            { id: 'training', label: 'Training', icon: '🏋️' }
+            { id: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
+            { id: 'inbox', label: 'Inbox', icon: 'inbox' },
+            { id: 'squad', label: 'Squad', icon: 'squad' },
+            { id: 'tactics', label: 'Tactics', icon: 'tactics' },
+            { id: 'training', label: 'Training', icon: 'training' }
         ]
     },
     {
         title: 'Academy',
         items: [
-            { id: 'academy', label: 'Academy', icon: '🎓' },
-            { id: 'youth-competitions', label: 'Youth Competitions', icon: '🧒' },
-            { id: 'recruitment', label: 'Recruitment', icon: '🕵️' }
+            { id: 'academy', label: 'Academy', icon: 'academy' },
+            { id: 'youth-competitions', label: 'Youth Competitions', icon: 'youth' },
+            { id: 'recruitment', label: 'Recruitment', icon: 'recruitment' }
         ]
     },
     {
         title: 'Competition',
         items: [
-            { id: 'league', label: 'League', icon: '🏆' },
-            { id: 'competitions', label: 'Cups & Europe', icon: '🌍' },
-            { id: 'matchday', label: 'Matchday', icon: '⚽' }
+            { id: 'league', label: 'League', icon: 'league' },
+            { id: 'competitions', label: 'Cups & Europe', icon: 'competitions' },
+            { id: 'matchday', label: 'Matchday', icon: 'matchday' }
         ]
     },
     {
         title: 'Business',
         items: [
-            { id: 'scouting', label: 'Scouting', icon: '🔍' },
-            { id: 'shortlist', label: 'Shortlist', icon: '📌' },
-            { id: 'transfers', label: 'Transfers', icon: '💸' },
-            { id: 'contracts', label: 'Contracts', icon: '📝' },
-            { id: 'staff', label: 'Staff', icon: '🧑‍💼' },
-            { id: 'finances', label: 'Finances', icon: '💰' },
-            { id: 'facilities', label: 'Facilities', icon: '🏢' }
+            { id: 'scouting', label: 'Scouting', icon: 'scouting' },
+            { id: 'shortlist', label: 'Shortlist', icon: 'shortlist' },
+            { id: 'transfers', label: 'Transfers', icon: 'transfers' },
+            { id: 'contracts', label: 'Contracts', icon: 'contracts' },
+            { id: 'staff', label: 'Staff', icon: 'staff' },
+            { id: 'finances', label: 'Finances', icon: 'finances' },
+            { id: 'facilities', label: 'Facilities', icon: 'facilities' }
         ]
     },
     {
         title: 'Legacy',
         items: [
-            { id: 'analytics', label: 'Analytics & Report', icon: '📈' },
-            { id: 'legacy', label: 'Legacy & History', icon: '🏛' },
-            { id: 'settings', label: 'Settings', icon: '⚙️' }
+            { id: 'analytics', label: 'Analytics & Report', icon: 'analytics' },
+            { id: 'legacy', label: 'Legacy & History', icon: 'legacy' },
+            { id: 'settings', label: 'Settings', icon: 'settings' }
         ]
     }
 ];
@@ -89,7 +90,7 @@ const Sidebar = ({ activeView, gameMode, availableViews, unreadCount, onNavigate
                                                 onClick={() => handleItemClick(item.id)}
                                                 style={{ position: 'relative' }}
                                             >
-                                                <span style={{ fontSize: '1.1rem' }}>{item.icon}</span>
+                                                <Icon name={item.icon} size={17} />
                                                 {item.label}
                                                 {item.id === 'inbox' && unreadCount > 0 && (
                                                     <span style={{ marginLeft: 'auto', background: 'var(--danger-color, #ef4444)', color: 'white', borderRadius: '10px', fontSize: '0.65rem', fontWeight: 800, padding: '2px 8px' }}>
@@ -106,11 +107,11 @@ const Sidebar = ({ activeView, gameMode, availableViews, unreadCount, onNavigate
                                             {item.id === 'league' && (
                                                 <div style={{ padding: '4px 16px 8px 44px' }}>
                                                     <button
-                                                        className="table-action"
-                                                        style={{ width: '100%', padding: '8px', fontSize: '0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', borderRadius: '8px' }}
+                                                        className="text-button"
+                                                        style={{ width: '100%', padding: '7px', fontSize: '0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
                                                         onClick={() => { onOpenCalendar(); if (onCloseMobile) onCloseMobile(); }}
                                                     >
-                                                        📅 View Calendar
+                                                        <Icon name="calendar" size={14} /> View Calendar
                                                     </button>
                                                 </div>
                                             )}

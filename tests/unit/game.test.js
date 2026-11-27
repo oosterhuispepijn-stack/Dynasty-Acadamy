@@ -1243,3 +1243,123 @@ describe('pros and cons', () => {
         expect(hiddenCons).not.toContain('Injury Prone');
     });
 });
+
+import { resolvePromises, createPromise, normalizePromise, activePromises } from '../../src/logic/promises';
+import { accrueHomegrownAttachment, wonderkidSlots, wonderkidCount } from '../../src/logic/recruitment';
+
+describe('Academy promises and protection (Phase 1)', () => {
+    const basePlayer = (over = {}) => ({
+        id: 1, name: 'Youngster', homegrownAttachment: 50, morale: 75, familyTrust: 60,
+        personality: { loyalty: 10 }, stats: { appearances: 0 }, careerStats: { appearances: 0 },
+        contract: { type: 'youth-scholarship', years: 2 }, promises: [], ...over
+    });
+
+    it('keeps a first-team-pathway promise once the prospect makes a senior appearance', () => {
+        const promise = createPromise('first-team-pathway', { season: 1, week: 5 });
+        const player = basePlayer({ promises: [promise], stats: { appearances: 1 } });
+        const { club: next, resolved } = resolvePromises({ club: { squad: [], academy: [player] }, season: 1, week: 10 });
+        expect(next.academy[0].promises[0].kept).toBe(true);
+        expect(next.academy[0].homegrownAttachment).toBeGreaterThan(50);
+        expect(resolved).toEqual([expect.objectContaining({ kept: true })]);
+    });
+
+    it('breaks a promise whose deadline passes with the condition unmet', () => {
+        const promise = createPromise('first-team-pathway', { season: 1, week: 5 });
+        const player = basePlayer({ promises: [promise] });
+        const { club: next } = resolvePromises({ club: { squad: [], academy: [player] }, season: 1, week: 31 });
+        expect(next.academy[0].promises[0].kept).toBe(false);
+        expect(next.academy[0].homegrownAttachment).toBeLessThan(50);
+        expect(next.academy[0].morale).toBeLessThan(75);
+    });
+
+    it('normalizes a legacy { kept:null, deadlineSeasonWeek:30 } promise and resolves it fairly', () => {
+        const legacy = { type: 'first-team-pathway', madeWeek: 2, deadlineSeasonWeek: 30, kept: null };
+        const norm = normalizePromise(legacy, { currentSeason: 3 });
+        expect(norm.deadlineWeek).toBe(30);
+        expect(norm.deadlineSeason).toBe(3); // anchored to current season, not instantly broken
+        expect(norm.kept).toBe(null);
+        const club = { squad: [], academy: [basePlayer({ promises: [legacy] })] };
+        expect(resolvePromises({ club, season: 3, week: 10 }).club.academy[0].promises[0].kept).toBe(null);
+        expect(resolvePromises({ club, season: 3, week: 31 }).club.academy[0].promises[0].kept).toBe(false);
+    });
+
+    it('reminds once when a deadline is within three weeks', () => {
+        const player = basePlayer({ promises: [createPromise('first-team-pathway', { season: 1, week: 5 })] });
+        const { inbox, club } = resolvePromises({ club: { squad: [], academy: [player] }, season: 1, week: 28 });
+        expect(inbox.some(i => /deadline near/i.test(i.title))).toBe(true);
+        expect(club.academy[0].promises[0].reminded).toBe(true);
+        expect(activePromises(club.academy[0])).toHaveLength(1);
+    });
+
+    it('accrues homegrown attachment over a season without manual actions', () => {
+        setSeed(42);
+        let academy = [basePlayer({ homegrownAttachment: 50, youthStats: { matches: 3, avgRating: 7.5 } })];
+        for (let i = 0; i < 20; i++) academy = accrueHomegrownAttachment(academy);
+        expect(academy[0].homegrownAttachment).toBeGreaterThan(50);
+    });
+
+    it('enforces the wonderkid protection slot cap', () => {
+        expect(wonderkidSlots({ academyLevel: 1 })).toBe(1);
+        expect(wonderkidSlots({ academyLevel: 4 })).toBe(3);
+        const ok = applyProtectionAction(basePlayer(), 'wonderkidStatus', { wonderkidSlotsAvailable: 1 });
+        expect(ok.success).toBe(true);
+        expect(ok.player.protection.wonderkidStatus).toBe(true);
+        expect(wonderkidCount([ok.player])).toBe(1);
+        const blocked = applyProtectionAction(basePlayer(), 'wonderkidStatus', { wonderkidSlotsAvailable: 0 });
+        expect(blocked.success).toBe(false);
+    });
+});
+
+import {
+    createScoutMission, tickScoutMissions, resolveScoutMission, scoutMissionQuote,
+    MISSION_DURATION_WEEKS, scoutCountryName
+} from '../../src/logic/scoutingMissions';
+
+describe('Overseas scouting missions', () => {
+    it('quotes more and better prospects for a bigger budget', () => {
+        const small = scoutMissionQuote(10000, 'ghana');
+        const big = scoutMissionQuote(120000, 'ghana');
+        expect(big.count).toBeGreaterThan(small.count);
+        expect(big.qualityBonus).toBeGreaterThan(small.qualityBonus);
+    });
+
+    it('creates a mission that is due after the fixed duration', () => {
+        const mission = createScoutMission({ country: 'brazil', budget: 30000, positions: ['ST'], week: 5, season: 1 });
+        expect(mission.weeksRemaining).toBe(MISSION_DURATION_WEEKS);
+        let missions = [mission];
+        for (let i = 0; i < MISSION_DURATION_WEEKS - 1; i++) {
+            const r = tickScoutMissions(missions);
+            expect(r.due).toHaveLength(0);
+            missions = r.active;
+        }
+        const final = tickScoutMissions(missions);
+        expect(final.active).toHaveLength(0);
+        expect(final.due).toHaveLength(1);
+    });
+
+    it('resolves a mission into shortlist-ready prospects at the briefed positions', () => {
+        setSeed(7);
+        const mission = createScoutMission({ country: 'spain', budget: 60000, positions: ['CB'], week: 1, season: 1 });
+        const { reports, nextId, countryName } = resolveScoutMission(mission, { idCounter: 500, club: { academyLevel: 3 } });
+        expect(countryName).toBe(scoutCountryName('spain'));
+        expect(reports.length).toBe(scoutMissionQuote(60000, 'spain').count);
+        expect(nextId).toBe(500 + reports.length);
+        reports.forEach(p => {
+            expect(p.position).toBe('CB');
+            expect(p.age).toBeGreaterThanOrEqual(15);
+            expect(p.age).toBeLessThanOrEqual(20);
+            expect(p.askingPrice).toBeGreaterThan(0);
+            expect(p.scoutGrade).toBeGreaterThan(0);
+            expect(p.fromScoutMission).toBe(true);
+            expect(p.scoutCountry).toBe('Spain');
+        });
+    });
+
+    it('scouts any position when the brief is empty', () => {
+        setSeed(3);
+        const mission = createScoutMission({ country: 'japan', budget: 40000, positions: [], week: 1, season: 1 });
+        const { reports } = resolveScoutMission(mission, { idCounter: 800, club: { academyLevel: 2 } });
+        expect(reports.length).toBeGreaterThan(0);
+        reports.forEach(p => expect(typeof p.position).toBe('string'));
+    });
+});

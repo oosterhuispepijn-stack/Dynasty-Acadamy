@@ -150,7 +150,7 @@ const League = ({ schedule, clubName, currentWeek, leagueName }) => {
                                             {index + 1}
                                         </td>
                                         <td style={{ color: isUser ? 'var(--accent-color)' : 'var(--text-color)' }}>
-                                            {row.name} {isUser && '⭐'}
+                                            {row.name}{isUser && <span className="kicker" style={{ marginLeft: '8px', color: 'var(--spot-bright)' }}>You</span>}
                                         </td>
                                         <td style={{ textAlign: 'center' }}>{row.played}</td>
                                         <td style={{ textAlign: 'center' }}>{row.won}</td>

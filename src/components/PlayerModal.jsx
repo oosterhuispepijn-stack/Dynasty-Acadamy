@@ -3,6 +3,9 @@ import { ATTRIBUTE_GROUPS, toTwentyScale, money, STORY_ARCHETYPES } from '../log
 import { displayPositionForAge, isGoalkeeper, marketValue, potentialTier, visibilityForAge } from '../logic/player';
 import { GROUP_LABELS, ATTRIBUTE_LABELS, PERSONALITY_LABELS, attrColor, deriveProsAndCons } from '../logic/playerDisplay';
 import { recruitmentEstimate } from '../logic/scouting';
+import { activePromises, promiseLabel } from '../logic/promises';
+import Icon from './Icon';
+import Face from './Face';
 
 const SectionLabel = ({ children }) => (
     <h3 style={{ fontSize: '0.65rem', fontWeight: 800, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '1px', margin: '0 0 6px' }}>
@@ -130,16 +133,11 @@ const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare }) => {
                 {/* Header: badge, name/tags, headline ratings, and the compare/close actions */}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '20px', marginBottom: '14px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '16px', minWidth: 0 }}>
-                        <div style={{
-                            width: '56px', height: '56px', borderRadius: '16px', background: 'var(--accent-gradient)',
-                            display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0a0e17',
-                            fontSize: '1.2rem', fontWeight: '900', flexShrink: 0
-                        }}>
-                            {displayPosition}
-                        </div>
+                        <Face seed={`${player.id}-${player.name}`} age={player.age} size={56} title={player.name} />
                         <div style={{ minWidth: 0 }}>
                             <h2 style={{ margin: 0, fontSize: '1.6rem', letterSpacing: '-0.5px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{player.name}</h2>
                             <div style={{ display: 'flex', gap: '6px', marginTop: '6px', flexWrap: 'wrap' }}>
+                                <span className="stat-badge" style={{ padding: '2px 8px', fontSize: '0.65rem', background: 'rgba(6,182,212,0.18)', color: 'var(--accent-color)', fontWeight: 800 }}>{displayPosition}</span>
                                 <span className="stat-badge" style={{ padding: '2px 8px', fontSize: '0.65rem' }}>{player.age} YRS</span>
                                 <span className="stat-badge" style={{ padding: '2px 8px', fontSize: '0.65rem', background: 'rgba(6,182,212,0.12)' }}>{externalMasked ? `SCOUTING ${scoutLevel}/3` : potentialTier(player).toUpperCase()}</span>
                                 {!externalMasked && player.archetype && <span className="stat-badge" style={{ padding: '2px 8px', fontSize: '0.65rem', background: 'rgba(255,255,255,0.05)', color: 'var(--accent-color)' }}>{STORY_ARCHETYPES[player.archetype]?.name.toUpperCase()}</span>}
@@ -234,13 +232,22 @@ const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare }) => {
                             <strong>{scoutLevel >= 3 ? (hidden.controversy >= 40 ? 'Newsworthy' : hidden.controversy >= 20 ? 'Normal' : 'Model Citizen') : '???'}</strong>
                         </div>
                         {player.injury && player.injury.weeksOut > 0 && (
-                            <p style={{ marginTop: '8px', fontSize: '0.72rem', color: 'var(--danger-color)', fontWeight: 700 }}>
-                                🤕 {player.injury.type} ({player.injury.weeksOut}w)
+                            <p style={{ marginTop: '8px' }}>
+                                <span className="status-pill status-down">{player.injury.type} ({player.injury.weeksOut}w)</span>
                             </p>
                         )}
-                        {(player.promises || []).length > 0 && (
-                            <p style={{ marginTop: '6px', fontSize: '0.72rem', color: 'var(--accent-color)' }}>
-                                📜 {player.promises.length} active promise(s)
+                        {activePromises(player).length > 0 && (
+                            <div style={{ marginTop: '8px' }}>
+                                {activePromises(player).map(pr => (
+                                    <p key={pr.id} style={{ margin: '0 0 2px', fontSize: '0.7rem', color: 'var(--paper-dim)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                        <Icon name="handshake" size={13} style={{ color: 'var(--paper-faint)' }} /> {promiseLabel(pr.type)} — due S{pr.deadlineSeason} W{pr.deadlineWeek}
+                                    </p>
+                                ))}
+                            </div>
+                        )}
+                        {(player.promises || []).some(p => p.kept === false) && (
+                            <p style={{ marginTop: '4px', fontSize: '0.68rem', color: 'var(--down)' }}>
+                                {(player.promises || []).filter(p => p.kept === false).length} broken promise(s)
                             </p>
                         )}
                     </div>
@@ -252,7 +259,10 @@ const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare }) => {
                             ['Goals', `${player.stats?.goals ?? 0} / ${(player.careerStats?.goals ?? 0) + (player.stats?.goals ?? 0)}`],
                             ['Assists', `${player.stats?.assists ?? 0} / ${(player.careerStats?.assists ?? 0) + (player.stats?.assists ?? 0)}`],
                             ['Avg Rating', player.stats?.avgRating || '—'],
-                            ['Cards', `${player.stats?.yellowCards ?? 0}🟨 ${player.stats?.redCards ?? 0}🟥`]
+                            ['Cards', <span key="cards" style={{ display: 'inline-flex', gap: '10px' }}>
+                                <span style={{ color: 'var(--warn)' }}>{player.stats?.yellowCards ?? 0} YC</span>
+                                <span style={{ color: 'var(--down)' }}>{player.stats?.redCards ?? 0} RC</span>
+                            </span>]
                         ].map(([label, value]) => (
                             <div key={label} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', padding: '2px 0' }}>
                                 <span style={{ color: 'var(--text-secondary)' }}>{label}</span>

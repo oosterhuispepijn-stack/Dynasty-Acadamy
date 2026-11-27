@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
+import Icon, { MatchEvent } from './Icon';
 import { getDateForWeekAndDay } from '../logic/dateUtils';
+import Face from './Face';
 
 const StatBar = ({ label, home, away, suffix = '' }) => {
     const total = home + away || 1;
@@ -18,7 +20,7 @@ const StatBar = ({ label, home, away, suffix = '' }) => {
     );
 };
 
-const EVENT_ICONS = { goal: '⚽', 'yellow-card': '🟨', 'red-card': '🟥', injury: '🤕', chance: '💥' };
+
 
 const Matchday = ({ club, nextMatch, week, day, schedule, onPlayMatch, autoAdvance, lastReport }) => {
     const [message, setMessage] = useState('');
@@ -85,7 +87,7 @@ const Matchday = ({ club, nextMatch, week, day, schedule, onPlayMatch, autoAdvan
                             {report.events.map((event, i) => (
                                 <div key={i} style={{ display: 'flex', gap: '12px', marginBottom: '10px', fontSize: '0.85rem' }}>
                                     <span style={{ minWidth: '38px', fontWeight: 800, color: 'var(--text-secondary)' }}>{event.minute}'</span>
-                                    <span>{EVENT_ICONS[event.type] || '•'}</span>
+                                    <span><MatchEvent type={event.type} /></span>
                                     <span style={{ color: event.team === 'home' ? 'var(--accent-color)' : 'var(--text-color)' }}>{event.text}</span>
                                 </div>
                             ))}
@@ -119,7 +121,7 @@ const Matchday = ({ club, nextMatch, week, day, schedule, onPlayMatch, autoAdvan
                         </div>
 
                         {report.bestPlayer && (
-                            <p style={{ marginTop: '20px', fontWeight: 700 }}>⭐ Man of the match: {report.bestPlayer.name} ({report.bestPlayer.rating})</p>
+                            <p style={{ marginTop: '20px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'center' }}><Icon name="star" size={15} style={{ color: 'var(--tier-good)' }} /> Man of the match: <Face seed={`${report.bestPlayer.id}-${report.bestPlayer.name}`} age={report.bestPlayer.age} size={24} title={report.bestPlayer.name} /> {report.bestPlayer.name} ({report.bestPlayer.rating})</p>
                         )}
                     </div>
                 </div>

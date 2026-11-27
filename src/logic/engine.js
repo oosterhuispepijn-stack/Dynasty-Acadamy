@@ -12,7 +12,9 @@ import { createYouthSeason, playYouthRound, playYouthCups, computeYouthAwards } 
 import { computeWeeklyFinances, settleBalance, generateSponsorOffers, boardConfidenceDelta } from './economy';
 import { generateStaffMarket, developStaff, hasStaff, migrateStaffMember, staffTraitBonus } from './staff';
 import { generateIncomingOffers, generateAgentOffer, processSellOnClauses } from './transfers';
-import { progressRecruitmentBattles, processPoachingThreats, maybeSelfApplication } from './recruitment';
+import { progressRecruitmentBattles, processPoachingThreats, maybeSelfApplication, accrueHomegrownAttachment } from './recruitment';
+import { resolvePromises, normalizePromise, createPromise } from './promises';
+import { tickScoutMissions, resolveScoutMission } from './scoutingMissions';
 import {
     makeInboxItem, maybeGeneratePrivateLifeEvent, resolvePrivateLifeAction,
     maybeGenerateStoryEvent, applyStoryEffect, goldenGenerationNews, generatePressConference, resolvePressAction
@@ -53,6 +55,7 @@ export function createWorld(clubName, { tier = 2, difficulty = 'academy-director
         qualifiedFor: null,
         youth: createYouthSeason(clubName, academyRegion, playerClubId),
         recruitmentTargets: [],
+        scoutMissions: [],
         staffMarket: generateStaffMarket(),
         inbox: [makeInboxItem(1, 1, 'board', 'Welcome to the club', 'The board expects steady progress and a thriving academy. Good luck.')],
         incomingOffers: [],
@@ -116,6 +119,13 @@ export function migrateGameState(club, world, saveData = {}) {
     migratedClub.facilities = { ...defaultFacilities(), ...(migratedClub.facilities || {}) };
     migratedClub.staff = migratedClub.staff || {};
     migratedClub.stadium = { ...defaultStadium(), ...(migratedClub.stadium || {}) };
+    // v5: normalize academy/senior promises to the (season, week) deadline shape,
+    // anchoring legacy `deadlineSeasonWeek` promises to the current season.
+    const normalizePlayerPromises = (p) => (p.promises && p.promises.length
+        ? { ...p, promises: p.promises.map(pr => normalizePromise(pr, { currentSeason: saveData.season || 1 })) }
+        : p);
+    migratedClub.squad = migratedClub.squad.map(normalizePlayerPromises);
+    migratedClub.academy = migratedClub.academy.map(normalizePlayerPromises);
     migratedClub.tactics = {
         formation: '4-3-3', style: 'possession', pressingHeight: 50, teamWidth: 50,
         tempo: sourceClub.dna?.attackingStyle ?? 50, passRisk: 50, defensiveLine: 50,
@@ -157,6 +167,7 @@ export function migrateGameState(club, world, saveData = {}) {
         player: migratePlayer(target?.player)
     })).filter(target => target.player);
     migratedWorld.staffMarket = (migratedWorld.staffMarket || []).map(migrateStaffMember);
+    migratedWorld.scoutMissions = Array.isArray(migratedWorld.scoutMissions) ? migratedWorld.scoutMissions : [];
     migratedWorld.inbox = Array.isArray(migratedWorld.inbox)
         ? migratedWorld.inbox.map(item => ({ read: false, resolved: false, ...item }))
         : [];
@@ -410,6 +421,13 @@ export function processWeeklyTick({ club, world, week, season, playerIdCounter, 
     });
     if (youthCupsResult.prestigeGain) nextClub.prestige = clamp((nextClub.prestige || 0) + youthCupsResult.prestigeGain, 0, 100);
 
+    // 3b. Homegrown attachment drifts on its own, then promises keep/break.
+    nextClub.academy = accrueHomegrownAttachment(nextClub.academy);
+    const promiseTick = resolvePromises({ club: nextClub, season, week });
+    nextClub = promiseTick.club;
+    promiseTick.inbox.forEach(item => inbox.push(item));
+    promiseTick.alerts.forEach(text => report.alerts.push(text));
+
     // 4. Rival poaching pressure on the academy.
     const poaching = processPoachingThreats(nextClub.academy, nextClub, { poachingMultiplier: difficultyPoachingMultiplier(config) });
     nextClub.academy = poaching.academy;
@@ -428,6 +446,20 @@ export function processWeeklyTick({ club, world, week, season, playerIdCounter, 
         report.alerts.push(alert.text);
         inbox.push(makeInboxItem(week, season, 'poaching', 'Recruitment update', alert.text));
     });
+
+    // 5b. Overseas scouting missions tick down; completed ones file a report.
+    const scoutMissionReports = [];
+    if ((nextWorld.scoutMissions || []).length) {
+        const { active, due } = tickScoutMissions(nextWorld.scoutMissions);
+        due.forEach(mission => {
+            const resolved = resolveScoutMission(mission, { idCounter, club: nextClub });
+            idCounter = resolved.nextId;
+            scoutMissionReports.push(...resolved.reports);
+            report.alerts.push(`Scouting report in from ${resolved.countryName}.`);
+            inbox.push(makeInboxItem(week, season, 'scouting', `Scouting report: ${resolved.countryName}`, resolved.summary));
+        });
+        nextWorld.scoutMissions = active;
+    }
 
     // 6. Life events, story engine, press conferences.
     const lifeEvent = maybeGeneratePrivateLifeEvent(nextClub.academy, week, season);
@@ -621,7 +653,7 @@ export function processWeeklyTick({ club, world, week, season, playerIdCounter, 
     nextWorld.inbox = [...inbox, ...(nextWorld.inbox || [])].slice(0, 120);
     nextWorld.weeklyReport = report;
 
-    return { club: nextClub, world: nextWorld, playerIdCounter: idCounter };
+    return { club: nextClub, world: nextWorld, playerIdCounter: idCounter, scoutMissionReports };
 }
 
 // Season rollover: final table, promotion/relegation, awards, intake, contracts, aging.
@@ -693,6 +725,14 @@ export function processSeasonEnd({ club, world, season, schedule, playerIdCounte
         });
         inbox.push(makeInboxItem(34, season, 'award', 'Youth awards night', Object.entries(awards).filter(([, n]) => n).map(([a, n]) => `${a}: ${n}`).join(' • ')));
     }
+
+    // Resolve any promises still outstanding at the rollover, before aging
+    // wipes this season's appearance counts.
+    const promiseRollover = resolvePromises({ club: nextClub, season, week: 34, atSeasonEnd: true });
+    nextClub = promiseRollover.club;
+    promiseRollover.inbox.forEach(item => inbox.push(item));
+    promiseRollover.resolved.forEach(r => summary.events.push(
+        r.kept ? `✅ Kept your promise to ${r.name}.` : `💔 Broke your promise to ${r.name}.`));
 
     // Aging, contracts, morale reset bits.
     const expiries = [];
@@ -858,7 +898,7 @@ export function applyInboxAction(club, world, item, actionId) {
             if (effect.fitness) updated.fitness = clamp((updated.fitness ?? 100) + scaled(effect.fitness), 20, 100);
             if (effect.potential) updated.dynamicPotential = clamp((updated.dynamicPotential ?? updated.potential) + effect.potential, updated.skill, 99);
             if (effect.professionalism) updated.personality = { ...updated.personality, professionalism: clamp((updated.personality?.professionalism ?? 10) + effect.professionalism, 1, 20) };
-            if (effect.promise) updated.promises = [...(updated.promises || []), { type: 'more-opportunities', madeWeek: item.week, kept: null }];
+            if (effect.promise) updated.promises = [...(updated.promises || []), createPromise('more-opportunities', { season: item.season, week: item.week, player: updated })];
             if (effect.skipTraining) updated.skipTrainingWeeks = Math.max(updated.skipTrainingWeeks || 0, 1);
             if (effect.injuryRisk) updated.injuryRiskWeeks = Math.max(updated.injuryRiskWeeks || 0, 2);
             return updated;

@@ -1,6 +1,6 @@
 import { migrateGameState } from './engine';
 
-export const SAVE_SCHEMA_VERSION = 4;
+export const SAVE_SCHEMA_VERSION = 5;
 export const PLAYER_CLUB_ID = 'player-club';
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);

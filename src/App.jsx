@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Sidebar from './components/Sidebar';
+import Icon from './components/Icon';
 import Dashboard from './components/Dashboard';
 import Squad from './components/Squad';
 import Academy from './components/Academy';
@@ -30,12 +31,13 @@ import { MatchEngine } from './logic/match';
 import { createWorld, processWeeklyTick, processSeasonEnd, applyInboxAction, difficultyConfig } from './logic/engine';
 import { teamsForTier, cupRoundThisWeek, playerCupTie } from './logic/league';
 import { applyLeagueResult, applyCupResult, getDueUnplayedFixture } from './logic/matchFlow';
-import { LEAGUE_TIERS, ACADEMY_LEVELS, DIFFICULTIES, DNA_TYPES, DEFAULT_TACTICS, PLAYING_STYLES, FORMATIONS, defaultYouthTactics, defaultFacilities as createDefaultFacilities } from './logic/constants';
+import { LEAGUE_TIERS, ACADEMY_LEVELS, DIFFICULTIES, DNA_TYPES, DEFAULT_TACTICS, PLAYING_STYLES, FORMATIONS, defaultYouthTactics, defaultFacilities as createDefaultFacilities, money } from './logic/constants';
 import { evaluateBid, playerAcceptsMove, evaluateContractOffer, canLoanOut, loanDestination, isTransferWindowOpen, settlingInMorale, computeSaleValuation, createSellOnClause } from './logic/transfers';
-import { createRecruitmentTarget, applyRecruitAction, applyProtectionAction, canRecruitExternally } from './logic/recruitment';
+import { createRecruitmentTarget, applyRecruitAction, applyProtectionAction, canRecruitExternally, wonderkidSlots, wonderkidCount } from './logic/recruitment';
 import { computeWeeklyFinances, stadiumExpansionCost, stadiumExpansionSeats } from './logic/economy';
 import { scoutRevealLevel, hasStaff } from './logic/staff';
 import { progressScouting } from './logic/scouting';
+import { createScoutMission, scoutCountryName, MIN_SCOUT_BUDGET } from './logic/scoutingMissions';
 import { lineupSize, remapLineupForFormation } from './logic/lineup';
 import { previewYouthFixture, splitAcademyByAgeGroup } from './logic/youth';
 import { getDateForWeekAndDay } from './logic/dateUtils';
@@ -235,6 +237,7 @@ function App() {
   const [transferMessage, setTransferMessage] = useState('');
   const [contractMessage, setContractMessage] = useState('');
   const [recruitMessage, setRecruitMessage] = useState('');
+  const [scoutMissionMessage, setScoutMissionMessage] = useState('');
   const [settings, setSettings] = useState({
     ...createDefaultSettings()
   });
@@ -727,7 +730,8 @@ function App() {
     // Scouting accuracy is purely time-based - another week watched is
     // another week sharper, at no cost.
     const scoutingProgress = scoutingProgressPerWeek(nextClub);
-    setScoutReports(prev => progressScouting(prev, scoutingProgress));
+    const missionReports = tick.scoutMissionReports || [];
+    setScoutReports(prev => [...progressScouting(prev, scoutingProgress), ...missionReports].slice(-MAX_TRACKED_SCOUT_REPORTS));
     setTransferTargets(prev => progressScouting(prev, scoutingProgress));
   }, [club, world, week, season, playerIdCounter, settings, schedule, generateSchedule]);
 
@@ -1021,6 +1025,24 @@ function App() {
     setScoutReports(prev => [...prev, ...newReports]);
   };
 
+  // Dispatch an overseas scouting mission: pay a budget now, get a report of
+  // prospects at the chosen positions four weeks later (see processWeeklyTick).
+  const startScoutMission = ({ country, budget, positions: brief }) => {
+    const amount = Math.round(Number(budget) || 0);
+    if (amount < MIN_SCOUT_BUDGET) {
+      setScoutMissionMessage(`Minimum scouting budget is ${money(MIN_SCOUT_BUDGET)}.`);
+      return;
+    }
+    if (club.balance < amount) {
+      setScoutMissionMessage('Not enough funds for that scouting budget.');
+      return;
+    }
+    const mission = createScoutMission({ country, budget: amount, positions: brief, week, season });
+    setClub(prev => ({ ...prev, balance: prev.balance - amount }));
+    setWorld(prev => ({ ...prev, scoutMissions: [...(prev.scoutMissions || []), mission] }));
+    setScoutMissionMessage(`Scouts dispatched to ${scoutCountryName(country)} with a ${money(amount)} budget — report due in 4 weeks.`);
+  };
+
   // Removes a player from consideration entirely - "say no" - independent of
   // the academy poaching system, which tracks its own separate target list.
   const dismissScoutedPlayer = (playerId) => {
@@ -1201,7 +1223,7 @@ function App() {
     const destination = loanDestination(world);
     setClub(prev => ({
       ...prev,
-      academy: prev.academy.map(p => p.id === playerId ? { ...p, loanedTo: destination } : p)
+      academy: prev.academy.map(p => p.id === playerId ? { ...p, loanedTo: destination, hasBeenLoaned: true } : p)
     }));
     setTransferMessage(`${player.name} joins ${destination} on loan until the end of the season (+40% development).`);
   };
@@ -1295,8 +1317,10 @@ function App() {
     const outcome = applyProtectionAction(player, actionId, {
       hasMentor,
       week,
+      season,
       mentorId: 'club-mentor',
-      mentorMultiplier: mentorActionMultiplier(club)
+      mentorMultiplier: mentorActionMultiplier(club),
+      wonderkidSlotsAvailable: wonderkidSlots(club) - wonderkidCount(club.academy)
     });
     if (!outcome.success) {
       setRecruitMessage(outcome.message);
@@ -1513,7 +1537,7 @@ function App() {
           <h1>Dynasty Academy Manager</h1>
           <div className="home-title-divider">
             <span className="divider-line"></span>
-            <span className="divider-ball">⚽</span>
+            <span className="divider-ball">●</span>
             <span className="divider-line"></span>
           </div>
         </div>
@@ -1707,12 +1731,13 @@ function App() {
       <main id="main-content" className={settings.compactTables ? 'compact-tables' : ''}>
         <div className="mobile-header-bar">
           <button
-            style={{ background: 'transparent', border: '1px solid rgba(255,255,255,0.2)', color: 'white', padding: '6px 12px', borderRadius: '8px', cursor: 'pointer', fontSize: '1.1rem' }}
+            className="text-button"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '7px 12px' }}
             onClick={() => setMobileSidebarOpen(prev => !prev)}
           >
-            ☰ Menu
+            <Icon name="menu" size={16} /> Menu
           </button>
-          <span style={{ fontWeight: 800, fontSize: '0.9rem', color: 'var(--accent-color)' }}>{club.name}</span>
+          <span style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '0.95rem', color: 'var(--paper)' }}>{club.name}</span>
         </div>
 
         <header className="topbar">
@@ -1771,7 +1796,7 @@ function App() {
         )}
         {view === 'league' && <League schedule={schedule} clubName={club.name} currentWeek={week} leagueName={LEAGUE_TIERS[world.playerTier - 1].name} />}
         {view === 'competitions' && <Competitions world={world} clubName={club.name} />}
-        {view === 'scouting' && <Scouting reports={scoutReports} onGenerateReports={generateScoutReports} onShortlist={addScoutTarget} onDismiss={dismissScoutedPlayer} transferTargets={transferTargets} recruitmentTargets={world.recruitmentTargets || []} staffRevealLevel={scoutRevealLevel(club)} onPlayerClick={setSelectedPlayer} />}
+        {view === 'scouting' && <Scouting reports={scoutReports} onGenerateReports={generateScoutReports} onShortlist={addScoutTarget} onDismiss={dismissScoutedPlayer} transferTargets={transferTargets} recruitmentTargets={world.recruitmentTargets || []} staffRevealLevel={scoutRevealLevel(club)} onPlayerClick={setSelectedPlayer} missions={world.scoutMissions || []} onStartMission={startScoutMission} missionMessage={scoutMissionMessage} balance={club.balance} />}
         {view === 'shortlist' && <Shortlist targets={transferTargets} balance={club.balance} week={week} onBid={bidOnTarget} onDismiss={dismissScoutedPlayer} staffRevealLevel={scoutRevealLevel(club)} onPlayerClick={setSelectedPlayer} />}
         {view === 'tactics' && <Tactics club={club} dna={club.dna} squad={club.squad} tactics={club.tactics || DEFAULT_TACTICS} opponent={upcomingOpponentClub} onChange={updateTactics} onDnaChange={updateDna} allowDnaManagement={hasDynastyScope(club.gameMode)} onPlayerClick={setSelectedPlayer} />}
         {view === 'training' && (
@@ -1842,7 +1867,7 @@ function App() {
             disabled={compareIds.length < 2}
             onClick={() => setShowCompareModal(true)}
           >
-            📊 Compare ({compareIds.length})
+            Compare ({compareIds.length})
           </button>
           <button className="compare-bar-btn secondary" onClick={clearCompareSelection}>Clear</button>
         </div>

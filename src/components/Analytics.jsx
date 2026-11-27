@@ -1,5 +1,6 @@
 import React from 'react';
 import { money } from '../logic/constants';
+import Face from './Face';
 
 const ReportList = ({ title, items, empty }) => (
     <div className="card">
@@ -37,14 +38,14 @@ const Analytics = ({ club, schedule, weeklyWageBill, report, onPlayerClick }) =>
                 <>
                     <h3 style={{ marginBottom: '16px' }}>Weekly Report — Season {report.season}, Week {report.week}</h3>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px', marginBottom: '32px' }}>
-                        <ReportList title="📈 Development" items={report.development} empty="No attribute gains this week." />
-                        <ReportList title="⚽ Youth Matches" items={report.youth} empty="No youth fixtures this week." />
-                        <ReportList title="💸 Transfer Activity" items={report.transfers} empty="No transfer movement." />
-                        <ReportList title="🤕 Injury Report" items={report.injuries} empty="Fully fit squad." />
-                        <ReportList title="🚨 Alerts" items={report.alerts} empty="No recruitment or poaching alerts." />
+                        <ReportList title="Development" items={report.development} empty="No attribute gains this week." />
+                        <ReportList title="Youth Matches" items={report.youth} empty="No youth fixtures this week." />
+                        <ReportList title="Transfer Activity" items={report.transfers} empty="No transfer movement." />
+                        <ReportList title="Injury Report" items={report.injuries} empty="Fully fit squad." />
+                        <ReportList title="Alerts" items={report.alerts} empty="No recruitment or poaching alerts." />
                         {report.finance && (
                             <div className="card">
-                                <h3>💰 Finance Summary</h3>
+                                <h3>Finance Summary</h3>
                                 <div className="control-row"><span>Income</span><strong style={{ color: 'var(--success-color)' }}>+{money(report.finance.income.total)}</strong></div>
                                 <div className="control-row"><span>Expenses</span><strong style={{ color: 'var(--danger-color)' }}>-{money(report.finance.expenses.total)}</strong></div>
                                 {report.finance.extraIncome > 0 && <div className="control-row"><span>Prizes & compensation</span><strong style={{ color: 'var(--success-color)' }}>+{money(report.finance.extraIncome)}</strong></div>}
@@ -66,7 +67,7 @@ const Analytics = ({ club, schedule, weeklyWageBill, report, onPlayerClick }) =>
                     <h3>Top Potential Prospects</h3>
                     {[...club.academy].sort((a, b) => (b.dynamicPotential || b.potential) - (a.dynamicPotential || a.potential)).slice(0, 5).map(player => (
                         <div key={player.id} className="progress-item" style={{ cursor: 'pointer' }} onClick={() => onPlayerClick?.(player)}>
-                            <div className="progress-label"><span>{player.name}</span><span>{player.dynamicPotential || player.potential}</span></div>
+                            <div className="progress-label"><span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><Face seed={`${player.id}-${player.name}`} age={player.age} size={22} title={player.name} />{player.name}</span><span>{player.dynamicPotential || player.potential}</span></div>
                             <div className="progress-bar"><div className="progress-fill" style={{ width: `${player.dynamicPotential || player.potential}%` }}></div></div>
                         </div>
                     ))}
@@ -75,7 +76,7 @@ const Analytics = ({ club, schedule, weeklyWageBill, report, onPlayerClick }) =>
                     <h3>Development Trends (last youth ratings)</h3>
                     {club.academy.filter(p => (p.development?.trend || []).length > 0).slice(0, 5).map(p => (
                         <div key={p.id} className="control-row" style={{ cursor: 'pointer' }} onClick={() => onPlayerClick?.(p)}>
-                            <span>{p.name}</span>
+                            <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><Face seed={`${p.id}-${p.name}`} age={p.age} size={24} title={p.name} />{p.name}</span>
                             <strong style={{ letterSpacing: '2px', fontSize: '0.8rem' }}>{(p.development.trend || []).slice(-6).join(' · ')}</strong>
                         </div>
                     ))}

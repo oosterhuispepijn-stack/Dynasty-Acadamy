@@ -1,5 +1,6 @@
 import React from 'react';
 import { POSITION_LABELS, positionFitScore } from '../logic/player';
+import Face from './Face';
 
 const ROLE_LABEL = POSITION_LABELS;
 
@@ -50,10 +51,10 @@ const LineupPickerModal = ({ squad, role, lineupIds, currentPlayerId, onSelect, 
                         const isSuspended = player.suspension > 0;
                         const isLoaned = !!player.loanedTo;
                         const unavailableText = isInjured
-                            ? `🤕 ${player.injury.type} (${player.injury.weeksOut}w)`
+                            ? `${player.injury.type} (${player.injury.weeksOut}w)`
                             : isSuspended
-                                ? `🟥 Suspended (${player.suspension}w)`
-                                : isLoaned ? '📤 On loan' : null;
+                                ? `Suspended (${player.suspension}w)`
+                                : isLoaned ? 'On loan' : null;
                         return (
                             <button
                                 key={player.id}
@@ -65,10 +66,13 @@ const LineupPickerModal = ({ squad, role, lineupIds, currentPlayerId, onSelect, 
                                     color: 'var(--text-color)'
                                 }}
                             >
-                                <span>
-                                    <strong>{player.name}</strong>
-                                    <span style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', marginLeft: '8px' }}>
-                                        {player.position}{fitText}
+                                <span style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                    <Face seed={`${player.id}-${player.name}`} age={player.age} size={28} title={player.name} />
+                                    <span>
+                                        <strong>{player.name}</strong>
+                                        <span style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', marginLeft: '8px' }}>
+                                            {player.position}{fitText}
+                                        </span>
                                     </span>
                                 </span>
                                 <span style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.7rem' }}>
