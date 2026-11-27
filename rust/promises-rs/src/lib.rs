@@ -180,7 +180,7 @@ static S_PROMISE_LABEL_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "promiseLabelWire")]
 pub fn promise_label_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let r#type: serde_json::Value = wire::read_value(r, &S_PROMISE_LABEL_0)?;
+        let r#type: Value = wire::read_value(r, &S_PROMISE_LABEL_0)?;
         let out = &port::promise_label(r#type)?;
         wire::write_value(w, out, &S_PROMISE_LABEL_OUT)?;
         Ok(())
@@ -194,8 +194,8 @@ static S_NORMALIZE_PROMISE_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "normalizePromiseWire")]
 pub fn normalize_promise_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let promise: serde_json::Value = wire::read_value(r, &S_NORMALIZE_PROMISE_0)?;
-        let arg1: Option<serde_json::Value> = wire::read_dyn_opt(r)?;
+        let promise: Value = wire::read_value(r, &S_NORMALIZE_PROMISE_0)?;
+        let arg1: Option<Value> = wire::read_dyn_opt(r)?;
         let out = &port::normalize_promise(promise, arg1)?;
         wire::write_value(w, out, &S_NORMALIZE_PROMISE_OUT)?;
         Ok(())
@@ -209,8 +209,8 @@ static S_CREATE_PROMISE_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "createPromiseWire")]
 pub fn create_promise_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let r#type: serde_json::Value = wire::read_value(r, &S_CREATE_PROMISE_0)?;
-        let arg1: Option<serde_json::Value> = wire::read_dyn_opt(r)?;
+        let r#type: Value = wire::read_value(r, &S_CREATE_PROMISE_0)?;
+        let arg1: Option<Value> = wire::read_dyn_opt(r)?;
         let out = &port::create_promise(r#type, arg1)?;
         wire::write_value(w, out, &S_CREATE_PROMISE_OUT)?;
         Ok(())
@@ -224,7 +224,7 @@ static S_RESOLVE_PROMISES_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "resolvePromisesWire")]
 pub fn resolve_promises_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let arg0: serde_json::Value = wire::read_value(r, &S_RESOLVE_PROMISES_0)?;
+        let arg0: Value = wire::read_value(r, &S_RESOLVE_PROMISES_0)?;
         let out = &port::resolve_promises(arg0)?;
         wire::write_value(w, out, &S_RESOLVE_PROMISES_OUT)?;
         Ok(())
@@ -238,7 +238,7 @@ static S_ACTIVE_PROMISES_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "activePromisesWire")]
 pub fn active_promises_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let player: serde_json::Value = wire::read_value(r, &S_ACTIVE_PROMISES_0)?;
+        let player: Value = wire::read_value(r, &S_ACTIVE_PROMISES_0)?;
         let out = &port::active_promises(player)?;
         wire::write_value(w, out, &S_ACTIVE_PROMISES_OUT)?;
         Ok(())

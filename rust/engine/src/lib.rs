@@ -39,3 +39,5 @@ pub mod legacy;
 pub mod staff;
 #[path = "../../playerdisplay-rs/src/port.rs"]
 pub mod player_display;
+#[path = "../../promises-rs/src/port.rs"]
+pub mod promises;
