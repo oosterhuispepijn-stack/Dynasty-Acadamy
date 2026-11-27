@@ -29,3 +29,5 @@ pub mod scouting;
 pub mod difficulty;
 #[path = "../../economy-rs/src/port.rs"]
 pub mod economy;
+#[path = "../../player-rs/src/port.rs"]
+pub mod player;

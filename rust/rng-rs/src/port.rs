@@ -11,10 +11,30 @@ mod pinned;
 
 use serde_json::Value;
 use std::cell::Cell;
+use std::sync::OnceLock;
 
 thread_local! {
     /// `None` until seeded: draws then come from `pinned::random()`, like `Math.random()`.
     static STATE: Cell<Option<u32>> = const { Cell::new(None) };
+    /// The platform generator (`Math.random`) outside recordings: mulberry32 from a clock seed.
+    static PLATFORM: Cell<Option<u32>> = const { Cell::new(None) };
+}
+
+/// `Math.random()`. Recordings pin it (`RUST_ANYTHING_SEED`, checked once); otherwise the same
+/// clock-seeded mulberry32 `pinned.rs` runs, without reading the environment on every draw.
+fn platform_random() -> f64 {
+    static PINNED: OnceLock<bool> = OnceLock::new();
+    if *PINNED.get_or_init(|| std::env::var_os("RUST_ANYTHING_SEED").is_some()) {
+        return pinned::random();
+    }
+    PLATFORM.with(|cell| {
+        let mut state = cell
+            .get()
+            .unwrap_or_else(|| (pinned::now_ms().to_bits() as u32) ^ 0x9E37_79B9);
+        let r = mulberry32_next(&mut state);
+        cell.set(Some(state));
+        r
+    })
 }
 
 /// One mulberry32 step on `state`, as `src/logic/rng.js` writes it with `|0` and `Math.imul`.
@@ -53,7 +73,7 @@ fn draw() -> f64 {
             cell.set(Some(state));
             r
         }
-        None => pinned::random(),
+        None => platform_random(),
     })
 }
 
@@ -121,7 +141,7 @@ pub mod native {
     }
     /// `Math.random()` outside `rng.js`: while unseeded, the same stream `rand()` reads.
     pub fn math_random() -> f64 {
-        super::pinned::random()
+        super::platform_random()
     }
     /// `randInt(min, max)`.
     pub fn rand_int(min: f64, max: f64) -> f64 {

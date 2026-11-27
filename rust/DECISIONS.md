@@ -144,3 +144,23 @@ the original keeps (the RNG, id counters) exists once in the engine, as in the J
 `Math.random` outside `rng.js` (promises.js, scoutingMissions.js) draws from `engine::rng`'s
 stream, which is the same stream as unseeded `rand()`, as in JS. Adding a unit means adding its
 line to `rust/engine/src/lib.rs`.
+
+## ADR-016: Faithful first, typed data model for speed after the lift
+Status: accepted (2026-11-28)
+Context: Measured on `player` (20 000 seeded `generateRandomPlayer`, release build, same
+results as JS: average skill 64.5 in both): the faithful port, which keeps players as
+`serde_json::Value` maps like the original's objects, runs 20.5 µs per player natively against
+10.8 µs in V8. Through the per-unit napi bridge every function is slower still (50x geometric
+mean), so no unit is switched on in the JS app one by one. The skill requires a faithful
+translation that passes `replay` before any idiomatic rewrite.
+Decision: Port every unit faithfully on `Value` (proved by the recorded cases), lift to the pure
+Rust app, then make it fast in the reshape pass: typed structs for the hot data (player,
+attributes, match state) with serde at the edges (saves keep their key order through field
+order; unknown keys from old saves in a flattened map), checked against the same cases.
+Cheap wins that keep behaviour go in now (`rng` checks the pinning environment once;
+`weightsForPosition` is cached per position).
+Consequences: Until the reshape pass the Rust engine is not faster than V8. Speed is reported
+at each checkpoint, never assumed. Also: the generated `Player` class wrapper needs
+`dead_code = "allow"` in `player-rs` (rust-anything generator).
+Note for the lift: `std::time::SystemTime` panics on `wasm32-unknown-unknown`; the clock seed
+and `Date.now()` must come from `js_sys::Date::now()` there.

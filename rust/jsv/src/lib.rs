@@ -152,8 +152,11 @@ pub fn number(n: f64) -> Value {
     }
 }
 
-/// `{ ...v }`: a shallow copy of an object (empty for anything else).
+/// `{ ...v }`: a shallow copy of an object (empty for `undefined`, `null` and non-objects).
 pub fn spread(v: &Value) -> Map<String, Value> {
+    if is_undefined(v) {
+        return Map::new();
+    }
     v.as_object().cloned().unwrap_or_default()
 }
 
@@ -193,6 +196,12 @@ mod tests {
         assert_eq!(or(&json!(0), 50.0), 50.0);
         assert_eq!(nn(&json!(0), 50.0), 0.0);
         assert_eq!(nn(get(&json!({}), "x"), 7.0), 7.0);
+    }
+
+    #[test]
+    fn spreading_undefined_gives_nothing() {
+        assert!(spread(&undefined()).is_empty());
+        assert_eq!(spread(&json!({ "a": 1 })).len(), 1);
     }
 
     #[test]
