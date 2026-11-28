@@ -274,6 +274,16 @@ const GENERIC_STORIES: [&str; 7] = [
 pub mod native {
     use super::*;
 
+    /// `isGoalkeeper`.
+    pub fn is_goalkeeper(position: &Value) -> bool {
+        normalize(position) == "GK"
+    }
+
+    /// `isDefender`.
+    pub fn is_defender(position: &Value) -> bool {
+        ["RB", "CB", "LB", "RWB", "LWB"].contains(&normalize(position))
+    }
+
     /// `migratePlayer`: old saves upgraded to the full model.
     pub fn migrate(player: &Value) -> Value {
         super::migrate_player_impl(player.clone()).unwrap_or_else(|_| player.clone())

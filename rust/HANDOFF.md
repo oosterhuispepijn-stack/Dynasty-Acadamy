@@ -1,12 +1,17 @@
 # Handoff
 
-Where the port stands: 17 of 26 engine units pass `gate` (waves 0-2, including the match
-engine through its shim, ADR-017), on shared JS values (ADR-019) with a typed live match
-engine (ADR-020); see [MAP.md](MAP.md). The UI has not started.
+Where the port stands: all 26 engine units pass `gate` (waves 0-7), on shared JS values
+(ADR-019) with a typed live match engine (ADR-020); see [MAP.md](MAP.md). The whole engine
+builds as one crate, `rust/engine`; `engine::game`, `engine::save_compatibility` and
+`engine::match_flow` are the entry points the UI calls. The UI has not started.
 
-Next: wave 3. `clubSystems`, `transfers`, `objectives` and `lineup` are bridged and recorded
-(`rust/<unit>-rs`); `league` is bridged, but its recording was stopped by Claude Code when
-the machine ran low on memory: re-run `rust/record-unit.sh rust/league-rs` when memory allows.
+Next: the Dioxus UI (ADR-008, ADR-011) in a new crate that depends on `rust/engine`, built
+for wasm32 (read the clock through `js_sys::Date::now`, since `SystemTime` panics there),
+proved by the e2e suite plus screenshots against the React app. Then the unslop pass
+(ADR-012), then hand the branch to the user before React is replaced.
+
+Recordings are not committed (ADR-021): re-record a unit before re-gating it. matchFlow's
+inputs come from `rust/tools/gen-matchflow-inputs.mjs` (App.jsx calls it, not the workload).
 
 How a unit is done (ADR-009, ADR-013..020):
 

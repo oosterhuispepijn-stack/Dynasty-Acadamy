@@ -63,3 +63,5 @@ pub mod youth;
 pub mod game;
 #[path = "../../savecompatibility-rs/src/port.rs"]
 pub mod save_compatibility;
+#[path = "../../matchflow-rs/src/port.rs"]
+pub mod match_flow;
