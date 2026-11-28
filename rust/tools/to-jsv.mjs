@@ -31,7 +31,10 @@ const lines = s.split('\n');
 const out = [];
 for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    const isBridged = /^pub fn \w+/.test(line) && /^\/\/\/ Port of/.test(lines[i - 1] || '');
+    // The "Port of" line may start a doc comment of several lines.
+    let d = i - 1;
+    while (d > 0 && /^\/\/\//.test(lines[d - 1] || '') && !/^\/\/\/ Port of/.test(lines[d] || '')) d--;
+    const isBridged = /^pub fn \w+/.test(line) && /^\/\/\/ Port of/.test(lines[d] || '');
     if (!isBridged) { out.push(line); continue; }
     // Gather the signature up to the opening brace.
     let sig = line, j = i;

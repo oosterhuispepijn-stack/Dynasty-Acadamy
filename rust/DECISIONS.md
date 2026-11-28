@@ -236,3 +236,15 @@ deterministically (seeded inputs, pinned clock and random numbers), and `gate` c
 recording's hash against `recorded-from.json`. Hand-written `inputs/extra.jsonl` stays committed.
 Also: build output of hand-made crates (`rust/engine`, `rust/jsv`) is ignored; both were
 dropped from this branch's (unpushed) history.
+
+## ADR-022: Capped recordings; team-name collation
+Status: accepted (2026-11-28)
+Context: Units that take whole worlds recorded hundreds of MB and ran the machine out of memory
+(`league`).
+Decision: `rust/record-unit.sh` keeps at most `CAP` (default 150; `league` used 100) captured
+calls per function, spread evenly over the run (`rust/tools/cap-inputs.mjs`), before
+re-executing them. Hand-written edge cases (`inputs/extra.jsonl`) cover what the cap drops.
+`sortTable`'s `localeCompare` tie-break is ported as ICU root collation restricted to the ASCII
+team names the game uses (whitespace < punctuation < digits < letters, case-insensitive, lower
+case first on ties).
+Consequences: `league` recorded 1174 cases in 200 MB with 6 GB still free.

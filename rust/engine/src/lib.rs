@@ -51,3 +51,5 @@ pub mod objectives;
 pub mod lineup;
 #[path = "../../transfers-rs/src/port.rs"]
 pub mod transfers;
+#[path = "../../league-rs/src/port.rs"]
+pub mod league;
