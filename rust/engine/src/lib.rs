@@ -61,3 +61,5 @@ pub mod recruitment;
 pub mod youth;
 #[path = "../../engine-rs/src/port.rs"]
 pub mod game;
+#[path = "../../savecompatibility-rs/src/port.rs"]
+pub mod save_compatibility;
