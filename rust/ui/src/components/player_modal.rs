@@ -403,7 +403,7 @@ pub fn PlayerModal() -> Element {
                             }
                         }
                         if broken > 0 {
-                            p { style: "margin-top: 4px; font-size: 0.68rem; color: var(--down);", "{broken} broken promise(s)" }
+                            p { style: "margin-top: 4px; font-size: 0.68rem; color: var(--down);", "{broken} broken promise{iff(broken == 1, \"\", \"s\")}" }
                         }
                     }
                     div {

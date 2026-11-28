@@ -180,7 +180,7 @@ pub fn Analytics() -> Element {
                         }
                     }
                     if injured > 0 {
-                        p { style: "margin-top: 16px; font-size: 0.8rem; color: var(--danger-color);", "{injured} player(s) currently injured." }
+                        p { style: "margin-top: 16px; font-size: 0.8rem; color: var(--danger-color);", "{injured} player{iff(injured == 1, \"\", \"s\")} currently injured" }
                     }
                 }
             }

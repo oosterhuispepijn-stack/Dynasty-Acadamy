@@ -113,6 +113,11 @@ fn StaffCard(staff: Value, action: Option<&'static str>, #[props(default)] muted
     .find(truthy)
     .map_or_else(|| "undefined".into(), |v| to_str(&v));
     let p = get(&s, "personality").clone();
+    let age_text = if get(&s, "age").is_number() {
+        format!(" · {}y", to_str(get(&s, "age")))
+    } else {
+        String::new()
+    };
     let kind = get(&p, "type");
     let kind = if truthy(kind) {
         to_str(kind)
@@ -135,7 +140,7 @@ fn StaffCard(staff: Value, action: Option<&'static str>, #[props(default)] muted
                     Face { seed: seed_of(&s), age: age_of(&s), size: 44.0, title: to_str(get(&s, "name")) }
                     div { style: "min-width: 0;",
                         h3 { style: "color: var(--text-color); font-size: 1rem; margin-bottom: 4px;", "{to_str(get(&s, \"name\"))}" }
-                        p { style: "margin: 0; color: var(--text-secondary); font-size: 0.78rem;", "{role_name} - {to_str(get(&s, \"age\"))}y - {js::money(num(get(&s, \"wage\")))}/w" }
+                        p { style: "margin: 0; color: var(--text-secondary); font-size: 0.78rem;", "{role_name}{age_text} · {js::money(num(get(&s, \"wage\")))}/w" }
                     }
                 }
                 div { style: "text-align: right;",
@@ -245,7 +250,7 @@ pub fn StaffScreen() -> Element {
     rsx! {
         div {
             h2 { style: "margin-bottom: 8px;", "Staff Market" }
-            p { style: "color: var(--text-secondary); margin-bottom: 24px;", "Staff now have role attributes, personality, ambition, loyalty, positive traits, and negative traits. Ratings are calculated from the attributes that matter most for their role." }
+            p { style: "color: var(--text-secondary); margin-bottom: 24px;", "The people who develop your players. Ratings weigh the attributes that matter most for each role, and fit shows how well they suit your club." }
             div { class: "grid-container", style: "margin-bottom: 32px;",
                 div { class: "card", h3 { "Best Coach" } p { class: "stat-value", "{ns(best_coach)}" } p { style: "color: var(--text-secondary); font-size: 0.75rem;", "Improves senior training and match preparation." } }
                 div { class: "card", h3 { "Best Youth Eye" } p { class: "stat-value", "{ns(best_eye)}" } p { style: "color: var(--text-secondary); font-size: 0.75rem;", "Affects intake quality, scouting reveals, and potential judgement." } }

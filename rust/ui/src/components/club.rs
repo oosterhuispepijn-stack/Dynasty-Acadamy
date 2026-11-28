@@ -96,7 +96,7 @@ pub fn Contracts() -> Element {
             h2 { style: "margin-bottom: 8px;", "Contracts" }
             p { style: "color: var(--text-secondary); margin-bottom: 16px;",
                 "Wage demands reflect personality, agents, career goals, and your prestige. Aggressive agents may block renewals."
-                if expiring > 0 { strong { style: "color: var(--danger-color);", " {expiring} senior contract(s) expire this season." } }
+                if expiring > 0 { strong { style: "color: var(--danger-color);", " {expiring} senior contract{iff(expiring == 1, \"\", \"s\")} {iff(expiring == 1, \"expires\", \"expire\")} this season." } }
             }
             if !message.is_empty() { p { style: "color: var(--paper); font-weight: 600; margin-bottom: 16px;", "{message}" } }
             h3 { style: "margin-bottom: 12px;", "First Team" }
@@ -188,7 +188,7 @@ pub fn Facilities() -> Element {
                         }
                     }
                     if truthy(&academy_upgrade) {
-                        span { style: "color: var(--paper); font-weight: 600;", "Upgrading — {to_str(get(&academy_upgrade, \"weeksLeft\"))} week(s) left" }
+                        span { style: "color: var(--paper); font-weight: 600;", "Upgrading — {to_str(get(&academy_upgrade, \"weeksLeft\"))} week{js::sfx(num(get(&academy_upgrade, \"weeksLeft\")))} left" }
                     } else if let Some(n) = &next {
                         {
                             let cost = num(get(n, "cost"));
@@ -219,7 +219,7 @@ pub fn Facilities() -> Element {
                                 p { class: "stat-value", "Level {ns(value)}" }
                                 p { style: "color: var(--text-secondary); min-height: 40px;", "{facility_description(&key)}" }
                                 if !maxed && !active { p { style: "color: var(--text-secondary); font-size: 0.78rem;", "{ns(weeks)} weeks of construction" } }
-                                if active { p { style: "color: var(--paper); font-weight: 600;", "{to_str(get(&facility_upgrade, \"weeksLeft\"))} week(s) remaining" } }
+                                if active { p { style: "color: var(--paper); font-weight: 600;", "{to_str(get(&facility_upgrade, \"weeksLeft\"))} week{js::sfx(num(get(&facility_upgrade, \"weeksLeft\")))} remaining" } }
                                 div { class: "progress-bar", style: "margin: 20px 0;", div { class: "progress-fill", style: "width: {ns(value * 20.0)}%;" } }
                                 button { class: "table-action", disabled: maxed || balance < cost || busy, onclick: move |_| g.upgrade_facility(&k),
                                     if maxed { "Max Level" } else if active { "Construction underway" } else { "Upgrade {js::money(cost)}" }

@@ -177,7 +177,7 @@ pub fn Recruitment() -> Element {
                                                     let is_wonderkid = truthy(get(&action, "wonderkid"));
                                                     let disabled = (truthy(get(&action, "needsMentor")) && !has_mentor) || balance < cost || (is_wonderkid && (wonderkid || slots_left <= 0.0));
                                                     let title = if is_wonderkid {
-                                                        if wonderkid { "Already protected".to_string() } else { format!("{} · {} slot(s) left", js::money(cost), ns(slots_left)) }
+                                                        if wonderkid { "Already protected".to_string() } else { format!("{} · {} slot{} left", js::money(cost), ns(slots_left), js::sfx(slots_left)) }
                                                     } else if truthy(get(&action, "cost")) {
                                                         js::money(cost)
                                                     } else {

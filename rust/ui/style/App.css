@@ -1930,3 +1930,34 @@ button:active:not(:disabled) { transform: scale(0.97); }
 .dash-top .hero-card > div:last-child { margin-top: 24px !important; }
 .task-item .table-action { white-space: nowrap; flex: none; }
 .dash-top { align-items: start; }
+
+/* --- Unslop polish pass ---------------------------------------------------- */
+/* Fit: form controls never outgrow their column. */
+.setup-grid > label { min-width: 0; }
+.setup-grid select, .setup-grid .text-input, .setup-grid input[type="range"] { width: 100%; max-width: 100%; min-width: 0; }
+.home-panel { max-width: 760px; width: 100%; }
+.primary-action, .topbar-button, .hero-card-button, .table-action { white-space: nowrap; }
+
+/* Mono is for figures and measurements, never for words. */
+.text-input, select, .stat-badge, .status-pill, .setup-grid label, .home-subtitle,
+.chart-panel .stat-badge, .compare-bar-chip { font-family: var(--font-text); }
+.text-input { font-size: 0.9375rem; }
+.setup-grid label { font-size: 0.8125rem; color: var(--paper-dim); font-weight: 500; }
+.stat-badge { font-weight: 500; }
+.status-pill { font-weight: 500; font-size: 0.8125rem; }
+
+/* Page titles at the token size; hierarchy from size and colour, not weight. */
+:where(#main-content) h2 { font-size: 2rem; line-height: 1.15; font-weight: 600; letter-spacing: -0.01em; }
+#home-screen h1 { font-size: clamp(2.5rem, 5vw, 4rem); line-height: 1.05; }
+
+/* Stat rows fill their width instead of leaving an empty slot. */
+.grid-container:not(.dash-stats) { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+
+/* While the app loads: the wordmark on the page colour, not a blank screen. */
+#boot { position: fixed; inset: 0; display: grid; place-content: center; gap: 12px; text-align: center; background: var(--ink-850); color: var(--paper-dim); font-family: var(--font-text); }
+#boot strong { color: var(--paper); font-size: 1.25rem; font-weight: 600; }
+#root:not(:empty) ~ #boot { display: none; }
+/* Fit: the home screen centres when it fits and scrolls from the top when it does not. */
+#home-screen { justify-content: flex-start; overflow-y: auto; padding-block: 32px; }
+#home-screen > :first-child { margin-top: auto; }
+#home-screen > :last-child { margin-bottom: auto; }

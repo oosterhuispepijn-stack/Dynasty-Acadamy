@@ -120,8 +120,9 @@ fn Matchday() -> Element {
         "This fixture has been played.".to_string()
     } else if !ready {
         format!(
-            "The match is scheduled on {day_name}. Please advance {} more day(s) to play.",
-            ns(days_to)
+            "The match is on {day_name}. Advance {} more day{} to play it.",
+            ns(days_to),
+            js::sfx(days_to)
         )
     } else {
         format!(

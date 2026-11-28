@@ -238,3 +238,8 @@ pub async fn sleep(ms: i32) {
     });
     let _ = wasm_bindgen_futures::JsFuture::from(promise).await;
 }
+
+/// The plural ending for a count: "" for one, "s" otherwise.
+pub fn sfx(n: f64) -> &'static str {
+    if n == 1.0 { "" } else { "s" }
+}

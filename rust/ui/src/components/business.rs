@@ -302,7 +302,7 @@ pub fn Finances() -> Element {
                                 let id = get(&offer, "id").clone();
                                 rsx! {
                                     div { key: "{to_str(&id)}", class: "control-row",
-                                        span { "{to_str(get(&offer, \"name\"))} — {js::money(num(get(&offer, \"weekly\")))}/w for {to_str(get(&offer, \"seasons\"))} season(s)" br {} small { style: "color: var(--text-secondary);", "{to_str(get(&offer, \"description\"))}" } }
+                                        span { "{to_str(get(&offer, \"name\"))} — {js::money(num(get(&offer, \"weekly\")))}/w for {to_str(get(&offer, \"seasons\"))} season{js::sfx(num(get(&offer, \"seasons\")))}" br {} small { style: "color: var(--text-secondary);", "{to_str(get(&offer, \"description\"))}" } }
                                         button { class: "table-action", onclick: move |_| g.accept_sponsor(&id), "Sign" }
                                     }
                                 }
@@ -316,7 +316,7 @@ pub fn Finances() -> Element {
                         "{to_str(path(&club, &[\"stadium\", \"name\"]))}: " strong { style: "color: var(--text-color);", "{js::loc(capacity)}" } " seats."
                     }
                     if truthy(&upgrade) {
-                        p { style: "color: var(--paper); font-weight: 600;", "+{js::loc(num(get(&upgrade, \"seats\")))} seats — {to_str(get(&upgrade, \"weeksLeft\"))} week(s) left" }
+                        p { style: "color: var(--paper); font-weight: 600;", "+{js::loc(num(get(&upgrade, \"seats\")))} seats — {to_str(get(&upgrade, \"weeksLeft\"))} week{js::sfx(num(get(&upgrade, \"weeksLeft\")))} left" }
                     } else {
                         button { class: "table-action", disabled: balance < cost, onclick: move |_| g.expand_stadium(), "Add {js::loc(seats)} seats — {js::money(cost)} (8 weeks)" }
                     }

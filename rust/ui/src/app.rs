@@ -361,9 +361,9 @@ fn Shell() -> Element {
                 header { class: "topbar",
                     div { class: "topbar-left",
                         div { class: "manager-profile",
-                            p { class: "strip-club", "{to_str(get(&club, \"name\"))}" }
+                            p { class: "strip-club", title: "{manager}", "{to_str(get(&club, \"name\"))}" }
                             p { class: "strip-meta",
-                                "{manager} · {engine::game_modes::native::mode_label(&mode_str)} · {tier_name(get(&world, \"playerTier\"))} · Rep {to_str(&rep)}"
+                                "{engine::game_modes::native::mode_label(&mode_str)} · {tier_name(get(&world, \"playerTier\"))} · Rep {to_str(&rep)}"
                             }
                         }
                     }

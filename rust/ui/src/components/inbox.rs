@@ -51,7 +51,14 @@ pub fn Inbox() -> Element {
         .filter(|i| truthy(get(i, "actions")) && !truthy(get(i, "resolved")))
         .count();
     let need = if unresolved > 0 {
-        format!(" {unresolved} item(s) need a response.")
+        format!(
+            " {unresolved} {} a response.",
+            if unresolved == 1 {
+                "item needs"
+            } else {
+                "items need"
+            }
+        )
     } else {
         String::new()
     };
