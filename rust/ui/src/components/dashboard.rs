@@ -53,12 +53,19 @@ pub fn Dashboard() -> Element {
     } else {
         "No Fixture".into()
     };
-    let countdown = if played {
-        "OK".to_string()
+    let (count_big, count_label) = if played {
+        ("FT".to_string(), "Played")
     } else if days_to == 0.0 {
-        "Today".into()
+        ("Today".to_string(), "Kick-off")
     } else {
-        format!("{}d", jsv::number_to_string(days_to))
+        (
+            jsv::number_to_string(days_to),
+            if days_to == 1.0 {
+                "day to go"
+            } else {
+                "days to go"
+            },
+        )
     };
     let progress = if tasks.is_empty() {
         0.0
@@ -68,22 +75,27 @@ pub fn Dashboard() -> Element {
     rsx! {
         div { class: "dashboard-view",
             div { class: "dash-top",
-                div { class: "hero-card",
-                    h2 { class: "hero-match-teams",
-                        "{to_str(get(&club, \"name\"))} "
-                        span { style: "opacity: 0.5; font-size: 1.5rem; margin: 0 20px;", "vs" }
-                        " {opponent}"
+                div { class: "hero-card fixture-ticket",
+                    div { class: "ticket-main",
+                        h2 { class: "hero-match-teams",
+                            span { class: "ticket-team", "{to_str(get(&club, \"name\"))}" }
+                            span { class: "ticket-v", "v" }
+                            span { class: "ticket-team", "{opponent}" }
+                        }
+                        div { class: "hero-meta",
+                            p { strong { "Matchweek {jsv::number_to_string(week)}" } " · {competition}" }
+                            p { "{date_text} · {kickoff} · {to_str(jsv::path(&club, &[\"stadium\", \"name\"]))}" }
+                        }
+                        div { class: "ticket-actions",
+                            button { class: "hero-card-button primary", onclick: move |_| g.navigate("squad"), "Manage Squad" }
+                            button { class: "hero-card-button secondary", onclick: move |_| g.navigate("matchday"), "Go To Matchday" }
+                        }
                     }
-                    div { class: "hero-meta",
-                        p { strong { "Matchweek {jsv::number_to_string(week)}" } " · {competition}" }
-                        p { "{date_text}" }
-                        p { "{kickoff}" }
-                        p { "{to_str(jsv::path(&club, &[\"stadium\", \"name\"]))}" }
-                    }
-                    div { class: "countdown-box", "{countdown}" }
-                    div { style: "display: flex; gap: 16px; margin-top: 32px;",
-                        button { class: "hero-card-button primary", onclick: move |_| g.navigate("squad"), "Manage Squad" }
-                        button { class: "hero-card-button secondary", onclick: move |_| g.navigate("matchday"), "Go To Matchday" }
+                    div { class: "ticket-stub",
+                        div { class: "countdown-box",
+                            span { class: "countdown-figure", "{count_big}" }
+                            span { class: "countdown-label", "{count_label}" }
+                        }
                     }
                 }
                 div { class: "task-list",
@@ -91,8 +103,8 @@ pub fn Dashboard() -> Element {
                         h3 { "{to_str(get(&plan, \"name\"))} — {to_str(get(&plan, \"focus\"))}" }
                         span { class: "mono", style: "font-size: 0.75rem; font-weight: 600; color: {iff(all_done, \"var(--up)\", \"var(--paper-dim)\")};", "{done}/{tasks.len()} done" }
                     }
-                    div { style: "height: 6px; background: rgba(255,255,255,0.08); border-radius: 3px; margin: 8px 0 12px; overflow: hidden;",
-                        div { style: "width: {progress}%; height: 100%; background: {iff(all_done, \"var(--success-color)\", \"var(--accent-color)\")}; transition: width 0.3s ease;" }
+                    div { style: "height: 6px; background: rgba(31, 27, 22, 0.08); border-radius: 3px; margin: 8px 0 12px; overflow: hidden;",
+                        div { class: "task-progress-fill", style: "transform: scaleX({progress / 100.0}); background: {iff(all_done, \"var(--success-color)\", \"var(--accent-color)\")};" }
                     }
                     p { style: "color: var(--text-secondary); font-size: 0.875rem; line-height: 1.5; margin: 0 0 12px;", "{to_str(get(&plan, \"summary\"))}" }
                     p { style: "color: {iff(all_done, \"var(--success-color)\", \"var(--text-secondary)\")}; font-size: 0.78rem; font-weight: 600; margin: 0 0 20px;",
@@ -103,28 +115,35 @@ pub fn Dashboard() -> Element {
                     }
                 }
             }
-            div { class: "grid-container dash-stats",
-                div { class: "card",
-                    h3 { "Academy Prestige" }
-                    p { class: "stat-value", "{to_str(get(&club, \"prestige\"))}" }
-                    p { style: "font-size: 0.75rem; color: var(--text-secondary);", "Reputation {to_str(get(&club, \"reputation\"))}" }
+            div { class: "stat-strip",
+                div { class: "stat-cell",
+                    span { class: "stat-label", "Academy prestige" }
+                    span { class: "stat-value", "{to_str(get(&club, \"prestige\"))}" }
+                    span { class: "stat-sub", "Reputation {to_str(get(&club, \"reputation\"))}" }
                 }
-                div { class: "card",
-                    h3 { "Current Form" }
-                    p { class: "stat-value", if form.is_empty() { "—" } else { "{wins}W" } }
-                    p { style: "font-size: 0.75rem; color: var(--text-secondary);",
-                        if form.is_empty() { "No matches played yet" } else { "Last {form.len()}: {form.join(\"-\")}" }
+                div { class: "stat-cell",
+                    span { class: "stat-label", "Current form" }
+                    if form.is_empty() {
+                        span { class: "stat-value", "—" }
+                        span { class: "stat-sub", "No matches played yet" }
+                    } else {
+                        span { class: "form-row",
+                            for (i, r) in form.iter().enumerate() {
+                                span { key: "{i}", class: "form-chip form-{r}", title: "{r}", "{r}" }
+                            }
+                        }
+                        span { class: "stat-sub", "{wins} won of the last {form.len()}" }
                     }
                 }
-                div { class: "card",
-                    h3 { "Next Match" }
-                    p { class: "stat-value", if played { "Played" } else { "{jsv::number_to_string(days_to)} Days" } }
-                    p { style: "font-size: 0.75rem; color: var(--text-secondary);", "Current week fixture" }
+                div { class: "stat-cell",
+                    span { class: "stat-label", "Next match" }
+                    span { class: "stat-value", if played { "Played" } else { "{jsv::number_to_string(days_to)} days" } }
+                    span { class: "stat-sub", "This week's fixture" }
                 }
-                div { class: "card",
-                    h3 { "Scout Reports" }
-                    p { class: "stat-value", "{reports}" }
-                    p { style: "font-size: 0.75rem; color: var(--text-secondary);", if reports > 0 { "Waiting for review" } else { "None active" } }
+                div { class: "stat-cell",
+                    span { class: "stat-label", "Scout reports" }
+                    span { class: "stat-value", "{reports}" }
+                    span { class: "stat-sub", if reports > 0 { "Waiting for review" } else { "None active" } }
                 }
             }
             div { class: "dash-bottom",

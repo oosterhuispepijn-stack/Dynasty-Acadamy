@@ -78,7 +78,7 @@ fn CompareRow(
         !known.is_empty() && known.iter().filter(|s| Some(**s) == best).count() == known.len();
     let base = scores.first().copied().flatten();
     rsx! {
-        div { class: "compare-row", style: "display: grid; grid-template-columns: 170px repeat({ids.len()}, 1fr); align-items: center; padding: 5px 0; font-size: 0.78rem; border-bottom: 1px solid rgba(255,255,255,0.03); border-radius: 6px;",
+        div { class: "compare-row", style: "display: grid; grid-template-columns: 170px repeat({ids.len()}, 1fr); align-items: center; padding: 5px 0; font-size: 0.78rem; border-bottom: 1px solid rgba(31, 27, 22, 0.03); border-radius: 6px;",
             span { style: "color: var(--text-secondary); padding-left: 8px;", "{label}" }
             for (i, id) in ids.iter().enumerate() {
                 {
@@ -104,7 +104,7 @@ fn CompareRow(
                                 }
                             }
                             if show_bar && score.is_some() {
-                                div { style: "width: 48px; height: 5px; background: rgba(255,255,255,0.08); border-radius: 2.5px; overflow: hidden;",
+                                div { style: "width: 48px; height: 5px; background: rgba(31, 27, 22, 0.08); border-radius: 2.5px; overflow: hidden;",
                                     div { style: "width: {ns(jsv::max(0.0, jsv::min(100.0, score.unwrap_or(0.0) / bar_max * 100.0)))}%; height: 100%; background: {bar_color};" }
                                 }
                             }
@@ -231,7 +231,7 @@ pub fn PlayerCompareModal(players: Vec<Value>) -> Element {
                 div { style: "display: grid; grid-template-columns: 170px repeat({players.len()}, 1fr); gap: 8px; margin-bottom: 16px;",
                     div {}
                     for (i, p) in players.iter().cloned().enumerate() {
-                        div { key: "{ids[i]}", style: "text-align: center; position: relative; background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.05); border-top: 4px solid {colors[i]}; border-radius: 12px; padding: 16px 8px 12px; margin: 0 4px; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.15);",
+                        div { key: "{ids[i]}", style: "text-align: center; position: relative; background: rgba(31, 27, 22, 0.02); border: 1px solid rgba(31, 27, 22, 0.05); border-top: 4px solid {colors[i]}; border-radius: 12px; padding: 16px 8px 12px; margin: 0 4px; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.15);",
                             button { class: "remove-player-button", title: "Remove from comparison", style: "position: absolute; top: 4px; right: 4px;",
                                 onclick: { let id = get(&p, "id").clone(); move |_| g.remove_from_compare(&id) }, "×" }
                             Face { seed: seed_of(&p), age: age_of(&p), size: 40.0, title: to_str(get(&p, "name")), style: "margin: 0 auto 6px;" }
@@ -249,7 +249,7 @@ pub fn PlayerCompareModal(players: Vec<Value>) -> Element {
                     svg { width: "{RADAR_SIZE}", height: "{RADAR_SIZE}", style: "overflow: visible; flex-shrink: 0;",
                         for level in [0.25, 0.5, 0.75, 1.0] {
                             polygon { key: "{level}", points: "{pts(&(0..columns.len()).map(|i| polar(i as f64 * step, RADAR_RADIUS * level)).collect::<Vec<_>>())}",
-                                fill: "none", stroke: "rgba(255,255,255,0.08)", stroke_width: if level == 1.0 { "1.5" } else { "1" } }
+                                fill: "none", stroke: "rgba(31, 27, 22, 0.08)", stroke_width: if level == 1.0 { "1.5" } else { "1" } }
                         }
                         for (i, (group, _)) in columns.iter().enumerate() {
                             {
@@ -258,7 +258,7 @@ pub fn PlayerCompareModal(players: Vec<Value>) -> Element {
                                 let label = to_str(get(&GROUP_LABELS, group));
                                 rsx! {
                                     g { key: "{label}",
-                                        line { x1: "{RADAR_CENTER}", y1: "{RADAR_CENTER}", x2: "{ox}", y2: "{oy}", stroke: "rgba(255,255,255,0.08)", stroke_width: "1" }
+                                        line { x1: "{RADAR_CENTER}", y1: "{RADAR_CENTER}", x2: "{ox}", y2: "{oy}", stroke: "rgba(31, 27, 22, 0.08)", stroke_width: "1" }
                                         text { x: "{lx}", y: "{ly}", text_anchor: "middle", dominant_baseline: "middle", font_size: "9", font_weight: "700", fill: "var(--text-secondary)", "{label}" }
                                     }
                                 }

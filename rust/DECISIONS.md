@@ -301,3 +301,19 @@ fixture beside today's tasks, a compact stat row, the academy pipeline beside re
 press to 0.97; each view rises in once (reduced-motion: fade only).
 Consequences: The fit audit (rust/ui/e2e-tmp/fit.mjs) finds no overflow at 1366, 1280 and 1024 px;
 below 1180px the date chip hides and the dashboard stacks. The e2e suite is unchanged at 8/9.
+
+## ADR-027: Light matchday theme, fixture ticket, stat strip
+Status: accepted (2026-11-29)
+Context: The user asked for a happier, less dark look and a better dashboard and Create Save, and
+chose "Light matchday" from two directions.
+Decision: Supersedes ADR-026's palette (shell layout, charts and shirt numbers stay). Warm paper
+page (#f6f3ec), white cards with one soft neutral shadow and a hairline, ink text (#1f1b16 /
+#5e554a / #7b7266). Grass green (#1d8a4e, white text) is the one accent; sunshine (#ffd84d) marks
+only today's countdown. On the pitch your side wears white with green numbers and the opponent ink,
+so kits stay readable on grass. The dashboard fixture is a matchday ticket (teams, details,
+actions, and a sunshine countdown on a dashed stub); the four stat boxes became one strip with
+W/D/L form chips. New Save Setup ends in a footer: a one-line summary of the choices, Back as the
+secondary action and Create Save as the one primary. `rust/ui/tools/light-rsx.mjs` re-mapped the
+components' white-on-dark tints to ink-on-paper.
+Consequences: Fit audit clean at 1366/1280/1024 px; the e2e suite passes 9/9; the design detector is
+clean. The home screen keeps its floodlit stadium photo, with light text over it.

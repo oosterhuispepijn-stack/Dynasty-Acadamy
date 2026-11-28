@@ -265,7 +265,7 @@ pub fn Tactics() -> Element {
                                     let active = strands.contains(&id);
                                     let primary = id == dna_type;
                                     let style = if active {
-                                        format!("background: {}; color: {}; font-weight: 600;", if primary { "var(--accent-color)" } else { "rgba(237, 237, 237, 0.18)" }, if primary { "var(--plate-ink)" } else { "var(--secondary-color)" })
+                                        format!("background: {}; color: {}; font-weight: 600;", if primary { "var(--accent-color)" } else { "rgba(31, 27, 22, 0.18)" }, if primary { "var(--plate-ink)" } else { "var(--secondary-color)" })
                                     } else {
                                         String::new()
                                     };

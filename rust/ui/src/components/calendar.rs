@@ -117,7 +117,7 @@ pub fn CalendarModal() -> Element {
                 div { style: "display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin-bottom: 20px;",
                     for entry in items(&WEEKLY_FOCUS).iter().cloned() {
                         div { key: "{to_str(get(&entry, \"day\"))}", title: "{to_str(get(&entry, \"focus\"))}",
-                            style: "display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border-radius: 12px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05);",
+                            style: "display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border-radius: 12px; background: rgba(31, 27, 22, 0.02); border: 1px solid rgba(31, 27, 22, 0.05);",
                             span { style: "font-size: 1.1rem;", "{to_str(get(&entry, \"icon\"))}" }
                             span { style: "font-size: 0.62rem; font-weight: 600; color: var(--text-secondary); text-align: center; line-height: 1.2;", "{to_str(get(&entry, \"focus\"))}" }
                         }
@@ -129,7 +129,7 @@ pub fn CalendarModal() -> Element {
                 div { style: "display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; min-height: 400px;",
                     for (i, cell) in cells.into_iter().enumerate() {
                         match cell {
-                            None => rsx! { div { key: "empty-{i}", style: "background: rgba(255,255,255,0.01); border-radius: 12px;" } },
+                            None => rsx! { div { key: "empty-{i}", style: "background: rgba(31, 27, 22, 0.01); border-radius: 12px;" } },
                             Some((day, today, found, focus, day_name)) => {
                                 let has_match = found.is_some();
                                 let played = found.as_ref().is_some_and(|(_, m)| truthy(get(m, "played")));
@@ -138,7 +138,7 @@ pub fn CalendarModal() -> Element {
                                 } else if has_match {
                                     ("rgba(74, 163, 255, 0.03)", "1px solid rgba(74, 163, 255, 0.2)")
                                 } else {
-                                    ("rgba(255, 255, 255, 0.02)", "1px solid rgba(255, 255, 255, 0.05)")
+                                    ("rgba(31, 27, 22, 0.02)", "1px solid rgba(31, 27, 22, 0.05)")
                                 };
                                 let shadow = if today { "0 0 15px rgba(74, 163, 255, 0.2)" } else { "none" };
                                 rsx! {

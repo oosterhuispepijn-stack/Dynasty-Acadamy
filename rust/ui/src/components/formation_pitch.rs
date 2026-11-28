@@ -40,13 +40,9 @@ fn PlayerToken(
         to_str(get(&player, "skill"))
     );
     let (bg, color, border) = if fit {
-        (
-            "var(--spot)",
-            "var(--plate-ink)",
-            "2px solid rgba(20,20,21,0.55)",
-        )
+        ("#ffffff", "var(--spot)", "2px solid rgba(255,255,255,0.9)")
     } else {
-        ("var(--ink-750)", "var(--spot)", "2px dashed var(--spot)")
+        ("rgba(255,255,255,0.18)", "#ffffff", "2px dashed #ffffff")
     };
     let number = super::common::shirt_number(&player);
     let cursor = if on_name.is_some() {
@@ -67,7 +63,7 @@ fn PlayerToken(
                 "{short}"
             }
             if !fit {
-                div { style: "font-size: 0.55rem; color: var(--spot-bright); font-weight: 600; text-shadow: 0 1px 3px rgba(0,0,0,0.9);", "OOP" }
+                div { style: "font-size: 0.55rem; color: #ffffff; font-weight: 600; text-shadow: 0 1px 3px rgba(0,0,0,0.9);", "OOP" }
             }
         }
     }
@@ -87,7 +83,7 @@ pub fn FormationPitch(
     let slots =
         engine::formation_layouts::native::formation_slots(formation_id.as_str().unwrap_or(""));
     rsx! {
-        div { style: "position: relative; width: 100%; padding-top: 145%; border-radius: 18px; overflow: hidden; background: #17432a; border: 1px solid var(--rule-strong);",
+        div { style: "position: relative; width: 100%; padding-top: 145%; border-radius: 18px; overflow: hidden; background: #2f8a4c; border: 1px solid var(--rule-strong);",
             div { style: "position: absolute; inset: 0;",
                 div { style: "position: absolute; inset: 0; background: repeating-linear-gradient(180deg, rgba(255,255,255,0.045) 0, rgba(255,255,255,0.045) 10%, transparent 10%, transparent 20%);" }
                 div { style: "position: absolute; left: 3%; right: 3%; top: 3%; bottom: 3%; border: 2px solid rgba(255,255,255,0.55);" }

@@ -118,7 +118,7 @@ pub fn Competitions() -> Element {
                                 let down = if relegated > 0.0 { format!("{} relegated", ns(relegated)) } else { "No relegation below".into() };
                                 rsx! {
                                     div { key: "{to_str(get(&t, \"tier\"))}",
-                                        style: "border: {iff(mine, \"1px solid var(--accent-color)\", \"1px solid rgba(255,255,255,0.08)\")}; border-radius: 12px; padding: 14px; background: {iff(mine, \"rgba(74, 163, 255, 0.08)\", \"rgba(255,255,255,0.03)\")};",
+                                        style: "border: {iff(mine, \"1px solid var(--accent-color)\", \"1px solid rgba(31, 27, 22, 0.08)\")}; border-radius: 12px; padding: 14px; background: {iff(mine, \"rgba(74, 163, 255, 0.08)\", \"rgba(31, 27, 22, 0.03)\")};",
                                         div { style: "display: flex; justify-content: space-between; gap: 12px; align-items: center;",
                                             strong { "{to_str(get(&t, \"name\"))}" }
                                             span { style: "color: var(--text-secondary); font-size: 0.78rem; font-weight: 600;", "Tier {to_str(get(&t, \"tier\"))}" }

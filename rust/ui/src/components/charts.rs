@@ -9,8 +9,8 @@ use jsv::{Value, get, items, nn_v, num, to_str, truthy};
 use super::common::ns;
 use crate::state::Game;
 
-const CHALK: &str = "#e9e6dc";
-const GRID: &str = "rgba(237, 237, 237, 0.08)";
+const CHALK: &str = "#1f1b16";
+const GRID: &str = "rgba(31, 27, 22, 0.08)";
 const LABEL: &str = "fill: var(--paper-faint); font-family: var(--font-mono); font-size: 11px;";
 
 /// Grade letter to the middle of its rating band, for players the game only grades.
@@ -127,9 +127,9 @@ pub fn AcademyPipeline(academy: Value, #[props(default = 640.0)] width: f64) -> 
                                             g { key: "{id}", class: "chart-dot", style: "cursor: pointer;", onclick: move |_| g.selected_player.set(open.clone()),
                                                 title { "{d.title}" }
                                                 if let Some((lo, hi)) = runway {
-                                                    line { x1: "{x(d.rating)}", x2: "{x(hi)}", y1: "{y}", y2: "{y}", stroke: if lead { "var(--spot)" } else { "rgba(237,237,237,0.28)" }, stroke_width: "2", stroke_linecap: "round",
+                                                    line { x1: "{x(d.rating)}", x2: "{x(hi)}", y1: "{y}", y2: "{y}", stroke: if lead { "var(--spot)" } else { "rgba(31, 27, 22, 0.28)" }, stroke_width: "2", stroke_linecap: "round",
                                                         stroke_dasharray: if lo == hi { "none" } else { "2 4" } }
-                                                    circle { cx: "{x(hi)}", cy: "{y}", r: "2.5", fill: if lead { "var(--spot)" } else { "rgba(237,237,237,0.45)" } }
+                                                    circle { cx: "{x(hi)}", cy: "{y}", r: "2.5", fill: if lead { "var(--spot)" } else { "rgba(31, 27, 22, 0.45)" } }
                                                 }
                                                 circle { cx: "{x(d.rating)}", cy: "{y}", r: "5.5",
                                                     fill: if d.graded { "var(--ink-750)" } else { ink }, stroke: ink, stroke_width: if d.graded { "1.5" } else { "0" } }
@@ -275,7 +275,7 @@ pub fn PointsRace(schedule: Value, club_name: String) -> Element {
                 for (i, (name, pts)) in table.iter().enumerate().rev() {
                     if Some(i) != mine {
                         polyline { key: "{name}", points: "{path(pts)}", fill: "none", stroke_linejoin: "round",
-                            stroke: if i < 3 { "rgba(233,230,220,0.6)" } else { "rgba(237,237,237,0.14)" },
+                            stroke: if i < 3 { "rgba(31, 27, 22, 0.6)" } else { "rgba(31, 27, 22, 0.14)" },
                             stroke_width: if i < 3 { "1.5" } else { "1" } }
                     }
                 }
@@ -334,7 +334,7 @@ pub fn ResultsBars(player_schedule: Value, #[props(default = 1000.0)] width: f64
                 span { class: "chart-note", "{played} of {rows.len()} league matches played" }
             }
             svg { class: "chart", view_box: "0 0 {width} 140", role: "img", "aria-label": "Goal difference in each league match",
-                line { x1: "{left}", x2: "{right}", y1: "{mid}", y2: "{mid}", stroke: "rgba(237,237,237,0.18)", stroke_width: "1" }
+                line { x1: "{left}", x2: "{right}", y1: "{mid}", y2: "{mid}", stroke: "rgba(31, 27, 22, 0.18)", stroke_width: "1" }
                 for (i, (week, gd)) in rows.iter().copied().enumerate() {
                     {
                         let cx = left + slot * (i as f64 + 0.5);
@@ -348,7 +348,7 @@ pub fn ResultsBars(player_schedule: Value, #[props(default = 1000.0)] width: f64
                                     rsx! { rect { key: "{i}", x: "{cx - w / 2.0}", y: "{y}", width: "{w}", height: "{h}", rx: "2", fill: fill, title { "Matchweek {week}: {d:+}" } } }
                                 }
                                 Some(_) => rsx! { rect { key: "{i}", x: "{cx - w / 2.0}", y: "{mid - 1.5}", width: "{w}", height: "3", rx: "1.5", fill: "var(--paper-dim)", title { "Matchweek {week}: draw" } } },
-                                None => rsx! { circle { key: "{i}", cx: "{cx}", cy: "{mid}", r: "1.5", fill: "rgba(237,237,237,0.18)" } },
+                                None => rsx! { circle { key: "{i}", cx: "{cx}", cy: "{mid}", r: "1.5", fill: "rgba(31, 27, 22, 0.18)" } },
                             }
                         }
                     }
@@ -400,7 +400,7 @@ pub fn CashComposition(income: Value, expenses: Value) -> Element {
     let total_out: f64 = outs.iter().map(|p| p.1).sum();
     let scale = total_in.max(total_out).max(1.0);
     let shades = [
-        "#ededed", "#c4c4c8", "#9b9ba1", "#76767c", "#5a5a5f", "#45454a", "#36363a",
+        "#1f1b16", "#4a4239", "#7b7266", "#a39b8f", "#c9c2b6", "#ddd7cc", "#ebe6dd",
     ];
     let net = total_in - total_out;
     let bar = |parts: &[(&'static str, f64)]| -> Vec<(&'static str, f64, &'static str)> {

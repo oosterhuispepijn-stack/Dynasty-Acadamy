@@ -199,13 +199,23 @@ fn NewSavePanel() -> Element {
     let mode = f("gameMode");
     let dynasty = engine::game_modes::native::has_dynasty_scope(&mode);
     let founder = mode == "founder";
+    let club_label = f("clubName");
+    let summary = format!(
+        " · {} · {} · {}",
+        engine::game_modes::native::mode_label(&mode),
+        to_str(jsv::path(&DIFFICULTIES, &[&f("difficulty"), "name"])),
+        usd(if founder {
+            0.0
+        } else {
+            num(get(&form, "startingBudget"))
+        })
+    );
     let mut set =
         move |k: &'static str, v: Value| g.new_save_form.with_mut(|form| jsv::set(form, k, v));
     rsx! {
         div { class: "home-panel",
             div { class: "home-panel-header",
                 h2 { "New Save Setup" }
-                button { class: "text-button", onclick: move |_| g.home_mode.set("menu".into()), "Back" }
             }
             div { class: "setup-grid",
                 label { "Save Name"
@@ -277,7 +287,13 @@ fn NewSavePanel() -> Element {
                     span { "{f(\"attackingStyle\")}" }
                 }
             }
-            button { class: "home-menu-button primary", onclick: move |_| g.start_new_save(), "Create Save" }
+            div { class: "setup-footer",
+                p { class: "setup-summary", strong { "{club_label}" } "{summary}" }
+                div { class: "setup-actions",
+                    button { class: "home-menu-button", onclick: move |_| g.home_mode.set("menu".into()), "Back" }
+                    button { class: "home-menu-button primary create-save", onclick: move |_| g.start_new_save(), "Create Save" }
+                }
+            }
         }
     }
 }

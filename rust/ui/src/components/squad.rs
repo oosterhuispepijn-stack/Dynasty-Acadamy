@@ -65,7 +65,7 @@ fn SquadRow(p: Value, selected: bool) -> Element {
             td {
                 div { style: "display: flex; align-items: center; gap: 12px;",
                     span { style: "min-width: 24px; font-weight: 600; color: var(--text-secondary);", "{to_str(get(&p, \"potential\"))}" }
-                    div { class: "progress-bar", style: "flex-grow: 1; height: 6px; background: rgba(255,255,255,0.02);",
+                    div { class: "progress-bar", style: "flex-grow: 1; height: 6px; background: rgba(31, 27, 22, 0.02);",
                         div { class: "progress-fill", style: "width: {to_str(get(&p, \"potential\"))}%; background: var(--text-secondary);" }
                     }
                 }

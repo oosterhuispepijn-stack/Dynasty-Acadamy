@@ -91,7 +91,7 @@ fn ScoutMissions() -> Element {
                                 let on = chosen.iter().any(|p| p == pos);
                                 rsx! {
                                     button { key: "{pos}", r#type: "button", class: "stat-badge",
-                                        style: "cursor: pointer; font-size: 0.7rem; padding: 4px 10px; background: {iff(on, \"var(--accent-color)\", \"rgba(255,255,255,0.05)\")}; color: {iff(on, \"var(--plate-ink)\", \"var(--text-secondary)\")}; font-weight: {iff(on, \"600\", \"600\")};",
+                                        style: "cursor: pointer; font-size: 0.7rem; padding: 4px 10px; background: {iff(on, \"var(--accent-color)\", \"rgba(31, 27, 22, 0.05)\")}; color: {iff(on, \"var(--plate-ink)\", \"var(--text-secondary)\")}; font-weight: {iff(on, \"600\", \"600\")};",
                                         onclick: move |_| brief.with_mut(|b| if let Some(i) = b.iter().position(|p| p == pos) { b.remove(i); } else { b.push(pos.to_string()); }),
                                         "{pos}"
                                     }

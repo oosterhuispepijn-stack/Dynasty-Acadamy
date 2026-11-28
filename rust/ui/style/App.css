@@ -1961,3 +1961,117 @@ button:active:not(:disabled) { transform: scale(0.97); }
 #home-screen { justify-content: flex-start; overflow-y: auto; padding-block: 32px; }
 #home-screen > :first-child { margin-top: auto; }
 #home-screen > :last-child { margin-bottom: auto; }
+
+/* ============================================================================
+   LIGHT MATCHDAY LAYER (ADR-027) — a Saturday matchday programme: warm paper,
+   ink, cut grass. Grass green is the one accent (your actions, your selection,
+   your line); sunshine yellow marks only today and the countdown.
+   ========================================================================== */
+:root {
+  color-scheme: light;
+  --ink-900: #e9e3d8; --ink-850: #f6f3ec; --ink-800: #efeae0; --ink-750: #ffffff;
+  --ink-700: #f4f0e8; --ink-650: #ebe5da; --ink-600: #e0d9cc;
+  --rule-faint: rgba(31, 27, 22, 0.05); --rule: rgba(31, 27, 22, 0.09); --rule-strong: rgba(31, 27, 22, 0.16);
+  --paper: #1f1b16; --paper-dim: #5e554a; --paper-faint: #7b7266;
+  --spot: #1d8a4e; --spot-bright: #187544; --spot-wash: rgba(29, 138, 78, 0.10); --spot-edge: rgba(29, 138, 78, 0.40);
+  --plate: #1f1b16; --plate-ink: #ffffff;
+  --up: #16a34a; --up-wash: rgba(22, 163, 74, 0.10); --down: #dc2626; --down-wash: rgba(220, 38, 38, 0.08);
+  --warn: #c2410c; --warn-wash: rgba(194, 65, 12, 0.10);
+  --sun: #ffd84d; --sun-ink: #3a2e00;
+  --tier-elite: #16a34a; --tier-good: #65a30d; --tier-avg: #a16207; --tier-fair: #c2410c; --tier-weak: #dc2626;
+  --shadow-1: 0 1px 2px rgba(31, 27, 22, 0.06);
+  --shadow-2: 0 1px 2px rgba(31, 27, 22, 0.05), 0 8px 24px rgba(31, 27, 22, 0.05);
+  --shadow-pop: 0 24px 48px -12px rgba(31, 27, 22, 0.25);
+}
+body { background-color: var(--ink-850); color: var(--paper); }
+::selection { background: var(--spot); color: #fff; }
+
+/* Surfaces: white cards on warm paper, one soft neutral shadow, a hairline. */
+.card, .chart-panel, .hero-card, .dash-top .task-list, table, .modal-content, .calendar-modal-content, .home-panel, .home-menu {
+  background: var(--ink-750); border-color: var(--rule); box-shadow: var(--shadow-1);
+}
+.hero-card { background: var(--ink-750); }
+th, thead tr { background: var(--ink-700); }
+tbody tr:hover td { background: var(--ink-700); }
+.topbar { background: rgba(246, 243, 236, 0.92); }
+#sidebar { background: var(--ink-800); }
+#sidebar nav li.active { background: var(--ink-750); box-shadow: var(--shadow-1); }
+.sidebar-control-button, .table-action, .topbar-button, .budget-badge, .strip-day, .text-input, select, .stat-badge {
+  background: var(--ink-750); border-color: var(--rule-strong); color: var(--paper);
+}
+.table-action:hover:not(:disabled), .sidebar-control-button:hover, .topbar-button:hover:not(:disabled) { background: var(--ink-700); }
+.primary-action, .home-menu-button.primary, .hero-card-button.primary, .compare-bar-btn.primary, .topbar-button.accent, .nav-count, .brand-mark {
+  background: var(--spot); border-color: var(--spot); color: #fff;
+}
+.primary-action:hover:not(:disabled), .home-menu-button.primary:hover, .hero-card-button.primary:hover, .topbar-button.accent:hover:not(:disabled) { background: var(--spot-bright); border-color: var(--spot-bright); }
+.topbar-button.accent:disabled { background: var(--ink-650); color: var(--paper-faint); border-color: var(--rule); }
+.budget-badge strong, .strip-club { color: var(--paper); }
+.modal { background: rgba(31, 27, 22, 0.45); }
+.rating-badge.rating-gray { background: var(--ink-650); color: var(--paper-dim); }
+.rating-badge { color: #fff !important; }
+.shirt-number { background: var(--ink-650); color: var(--paper); box-shadow: none; }
+.shirt-number.large { background: var(--paper); color: #fff; }
+.status-pill.status-up { color: var(--up); }
+
+/* Sunshine: today and the countdown, nowhere else. */
+.countdown-box { background: var(--sun); color: var(--sun-ink); }
+.strip-progress-fill { background: var(--spot); }
+
+/* Charts on paper: ink marks, the accent leads. */
+.swatch { background: var(--paper); }
+.swatch.dot { background: var(--paper); }
+.swatch.runway { background: rgba(31, 27, 22, 0.35); }
+.swatch.graded { box-shadow: inset 0 0 0 1.5px var(--paper); }
+.swatch.line { background: rgba(31, 27, 22, 0.55); }
+.swatch.faint { background: rgba(31, 27, 22, 0.18); }
+.stack-track { background: var(--ink-650); }
+.stack-seg + .stack-seg { box-shadow: inset 1px 0 0 #fff; }
+
+/* The home screen sits on the floodlit stadium photo: its title stays light. */
+#home-screen h1, #home-screen .home-subtitle { color: #fff; }
+
+/* Dashboard: the fixture as a matchday ticket with a sunshine stub. */
+.fixture-ticket { display: grid !important; grid-template-columns: minmax(0, 1fr) 132px; padding: 0 !important; overflow: hidden; }
+.ticket-main { padding: 28px 32px; min-width: 0; }
+.ticket-main .hero-match-teams { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 0 0 12px !important; font-size: 2.5rem; line-height: 1.05; color: var(--paper); }
+.ticket-v { font-family: var(--font-text); font-size: 1rem; font-weight: 500; color: var(--paper-faint); }
+.ticket-main .hero-meta { gap: 4px 20px; margin-bottom: 24px; }
+.ticket-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+.ticket-stub { display: grid; place-items: center; border-left: 2px dashed var(--rule-strong); background: var(--ink-700); }
+.ticket-stub .countdown-box { position: static; width: 96px; height: 96px; border-radius: 50%; display: grid; place-content: center; text-align: center; gap: 0; padding: 0; box-shadow: 0 6px 16px -6px rgba(160, 120, 0, 0.45); }
+.countdown-figure { font-family: var(--font-figure); font-size: 2.25rem; font-weight: 700; line-height: 1; }
+.countdown-label { font-family: var(--font-text); font-size: 0.6875rem; font-weight: 600; margin-top: 2px; }
+.dash-top .task-list { box-shadow: var(--shadow-1); }
+.task-progress-fill { height: 100%; width: 100%; transform-origin: left; transition: transform 300ms var(--ease-out); }
+
+/* Stat strip: four figures in one band, divided by hairlines. */
+.stat-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 24px; background: var(--ink-750); border: 1px solid var(--rule); border-radius: var(--r-lg); box-shadow: var(--shadow-1); }
+.stat-cell { display: flex; flex-direction: column; gap: 4px; padding: 16px 20px; min-width: 0; }
+.stat-cell + .stat-cell { border-left: 1px solid var(--rule); }
+.stat-label { font-size: 0.8125rem; color: var(--paper-dim); font-weight: 500; }
+.stat-cell .stat-value { font-size: 2rem; margin: 4px 0 0; color: var(--paper); }
+.stat-sub { font-size: 0.8125rem; color: var(--paper-faint); }
+.form-row { display: flex; gap: 6px; margin: 6px 0 2px; }
+.form-chip { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; font-family: var(--font-figure); font-weight: 700; font-size: 0.9rem; color: #fff; }
+.form-W { background: var(--up); }
+.form-D { background: var(--ink-600); color: var(--paper); }
+.form-L { background: var(--down); }
+@media (max-width: 1180px) { .stat-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } .stat-cell:nth-child(3) { border-left: 0; } }
+
+/* New save: a footer that sums up the choice, Back as secondary, Create Save as the one action. */
+.setup-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--rule); }
+.setup-summary { margin: 0; color: var(--paper-dim); font-size: 0.875rem; min-width: 0; }
+.setup-summary strong { color: var(--paper); font-weight: 600; }
+.setup-actions { display: flex; gap: 12px; }
+.setup-actions .home-menu-button { width: auto; min-height: 44px; padding: 0 20px; margin: 0; }
+.create-save { min-height: 48px !important; padding: 0 28px !important; font-size: 1rem; box-shadow: 0 6px 16px -8px rgba(29, 138, 78, 0.7); }
+/* Ticket layout wins over the earlier hero grid rules. */
+.dash-top .hero-card.fixture-ticket { grid-template-columns: minmax(0, 1fr) 132px; }
+.dash-top .fixture-ticket > .ticket-main { grid-column: 1; grid-row: 1; }
+.dash-top .fixture-ticket > .ticket-stub { grid-column: 2; grid-row: 1; margin-top: 0 !important; }
+/* Low ratings stay readable: ink on the grey step. */
+.rating-badge.rating-gray { color: var(--paper-dim) !important; }
+.dash-top .hero-card.fixture-ticket > .ticket-main { grid-column: 1; grid-row: 1; margin: 0 !important; }
+.dash-top .hero-card.fixture-ticket > .ticket-stub { grid-column: 2; grid-row: 1; margin: 0 !important; }
+.ticket-main .hero-meta { flex-direction: column; gap: 4px; }
+.ticket-main .hero-meta p { margin: 0; }
