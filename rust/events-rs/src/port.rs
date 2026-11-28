@@ -167,6 +167,21 @@ static PRESS_QUESTIONS: LazyLock<Value> = LazyLock::new(|| {
 pub mod native {
     use super::*;
 
+    /// `resolvePrivateLifeAction`: the chosen action's effect.
+    pub fn private_life_effect(item: &Value, action_id: &Value) -> Value {
+        super::resolve_private_life_action_impl(item.clone(), action_id.clone()).unwrap_or_default()
+    }
+
+    /// `maybeGenerateStoryEvent`: `{ item, playerId, effect }` or `null`.
+    pub fn story_event(academy: &Value, week: Value, season: Value) -> Value {
+        super::maybe_generate_story_event_impl(academy.clone(), week, season).unwrap_or_default()
+    }
+
+    /// `resolvePressAction`: the chosen answer's effect.
+    pub fn press_effect(item: &Value, action_id: &Value) -> Value {
+        effect_of(get(item, "pressOptions"), action_id)
+    }
+
     /// `makeInboxItem`: a fresh id from the clock and the module counter.
     pub fn inbox_item(
         week: Value,

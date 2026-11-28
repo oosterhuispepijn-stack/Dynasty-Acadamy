@@ -274,6 +274,16 @@ const GENERIC_STORIES: [&str; 7] = [
 pub mod native {
     use super::*;
 
+    /// `migratePlayer`: old saves upgraded to the full model.
+    pub fn migrate(player: &Value) -> Value {
+        super::migrate_player_impl(player.clone()).unwrap_or_else(|_| player.clone())
+    }
+
+    /// `classifyIntake`: `golden`, `strong` or `standard` (GDD #13).
+    pub fn classify_intake(intake: &[Value]) -> Value {
+        super::classify_intake_impl(Value::from(intake.to_vec())).unwrap_or_default()
+    }
+
     /// `positionGroup` for a string position: `DEF`, `MID`, `FWD`, `GK`, an unknown string
     /// itself, or `MID` for none.
     pub fn group_of(position: &Value) -> Value {
@@ -339,8 +349,8 @@ pub mod native {
     /// `weightsForPosition`: the group's weights with the detailed position's adjustments,
     /// normalised to sum to 1, in the original's key order. Pure, so computed once per position.
     pub fn weights(position: &Value) -> Rc<Vec<(&'static str, f64)>> {
-        // Non-string positions weigh like `MID` (no group, no adjustments): cached under " ".
-        let key = position.as_str().unwrap_or(" ");
+        // Non-string positions weigh like `MID` (no group, no adjustments): cached under "\0".
+        let key = position.as_str().unwrap_or("\0");
         if let Some(found) = WEIGHTS.with(|w| w.borrow().get(key).cloned()) {
             return found;
         }

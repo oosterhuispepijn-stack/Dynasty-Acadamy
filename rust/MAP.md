@@ -34,7 +34,7 @@ Recording recipe per engine unit (ADR-003, ADR-005, ADR-009):
 | 4 | scoutingMissions.js | 117 | done: gate passed, 111/111 |
 | 4 | recruitment.js | 285 | done: gate passed, 672/672 |
 | 4 | youth.js | 407 | done: gate passed, 435/435 |
-| 5 | engine.js | 927 | open |
+| 5 | engine.js | 927 | done: gate passed, 205/205 (module `engine::game`) |
 | 6 | saveCompatibility.js | 121 | open |
 | 7 | matchFlow.js | 186 | open |
 

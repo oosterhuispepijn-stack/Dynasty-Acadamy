@@ -59,3 +59,5 @@ pub mod scouting_missions;
 pub mod recruitment;
 #[path = "../../youth-rs/src/port.rs"]
 pub mod youth;
+#[path = "../../engine-rs/src/port.rs"]
+pub mod game;
