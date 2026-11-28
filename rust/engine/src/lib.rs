@@ -53,3 +53,7 @@ pub mod lineup;
 pub mod transfers;
 #[path = "../../league-rs/src/port.rs"]
 pub mod league;
+#[path = "../../scoutingmissions-rs/src/port.rs"]
+pub mod scouting_missions;
+#[path = "../../recruitment-rs/src/port.rs"]
+pub mod recruitment;
