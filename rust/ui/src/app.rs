@@ -296,6 +296,21 @@ fn Shell() -> Element {
         .iter()
         .filter(|t| !done.contains(&to_str(get(t, "id"))))
         .count();
+    let done_count = tasks.len() - remaining;
+    let progress = if tasks.is_empty() {
+        100.0
+    } else {
+        done_count as f64 / tasks.len() as f64 * 100.0
+    };
+    let today = format!(
+        "{} · MW {}",
+        js::locale_date(
+            &js::date_for(g.week.cloned(), g.day.cloned()),
+            "en-US",
+            &[("weekday", "short"), ("day", "numeric"), ("month", "short")]
+        ),
+        jsv::number_to_string(g.week.cloned())
+    );
     let title = if all_done {
         None
     } else if blocked {
@@ -346,19 +361,26 @@ fn Shell() -> Element {
                 header { class: "topbar",
                     div { class: "topbar-left",
                         div { class: "manager-profile",
-                            p { style: "color: var(--text-secondary); font-size: 0.75rem; margin-bottom: 4px;",
-                                "{engine::game_modes::native::mode_label(&mode_str)} • {tier_name(get(&world, \"playerTier\"))} • Rep {to_str(&rep)}"
+                            p { class: "strip-club", "{to_str(get(&club, \"name\"))}" }
+                            p { class: "strip-meta",
+                                "{manager} · {engine::game_modes::native::mode_label(&mode_str)} · {tier_name(get(&world, \"playerTier\"))} · Rep {to_str(&rep)}"
                             }
-                            p { style: "font-weight: 600; font-size: 1.25rem;", "{manager}" }
-                            if !save_message.is_empty() { p { class: "save-message", "{save_message}" } }
                         }
                     }
+                    div { class: "strip-day",
+                        span { class: "strip-date", "{today}" }
+                        span { class: "strip-progress", style: "--done: {progress}%;",
+                            span { class: "strip-progress-fill" }
+                        }
+                        span { class: "strip-tasks", "{done_count}/{tasks.len()} tasks" }
+                    }
                     div { class: "topbar-actions",
-                        button { class: "topbar-button", disabled: !all_done, title, onclick: move |_| g.handle_advance_day(), "Advance Day" }
+                        if !save_message.is_empty() { span { class: "save-message", "{save_message}" } }
                         div { class: "budget-badge",
                             span { "Budget" }
                             strong { "{usd(num(get(&club, \"balance\")))}" }
                         }
+                        button { class: "topbar-button accent", disabled: !all_done, title, onclick: move |_| g.handle_advance_day(), "Advance Day" }
                     }
                 }
                 ActiveView { view: view.clone() }

@@ -295,7 +295,7 @@ pub fn PointsRace(schedule: Value, club_name: String) -> Element {
 
 /// Goal difference per matchweek: up for wins, down for defeats, a tick for draws.
 #[component]
-pub fn ResultsBars(player_schedule: Value) -> Element {
+pub fn ResultsBars(player_schedule: Value, #[props(default = 1000.0)] width: f64) -> Element {
     let rows: Vec<(f64, Option<f64>)> = items(&player_schedule)
         .iter()
         .map(|m| {
@@ -325,7 +325,7 @@ pub fn ResultsBars(player_schedule: Value) -> Element {
         .filter_map(|r| r.1)
         .fold(2.0_f64, |m, v| m.max(v.abs()));
     let n = rows.len().max(1) as f64;
-    let (left, right, mid, half) = (8.0, 992.0, 64.0, 52.0);
+    let (left, right, mid, half) = (8.0, width - 8.0, 64.0, 52.0);
     let slot = (right - left) / n;
     rsx! {
         div { class: "chart-panel",
@@ -333,7 +333,7 @@ pub fn ResultsBars(player_schedule: Value) -> Element {
                 h3 { "Results by goal difference" }
                 span { class: "chart-note", "{played} of {rows.len()} league matches played" }
             }
-            svg { class: "chart", view_box: "0 0 1000 140", role: "img", "aria-label": "Goal difference in each league match",
+            svg { class: "chart", view_box: "0 0 {width} 140", role: "img", "aria-label": "Goal difference in each league match",
                 line { x1: "{left}", x2: "{right}", y1: "{mid}", y2: "{mid}", stroke: "rgba(237,237,237,0.18)", stroke_width: "1" }
                 for (i, (week, gd)) in rows.iter().copied().enumerate() {
                     {

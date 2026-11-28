@@ -229,7 +229,7 @@ pub fn YouthCompetitions() -> Element {
             ""
         };
         rsx! {
-            tr { key: "{to_str(get(&r, \"name\"))}", style: "background: {iff(user, \"rgba(242, 181, 68, 0.08)\", \"transparent\")}; font-weight: {iff(user, \"700\", \"400\")};",
+            tr { key: "{to_str(get(&r, \"name\"))}", style: "background: {iff(user, \"rgba(74, 163, 255, 0.08)\", \"transparent\")}; font-weight: {iff(user, \"700\", \"400\")};",
                 td { "{pos}" }
                 td { style: "{name_style}", "{to_str(get(&r, \"name\"))}" }
                 td { style: "text-align: center;", "{to_str(get(&r, \"played\"))}" }

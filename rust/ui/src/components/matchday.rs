@@ -598,7 +598,7 @@ fn LiveMatch() -> Element {
                                     let entered = num(get(&slot, "enteredMinute"));
                                     let on = if entered > 0.0 { format!(" (on {}')", ns(entered)) } else { String::new() };
                                     let fitness = jsv::nn_v(get(&slot, "matchFitness"), get(&player, "fitness")).clone();
-                                    let bg = iff(same(&selected, &id), "rgba(242, 181, 68, 0.18)", "transparent");
+                                    let bg = iff(same(&selected, &id), "rgba(74, 163, 255, 0.18)", "transparent");
                                     rsx! {
                                         div { key: "{to_str(&id)}", onclick: move |_| pick_out(id.clone()),
                                             style: "display: flex; justify-content: space-between; padding: 3px 6px; font-size: 0.76rem; cursor: pointer; border-radius: 6px; background: {bg};",

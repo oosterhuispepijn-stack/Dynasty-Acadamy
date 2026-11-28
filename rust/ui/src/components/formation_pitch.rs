@@ -168,7 +168,7 @@ pub fn LineupPickerModal(
                             } else {
                                 None
                             };
-                            let bg = iff(here, "rgba(242, 181, 68, 0.15)", "rgba(255,255,255,0.03)");
+                            let bg = iff(here, "rgba(74, 163, 255, 0.15)", "rgba(255,255,255,0.03)");
                             rsx! {
                                 button { key: "{to_str(&id)}", onclick: move |_| on_select.call(id.clone()),
                                     style: "display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-radius: 12px; border: none; text-align: left; cursor: pointer; background: {bg}; color: var(--text-color);",

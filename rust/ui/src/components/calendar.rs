@@ -134,13 +134,13 @@ pub fn CalendarModal() -> Element {
                                 let has_match = found.is_some();
                                 let played = found.as_ref().is_some_and(|(_, m)| truthy(get(m, "played")));
                                 let (bg, border) = if today {
-                                    ("rgba(242, 181, 68, 0.05)", "2px solid var(--accent-color)")
+                                    ("rgba(74, 163, 255, 0.05)", "2px solid var(--accent-color)")
                                 } else if has_match {
-                                    ("rgba(242, 181, 68, 0.03)", "1px solid rgba(242, 181, 68, 0.2)")
+                                    ("rgba(74, 163, 255, 0.03)", "1px solid rgba(74, 163, 255, 0.2)")
                                 } else {
                                     ("rgba(255, 255, 255, 0.02)", "1px solid rgba(255, 255, 255, 0.05)")
                                 };
-                                let shadow = if today { "0 0 15px rgba(242, 181, 68, 0.2)" } else { "none" };
+                                let shadow = if today { "0 0 15px rgba(74, 163, 255, 0.2)" } else { "none" };
                                 rsx! {
                                     div { key: "{i}", style: "background: {bg}; border: {border}; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; position: relative; box-shadow: {shadow};",
                                         div { style: "display: flex; justify-content: space-between; align-items: center;",
@@ -173,11 +173,11 @@ pub fn CalendarModal() -> Element {
                 }
                 footer { style: "margin-top: 24px; display: flex; gap: 24px; font-size: 0.8rem; color: var(--text-secondary);",
                     div { style: "display: flex; align-items: center; gap: 8px;",
-                        div { style: "width: 12px; height: 12px; border-radius: 4px; border: 2px solid var(--accent-color); background: rgba(242, 181, 68, 0.05);" }
+                        div { style: "width: 12px; height: 12px; border-radius: 4px; border: 2px solid var(--accent-color); background: rgba(74, 163, 255, 0.05);" }
                         span { "Current Date (Today)" }
                     }
                     div { style: "display: flex; align-items: center; gap: 8px;",
-                        div { style: "width: 12px; height: 12px; border-radius: 4px; border: 1px solid rgba(242, 181, 68, 0.2); background: rgba(242, 181, 68, 0.03);" }
+                        div { style: "width: 12px; height: 12px; border-radius: 4px; border: 1px solid rgba(74, 163, 255, 0.2); background: rgba(74, 163, 255, 0.03);" }
                         span { "League Matchday" }
                     }
                 }

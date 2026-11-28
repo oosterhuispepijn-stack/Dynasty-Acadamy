@@ -286,3 +286,18 @@ for display only (`components::common::shirt_number`), never saved. `rust/ui/too
 applied the one-off sweeps. Engine-generated text is unchanged (it must match the recordings).
 Consequences: ADR-011's pixel comparison no longer applies after this pass; the e2e suite still
 does (classes and the texts it reads are kept).
+
+## ADR-026: Club Night colours and a compact shell
+Status: accepted (2026-11-29)
+Context: The user asked for new colours and bigger layout changes, leaving the palette to the
+design skills' judgement.
+Decision: Supersedes ADR-025's palette (type, shirt numbers and charts stay). Ink-navy surfaces
+(#0b0d14 page, #11141c card, #1a1e28 raised), chalk text (#eef0f5 / #a3a9b8 / #7a8296), and one
+kit-blue accent (#4aa3ff): the only hue that never collides with win green, defeat red or warning
+amber, so blue always means "yours". The shell is a 224px rail (wordmark, 32px rows, calendar,
+Save and Home in a footer) and a sticky status strip (club and context, today's date with task
+progress, budget, Advance Day as the one primary action). The dashboard is "club at a glance":
+fixture beside today's tasks, a compact stat row, the academy pipeline beside results. Buttons
+press to 0.97; each view rises in once (reduced-motion: fade only).
+Consequences: The fit audit (rust/ui/e2e-tmp/fit.mjs) finds no overflow at 1366, 1280 and 1024 px;
+below 1180px the date chip hides and the dashboard stacks. The e2e suite is unchanged at 8/9.

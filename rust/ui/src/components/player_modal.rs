@@ -92,7 +92,7 @@ fn AttributeRadar(attributes: Value) -> Element {
             SectionLabel { "Hex Radar" }
             svg { width: "130", height: "130", view_box: "0 0 130 130", style: "overflow: visible;",
                 polygon { points: "{outer}", fill: "none", stroke: "rgba(255,255,255,0.15)", stroke_width: "1" }
-                polygon { points: "{points}", fill: "rgba(242, 181, 68, 0.25)", stroke: "var(--accent-color)", stroke_width: "2" }
+                polygon { points: "{points}", fill: "rgba(74, 163, 255, 0.25)", stroke: "var(--accent-color)", stroke_width: "2" }
                 for (i, label) in labels.iter().enumerate() {
                     {
                         let angle = std::f64::consts::PI / 3.0 * i as f64 - std::f64::consts::PI / 2.0;
@@ -327,7 +327,7 @@ pub fn PlayerModal() -> Element {
                             div { style: "display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap;",
                                 span { class: "stat-badge", style: "padding: 2px 8px; font-size: 0.65rem; background: rgba(255,255,255,0.08); color: var(--paper); font-weight: 600;", "{position}" }
                                 span { class: "stat-badge", style: "padding: 2px 8px; font-size: 0.65rem;", "{to_str(get(&player, \"age\"))} yrs" }
-                                span { class: "stat-badge", style: "padding: 2px 8px; font-size: 0.65rem; background: rgba(242, 181, 68, 0.12);", "{tier}" }
+                                span { class: "stat-badge", style: "padding: 2px 8px; font-size: 0.65rem; background: rgba(74, 163, 255, 0.12);", "{tier}" }
                                 if let Some(name) = archetype_name {
                                     span { class: "stat-badge", style: "padding: 2px 8px; font-size: 0.65rem; background: rgba(255,255,255,0.05); color: var(--paper);", "{name}" }
                                 }

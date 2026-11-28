@@ -3,7 +3,7 @@
 use dioxus::prelude::*;
 use jsv::{Value, get, items, num, to_str, truthy};
 
-use super::AcademyPipeline;
+use super::{AcademyPipeline, ResultsBars};
 use crate::js::{self, iff};
 use crate::state::{Game, day_plan};
 
@@ -67,25 +67,43 @@ pub fn Dashboard() -> Element {
     };
     rsx! {
         div { class: "dashboard-view",
-            div { class: "hero-card",
-                h2 { class: "hero-match-teams",
-                    "{to_str(get(&club, \"name\"))} "
-                    span { style: "opacity: 0.5; font-size: 1.5rem; margin: 0 20px;", "vs" }
-                    " {opponent}"
+            div { class: "dash-top",
+                div { class: "hero-card",
+                    h2 { class: "hero-match-teams",
+                        "{to_str(get(&club, \"name\"))} "
+                        span { style: "opacity: 0.5; font-size: 1.5rem; margin: 0 20px;", "vs" }
+                        " {opponent}"
+                    }
+                    div { class: "hero-meta",
+                        p { strong { "Matchweek {jsv::number_to_string(week)}" } " · {competition}" }
+                        p { "{date_text}" }
+                        p { "{kickoff}" }
+                        p { "{to_str(jsv::path(&club, &[\"stadium\", \"name\"]))}" }
+                    }
+                    div { class: "countdown-box", "{countdown}" }
+                    div { style: "display: flex; gap: 16px; margin-top: 32px;",
+                        button { class: "hero-card-button primary", onclick: move |_| g.navigate("squad"), "Manage Squad" }
+                        button { class: "hero-card-button secondary", onclick: move |_| g.navigate("matchday"), "Go To Matchday" }
+                    }
                 }
-                div { class: "hero-meta",
-                    p { strong { "Matchweek {jsv::number_to_string(week)}" } " · {competition}" }
-                    p { "{date_text}" }
-                    p { "{kickoff}" }
-                    p { "{to_str(jsv::path(&club, &[\"stadium\", \"name\"]))}" }
-                }
-                div { class: "countdown-box", "{countdown}" }
-                div { style: "display: flex; gap: 16px; margin-top: 32px;",
-                    button { class: "hero-card-button primary", onclick: move |_| g.navigate("squad"), "Manage Squad" }
-                    button { class: "hero-card-button secondary", onclick: move |_| g.navigate("matchday"), "Go To Matchday" }
+                div { class: "task-list",
+                    div { class: "board-head",
+                        h3 { "{to_str(get(&plan, \"name\"))} — {to_str(get(&plan, \"focus\"))}" }
+                        span { class: "mono", style: "font-size: 0.75rem; font-weight: 600; color: {iff(all_done, \"var(--up)\", \"var(--paper-dim)\")};", "{done}/{tasks.len()} done" }
+                    }
+                    div { style: "height: 6px; background: rgba(255,255,255,0.08); border-radius: 3px; margin: 8px 0 12px; overflow: hidden;",
+                        div { style: "width: {progress}%; height: 100%; background: {iff(all_done, \"var(--success-color)\", \"var(--accent-color)\")}; transition: width 0.3s ease;" }
+                    }
+                    p { style: "color: var(--text-secondary); font-size: 0.875rem; line-height: 1.5; margin: 0 0 12px;", "{to_str(get(&plan, \"summary\"))}" }
+                    p { style: "color: {iff(all_done, \"var(--success-color)\", \"var(--text-secondary)\")}; font-size: 0.78rem; font-weight: 600; margin: 0 0 20px;",
+                        if all_done { "Today's tasks are done. You can advance the day." } else { "Complete today's tasks to advance the day." }
+                    }
+                    for task in tasks.iter().cloned() {
+                        TaskItem { key: "{to_str(get(&task, \"id\"))}", done: completed.contains(&to_str(get(&task, "id"))), task }
+                    }
                 }
             }
-            div { class: "grid-container", style: "margin-bottom: 40px;",
+            div { class: "grid-container dash-stats",
                 div { class: "card",
                     h3 { "Academy Prestige" }
                     p { class: "stat-value", "{to_str(get(&club, \"prestige\"))}" }
@@ -109,24 +127,9 @@ pub fn Dashboard() -> Element {
                     p { style: "font-size: 0.75rem; color: var(--text-secondary);", if reports > 0 { "Waiting for review" } else { "None active" } }
                 }
             }
-            div { class: "dashboard-lower-grid",
-                div { class: "task-list",
-                    div { class: "board-head",
-                        h3 { "{to_str(get(&plan, \"name\"))} — {to_str(get(&plan, \"focus\"))}" }
-                        span { class: "mono", style: "font-size: 0.75rem; font-weight: 600; color: {iff(all_done, \"var(--up)\", \"var(--paper-dim)\")};", "{done}/{tasks.len()} done" }
-                    }
-                    div { style: "height: 6px; background: rgba(255,255,255,0.08); border-radius: 3px; margin: 8px 0 12px; overflow: hidden;",
-                        div { style: "width: {progress}%; height: 100%; background: {iff(all_done, \"var(--success-color)\", \"var(--accent-color)\")}; transition: width 0.3s ease;" }
-                    }
-                    p { style: "color: var(--text-secondary); font-size: 0.875rem; line-height: 1.5; margin: 0 0 12px;", "{to_str(get(&plan, \"summary\"))}" }
-                    p { style: "color: {iff(all_done, \"var(--success-color)\", \"var(--text-secondary)\")}; font-size: 0.78rem; font-weight: 600; margin: 0 0 20px;",
-                        if all_done { "Today's tasks are done. You can advance the day." } else { "Complete today's tasks to advance the day." }
-                    }
-                    for task in tasks.iter().cloned() {
-                        TaskItem { key: "{to_str(get(&task, \"id\"))}", done: completed.contains(&to_str(get(&task, "id"))), task }
-                    }
-                }
+            div { class: "dash-bottom",
                 AcademyPipeline { academy: get(&club, "academy").clone() }
+                ResultsBars { player_schedule: g.player_schedule(), width: 560.0 }
             }
         }
     }

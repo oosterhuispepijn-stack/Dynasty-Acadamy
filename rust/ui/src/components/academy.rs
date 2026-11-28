@@ -29,7 +29,7 @@ fn grade(v: &Value) -> &'static str {
 fn PotentialCell(player: Value) -> Element {
     let visibility = engine::player::native::visibility(num(get(&player, "age")));
     if truthy(get(&visibility, "grades")) {
-        return rsx! { span { class: "stat-badge", style: "background: rgba(242, 181, 68, 0.1); color: var(--paper);", "{grade(get(&player, \"potential\"))}" } };
+        return rsx! { span { class: "stat-badge", style: "background: rgba(74, 163, 255, 0.1); color: var(--paper);", "{grade(get(&player, \"potential\"))}" } };
     }
     if get(&visibility, "showPotential") == "range" {
         let low = jsv::max(
@@ -45,7 +45,7 @@ fn PotentialCell(player: Value) -> Element {
     rsx! {
         div { style: "display: flex; align-items: center; gap: 12px;",
             span { style: "min-width: 24px; font-weight: 600; color: var(--paper);", "{potential}" }
-            div { class: "progress-bar", style: "flex-grow: 1; height: 6px; background: rgba(242, 181, 68, 0.05);",
+            div { class: "progress-bar", style: "flex-grow: 1; height: 6px; background: rgba(74, 163, 255, 0.05);",
                 div { class: "progress-fill", style: "width: {potential}%; background: var(--accent-color);" }
             }
         }

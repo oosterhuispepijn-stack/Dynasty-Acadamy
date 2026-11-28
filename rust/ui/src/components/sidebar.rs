@@ -79,36 +79,37 @@ pub fn Sidebar(
     rsx! {
         if mobile_open { div { class: "sidebar-backdrop", onclick: move |_| close() } }
         aside { id: "sidebar", class: if mobile_open { "mobile-open" } else { "" },
-            div { class: "sidebar-actions",
-                if let Some(label) = mode_label { div { class: "mode-badge", "{label}" } }
-                button { class: "sidebar-control-button", onclick: move |_| { g.return_home(); close(); }, "Home" }
-                button { class: "sidebar-control-button", onclick: move |_| { g.save_game("Saved"); close(); }, "Save" }
+            div { class: "sidebar-brand",
+                span { class: "brand-mark", "DA" }
+                span { class: "brand-name", "Dynasty Academy" }
+                if let Some(label) = mode_label { span { class: "mode-badge", "{label}" } }
             }
-            nav { style: "flex-grow: 1; overflow-y: auto;",
+            nav { class: "sidebar-nav",
                 for (title, entries) in NAV_SECTIONS.iter().map(|(t, e)| (*t, e.iter().filter(|(id, _, _)| available.contains(id)).copied().collect::<Vec<_>>())).filter(|(_, e)| !e.is_empty()) {
-                    div { key: "{title}",
-                        p { style: "font-size: 0.62rem; font-weight: 600; color: var(--text-secondary); margin: 14px 0 4px 16px;", "{title}" }
+                    div { key: "{title}", class: "nav-section",
+                        p { class: "nav-section-title", "{title}" }
                         ul {
                             for (id, label, icon) in entries {
-                                li { key: "{id}", class: if active_view == id { "active" } else { "" }, style: "position: relative;",
+                                li { key: "{id}", class: if active_view == id { "active" } else { "" },
                                     onclick: move |_| { g.navigate(id); close(); },
-                                    Icon { name: icon, size: 17.0 }
-                                    "{label}"
+                                    Icon { name: icon, size: 16.0, stroke_width: 1.6 }
+                                    span { class: "nav-label", "{label}" }
                                     if id == "inbox" && unread_count > 0 {
-                                        span { style: "margin-left: auto; background: var(--danger-color, #ef4444); color: white; border-radius: 10px; font-size: 0.65rem; font-weight: 600; padding: 2px 8px;", "{unread_count}" }
-                                    }
-                                }
-                                if id == "league" {
-                                    div { style: "padding: 4px 16px 8px 44px;",
-                                        button { class: "text-button", style: "width: 100%; padding: 7px; font-size: 0.75rem; display: flex; align-items: center; justify-content: center; gap: 6px;",
-                                            onclick: move |_| { g.show_calendar_modal.set(true); close(); },
-                                            Icon { name: "calendar", size: 14.0 } " View Calendar"
-                                        }
+                                        span { class: "nav-count", "{unread_count}" }
                                     }
                                 }
                             }
                         }
                     }
+                }
+            }
+            div { class: "sidebar-actions",
+                button { class: "sidebar-control-button", onclick: move |_| { g.show_calendar_modal.set(true); close(); },
+                    Icon { name: "calendar", size: 16.0, stroke_width: 1.6 } span { "View Calendar" }
+                }
+                div { class: "sidebar-action-row",
+                    button { class: "sidebar-control-button", onclick: move |_| { g.save_game("Saved"); close(); }, "Save" }
+                    button { class: "sidebar-control-button", onclick: move |_| { g.return_home(); close(); }, "Home" }
                 }
             }
         }

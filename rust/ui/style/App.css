@@ -1818,3 +1818,115 @@ input[type="range"] { accent-color: var(--paper-dim); }
 }
 /* Charts never outgrow their drawn size: text and marks stay at true scale. */
 .chart-panel .chart { max-width: 1000px; }
+
+/* ============================================================================
+   CLUB NIGHT LAYER — the night match on the telly. Ink-navy surfaces, chalk
+   text, one kit-blue accent: the only hue that never collides with a win
+   (green), a defeat (red) or a warning (amber), so blue always means "yours".
+   ========================================================================== */
+:root {
+  --ink-900: #07080d; --ink-850: #0b0d14; --ink-800: #090b11; --ink-750: #11141c;
+  --ink-700: #1a1e28; --ink-650: #212634; --ink-600: #2a3040;
+  --rule-faint: rgba(238, 240, 245, 0.05); --rule: rgba(238, 240, 245, 0.08); --rule-strong: rgba(238, 240, 245, 0.15);
+  --paper: #eef0f5; --paper-dim: #a3a9b8; --paper-faint: #7a8296;
+  --spot: #4aa3ff; --spot-bright: #74b9ff; --spot-wash: rgba(74, 163, 255, 0.12); --spot-edge: rgba(74, 163, 255, 0.45);
+  --plate: #eef0f5; --plate-ink: #0b0d14;
+  --up: #4cc38a; --down: #e5484d; --warn: #f0a14a;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+::selection { background: var(--spot); color: var(--plate-ink); }
+body { background-color: var(--ink-850); }
+
+/* Shell: a compact rail and a slim status strip. */
+#app { grid-template-columns: 224px minmax(0, 1fr); }
+#sidebar { padding: 16px 12px; gap: 12px; background: var(--ink-800); }
+.sidebar-brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 12px; border-bottom: 1px solid var(--rule); flex-wrap: wrap; }
+.brand-mark {
+  display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
+  border-radius: 6px; background: var(--spot); color: var(--plate-ink);
+  font-family: var(--font-figure); font-weight: 700; font-size: 0.95rem;
+}
+.brand-name { font-weight: 600; font-size: 0.9375rem; color: var(--paper); }
+.sidebar-brand .mode-badge { width: 100%; margin: 0; padding: 0; border: 0; background: none; font-size: 0.75rem; }
+.sidebar-nav { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.nav-section + .nav-section { margin-top: 16px; }
+.nav-section-title { margin: 0 0 4px 8px; font-size: 0.75rem; font-weight: 500; color: var(--paper-faint); }
+#sidebar nav li {
+  height: 32px; padding: 0 8px; gap: 10px; margin-bottom: 2px;
+  font-size: 0.875rem; font-weight: 500; border-radius: 6px; color: var(--paper-dim);
+}
+#sidebar nav li svg { color: var(--paper-faint); }
+#sidebar nav li:hover svg { color: var(--paper); }
+#sidebar nav li.active { background: var(--ink-700); color: var(--paper); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05); }
+#sidebar nav li.active::before { content: ""; position: absolute; left: -12px; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--spot); }
+#sidebar nav li.active svg { color: var(--spot); }
+.nav-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nav-count { min-width: 20px; height: 18px; padding: 0 6px; border-radius: 9px; background: var(--spot); color: var(--plate-ink); font-size: 0.6875rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; }
+.sidebar-actions { display: grid; gap: 8px; margin: 0; padding: 12px 0 0; border-top: 1px solid var(--rule); border-bottom: 0; }
+.sidebar-action-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sidebar-control-button { min-height: 32px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 500; border-radius: 8px; background: var(--ink-750); }
+
+#main-content { padding: 0 32px 64px; background: var(--ink-850); }
+.topbar {
+  position: sticky; top: 0; z-index: 5;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 24px;
+  margin: 0 -32px 32px; padding: 12px 32px; min-height: 64px;
+  background: rgba(11, 13, 20, 0.92); backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--rule);
+}
+.manager-profile { min-width: 0; }
+.strip-club { margin: 0; font-family: var(--font-figure); font-size: 1.375rem; font-weight: 600; line-height: 1.1; color: var(--paper); }
+.strip-meta { margin: 2px 0 0; font-size: 0.8125rem; color: var(--paper-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.strip-day { display: flex; align-items: center; gap: 12px; padding: 0 16px; height: 40px; border-radius: 8px; background: var(--ink-750); border: 1px solid var(--rule); white-space: nowrap; }
+.strip-date { font-size: 0.875rem; font-weight: 600; color: var(--paper); }
+.strip-progress { position: relative; width: 64px; height: 4px; border-radius: 2px; background: var(--ink-650); overflow: hidden; }
+.strip-progress-fill { position: absolute; inset: 0; background: var(--spot); transform-origin: left; transform: scaleX(calc(var(--done) / 100%)); transition: transform 300ms var(--ease-out); }
+.strip-tasks { font-size: 0.8125rem; color: var(--paper-faint); font-variant-numeric: tabular-nums; }
+.topbar-actions { gap: 12px; flex-wrap: nowrap; }
+.save-message { margin: 0; font-size: 0.8125rem; color: var(--up); white-space: nowrap; }
+.budget-badge { min-height: 40px; min-width: 0; padding: 4px 12px; border-radius: 8px; background: var(--ink-750); }
+.budget-badge span { font-family: var(--font-text); font-size: 0.6875rem; color: var(--paper-faint); }
+.budget-badge strong { color: var(--paper); font-size: 1.125rem; }
+.topbar-button.accent { min-height: 40px; padding: 0 20px; border-radius: 8px; }
+.topbar-button.accent:disabled { background: var(--ink-700); color: var(--paper-faint); border-color: var(--rule); opacity: 1; }
+@media (max-width: 1180px) {
+  .topbar { grid-template-columns: minmax(0, 1fr) auto; }
+  .strip-day { display: none; }
+}
+
+/* Dashboard: the club at a glance. */
+.dash-top { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 24px; margin-bottom: 24px; align-items: stretch; }
+.dash-top .hero-card { margin: 0; padding: 28px 32px; }
+.dash-top .hero-match-teams { font-size: 2.75rem; }
+.dash-top .task-list { margin: 0; padding: 20px 24px; background: var(--ink-750); border: 1px solid var(--rule); border-radius: var(--r-lg); }
+.dash-stats { margin-bottom: 24px; gap: 16px; }
+.dash-stats .card { padding: 16px 20px; }
+.dash-stats .stat-value { font-size: 2rem; margin: 8px 0 4px; }
+.dash-bottom { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.dash-bottom .chart-panel { margin: 0; }
+@media (max-width: 1180px) {
+  .dash-top, .dash-bottom { grid-template-columns: 1fr; }
+}
+.hero-card { background: linear-gradient(180deg, #141824 0%, #11141c 100%); }
+
+/* Press feedback and hover only where a pointer hovers (Emil). */
+button { transition: transform 140ms var(--ease-out), background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out); }
+button:active:not(:disabled) { transform: scale(0.97); }
+:focus-visible { outline: 2px solid var(--spot); outline-offset: 2px; }
+
+/* One short entrance per screen: the view rises into place. */
+#main-content > :not(.topbar) { animation: view-in 260ms var(--ease-out) both; }
+@keyframes view-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) {
+  #main-content > :not(.topbar) { animation: view-fade 160ms ease both; }
+  @keyframes view-fade { from { opacity: 0; } }
+}
+
+/* Fit: the scoreboard lays out in a grid so the countdown never sits on a team name. */
+.dash-top .hero-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-auto-rows: min-content; column-gap: 24px; align-content: start; }
+.dash-top .hero-card > .hero-match-teams { grid-column: 1; grid-row: 1; margin: 0 0 16px; overflow-wrap: anywhere; }
+.dash-top .hero-card > .countdown-box { position: static; grid-column: 2; grid-row: 1; align-self: start; }
+.dash-top .hero-card > .hero-meta, .dash-top .hero-card > div:last-child { grid-column: 1 / -1; }
+.dash-top .hero-card > div:last-child { margin-top: 24px !important; }
+.task-item .table-action { white-space: nowrap; flex: none; }
+.dash-top { align-items: start; }
