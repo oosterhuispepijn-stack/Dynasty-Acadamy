@@ -30,6 +30,15 @@ fn run<T>(f: impl FnOnce() -> Result<T, String>) -> napi::Result<T> {
     }
 }
 
+/// `seasonRounds`.
+#[napi(js_name = "seasonRounds")]
+pub fn season_rounds(team_count: f64) -> napi::Result<f64> {
+    run(move || {
+        let out = port::season_rounds(team_count);
+        Ok(out)
+    })
+}
+
 /// `youthSeasonRounds`.
 #[napi(js_name = "youthSeasonRounds")]
 pub fn youth_season_rounds(team_count: String) -> napi::Result<String> {

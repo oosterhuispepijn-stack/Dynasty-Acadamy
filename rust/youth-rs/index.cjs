@@ -452,7 +452,7 @@ module.exports.promotionCheck = function promotionCheck (a0) {
 }
 }
 const guards = {
-
+  seasonRounds: [false, []],
 }
 const JS_ERRORS = /^(TypeError|RangeError|SyntaxError|ReferenceError|URIError|EvalError): ([\s\S]*)$/
 const jsError = e => {
