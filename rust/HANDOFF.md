@@ -7,10 +7,7 @@ builds as one crate, `rust/engine`; `engine::game`, `engine::save_compatibility`
 
 UI: every React screen is ported to Dioxus in rust/ui (build: rust/ui/build.sh; e2e:
 npx playwright test -c rust/ui/playwright.config.mjs, which serves rust/ui/dist on 5174 and
-refuses to reuse a server already there). Against the release build, 8/9 reference tests pass; the
-daily-loop test fails the same way in React (Instant Result stops at half-time first; with a second
-click the week completes), and the profile test is flaky in both apps (story text can contain
-"technical"). ADR-011 screenshots (rust/ui/tools/screens.mjs, one React-made save loaded in both
+refuses to reuse a server already there). The reference suite passes 9/9 against both React and the Rust release build (the spec now clicks Instant Result twice, since it stops once at half-time, and matches the profile headings exactly). ADR-011 screenshots (rust/ui/tools/screens.mjs, one React-made save loaded in both
 apps): Home, Dashboard, Squad, Academy, Recruitment, Finances, Matchday and Live Match differ in at
 most 0.01% of pixels.
 
