@@ -445,7 +445,7 @@ static S_POSITION_GROUP_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "positionGroupWire")]
 pub fn position_group_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let position: Value = wire::read_value(r, &S_POSITION_GROUP_0)?;
+        let position: serde_json::Value = wire::read_value(r, &S_POSITION_GROUP_0)?;
         let out = &port::position_group(position)?;
         wire::write_value(w, out, &S_POSITION_GROUP_OUT)?;
         Ok(())
@@ -459,7 +459,7 @@ static S_IS_GOALKEEPER_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "isGoalkeeperWire")]
 pub fn is_goalkeeper_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let position: Value = wire::read_value(r, &S_IS_GOALKEEPER_0)?;
+        let position: serde_json::Value = wire::read_value(r, &S_IS_GOALKEEPER_0)?;
         let out = &port::is_goalkeeper(position)?;
         wire::write_value(w, out, &S_IS_GOALKEEPER_OUT)?;
         Ok(())
@@ -473,7 +473,7 @@ static S_IS_DEFENDER_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "isDefenderWire")]
 pub fn is_defender_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let position: Value = wire::read_value(r, &S_IS_DEFENDER_0)?;
+        let position: serde_json::Value = wire::read_value(r, &S_IS_DEFENDER_0)?;
         let out = &port::is_defender(position)?;
         wire::write_value(w, out, &S_IS_DEFENDER_OUT)?;
         Ok(())
@@ -488,8 +488,8 @@ static S_POSITION_FITS_SLOT_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "positionFitsSlotWire")]
 pub fn position_fits_slot_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let player_position: Value = wire::read_value(r, &S_POSITION_FITS_SLOT_0)?;
-        let slot_position: Value = wire::read_value(r, &S_POSITION_FITS_SLOT_1)?;
+        let player_position: serde_json::Value = wire::read_value(r, &S_POSITION_FITS_SLOT_0)?;
+        let slot_position: serde_json::Value = wire::read_value(r, &S_POSITION_FITS_SLOT_1)?;
         let out = &port::position_fits_slot(player_position, slot_position)?;
         wire::write_value(w, out, &S_POSITION_FITS_SLOT_OUT)?;
         Ok(())
@@ -504,8 +504,8 @@ static S_POSITION_FIT_SCORE_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "positionFitScoreWire")]
 pub fn position_fit_score_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let player_position: Value = wire::read_value(r, &S_POSITION_FIT_SCORE_0)?;
-        let slot_position: Value = wire::read_value(r, &S_POSITION_FIT_SCORE_1)?;
+        let player_position: serde_json::Value = wire::read_value(r, &S_POSITION_FIT_SCORE_0)?;
+        let slot_position: serde_json::Value = wire::read_value(r, &S_POSITION_FIT_SCORE_1)?;
         let out = &port::position_fit_score(player_position, slot_position)?;
         wire::write_value(w, out, &S_POSITION_FIT_SCORE_OUT)?;
         Ok(())
@@ -520,8 +520,8 @@ static S_DISPLAY_POSITION_FOR_AGE_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "displayPositionForAgeWire")]
 pub fn display_position_for_age_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let position: Value = wire::read_value(r, &S_DISPLAY_POSITION_FOR_AGE_0)?;
-        let age: Value = wire::read_value(r, &S_DISPLAY_POSITION_FOR_AGE_1)?;
+        let position: serde_json::Value = wire::read_value(r, &S_DISPLAY_POSITION_FOR_AGE_0)?;
+        let age: serde_json::Value = wire::read_value(r, &S_DISPLAY_POSITION_FOR_AGE_1)?;
         let out = &port::display_position_for_age(position, age)?;
         wire::write_value(w, out, &S_DISPLAY_POSITION_FOR_AGE_OUT)?;
         Ok(())
@@ -535,7 +535,7 @@ static S_NORMALIZE_DETAILED_POSITION_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "normalizeDetailedPositionWire")]
 pub fn normalize_detailed_position_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let position: Value = wire::read_value(r, &S_NORMALIZE_DETAILED_POSITION_0)?;
+        let position: serde_json::Value = wire::read_value(r, &S_NORMALIZE_DETAILED_POSITION_0)?;
         let out = &port::normalize_detailed_position(position)?;
         wire::write_value(w, out, &S_NORMALIZE_DETAILED_POSITION_OUT)?;
         Ok(())
@@ -562,8 +562,8 @@ static S_CALCULATE_PLAYER_RATING_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "calculatePlayerRatingWire")]
 pub fn calculate_player_rating_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let position: Value = wire::read_value(r, &S_CALCULATE_PLAYER_RATING_0)?;
-        let attributes: Value = wire::read_value(r, &S_CALCULATE_PLAYER_RATING_1)?;
+        let position: serde_json::Value = wire::read_value(r, &S_CALCULATE_PLAYER_RATING_0)?;
+        let attributes: serde_json::Value = wire::read_value(r, &S_CALCULATE_PLAYER_RATING_1)?;
         let out = &port::calculate_player_rating(position, attributes)?;
         wire::write_value(w, out, &S_CALCULATE_PLAYER_RATING_OUT)?;
         Ok(())
@@ -578,8 +578,8 @@ static S_GENERATE_ATTRIBUTES_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "generateAttributesWire")]
 pub fn generate_attributes_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let position: Value = wire::read_value(r, &S_GENERATE_ATTRIBUTES_0)?;
-        let base_rating: Value = wire::read_value(r, &S_GENERATE_ATTRIBUTES_1)?;
+        let position: serde_json::Value = wire::read_value(r, &S_GENERATE_ATTRIBUTES_0)?;
+        let base_rating: serde_json::Value = wire::read_value(r, &S_GENERATE_ATTRIBUTES_1)?;
         let out = &port::generate_attributes(position, base_rating)?;
         wire::write_value(w, out, &S_GENERATE_ATTRIBUTES_OUT)?;
         Ok(())
@@ -593,7 +593,7 @@ static S_WITH_EXTENDED_ATTRIBUTES_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "withExtendedAttributesWire")]
 pub fn with_extended_attributes_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let attributes: Value = wire::read_value(r, &S_WITH_EXTENDED_ATTRIBUTES_0)?;
+        let attributes: serde_json::Value = wire::read_value(r, &S_WITH_EXTENDED_ATTRIBUTES_0)?;
         let out = &port::with_extended_attributes(attributes)?;
         wire::write_value(w, out, &S_WITH_EXTENDED_ATTRIBUTES_OUT)?;
         Ok(())
@@ -607,7 +607,7 @@ static S_GENERATE_PERSONALITY_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "generatePersonalityWire")]
 pub fn generate_personality_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let archetype_id: Value = wire::read_value(r, &S_GENERATE_PERSONALITY_0)?;
+        let archetype_id: serde_json::Value = wire::read_value(r, &S_GENERATE_PERSONALITY_0)?;
         let out = &port::generate_personality(archetype_id)?;
         wire::write_value(w, out, &S_GENERATE_PERSONALITY_OUT)?;
         Ok(())
@@ -621,7 +621,7 @@ static S_GENERATE_HIDDEN_ATTRIBUTES_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "generateHiddenAttributesWire")]
 pub fn generate_hidden_attributes_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let archetype_id: Value = wire::read_value(r, &S_GENERATE_HIDDEN_ATTRIBUTES_0)?;
+        let archetype_id: serde_json::Value = wire::read_value(r, &S_GENERATE_HIDDEN_ATTRIBUTES_0)?;
         let out = &port::generate_hidden_attributes(archetype_id)?;
         wire::write_value(w, out, &S_GENERATE_HIDDEN_ATTRIBUTES_OUT)?;
         Ok(())
@@ -635,7 +635,7 @@ static S_GENERATE_AGENT_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "generateAgentWire")]
 pub fn generate_agent_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let skill: Value = wire::read_value(r, &S_GENERATE_AGENT_0)?;
+        let skill: serde_json::Value = wire::read_value(r, &S_GENERATE_AGENT_0)?;
         let out = &port::generate_agent(skill)?;
         wire::write_value(w, out, &S_GENERATE_AGENT_OUT)?;
         Ok(())
@@ -661,7 +661,7 @@ static S_MIGRATE_PLAYER_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "migratePlayerWire")]
 pub fn migrate_player_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let player: Value = wire::read_value(r, &S_MIGRATE_PLAYER_0)?;
+        let player: serde_json::Value = wire::read_value(r, &S_MIGRATE_PLAYER_0)?;
         let out = &port::migrate_player(player)?;
         wire::write_value(w, out, &S_MIGRATE_PLAYER_OUT)?;
         Ok(())
@@ -676,9 +676,9 @@ static S_DEVELOP_PLAYER_ATTRIBUTES_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "developPlayerAttributesWire")]
 pub fn develop_player_attributes_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let player: Value = wire::read_value(r, &S_DEVELOP_PLAYER_ATTRIBUTES_0)?;
-        let growth_chance: Value = wire::read_value(r, &S_DEVELOP_PLAYER_ATTRIBUTES_1)?;
-        let options: Option<Value> = wire::read_dyn_opt(r)?;
+        let player: serde_json::Value = wire::read_value(r, &S_DEVELOP_PLAYER_ATTRIBUTES_0)?;
+        let growth_chance: serde_json::Value = wire::read_value(r, &S_DEVELOP_PLAYER_ATTRIBUTES_1)?;
+        let options: Option<serde_json::Value> = wire::read_dyn_opt(r)?;
         let out = &port::develop_player_attributes(player, growth_chance, options)?;
         wire::write_value(w, out, &S_DEVELOP_PLAYER_ATTRIBUTES_OUT)?;
         Ok(())
@@ -692,8 +692,8 @@ static S_EVOLVE_POTENTIAL_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "evolvePotentialWire")]
 pub fn evolve_potential_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let player: Value = wire::read_value(r, &S_EVOLVE_POTENTIAL_0)?;
-        let context: Option<Value> = wire::read_dyn_opt(r)?;
+        let player: serde_json::Value = wire::read_value(r, &S_EVOLVE_POTENTIAL_0)?;
+        let context: Option<serde_json::Value> = wire::read_dyn_opt(r)?;
         let out = &port::evolve_potential(player, context)?;
         wire::write_value(w, out, &S_EVOLVE_POTENTIAL_OUT)?;
         Ok(())
@@ -707,7 +707,7 @@ static S_POTENTIAL_TIER_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "potentialTierWire")]
 pub fn potential_tier_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let player: Value = wire::read_value(r, &S_POTENTIAL_TIER_0)?;
+        let player: serde_json::Value = wire::read_value(r, &S_POTENTIAL_TIER_0)?;
         let out = &port::potential_tier(player)?;
         wire::write_value(w, out, &S_POTENTIAL_TIER_OUT)?;
         Ok(())
@@ -721,7 +721,7 @@ static S_MARKET_VALUE_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "marketValueWire")]
 pub fn market_value_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let player: Value = wire::read_value(r, &S_MARKET_VALUE_0)?;
+        let player: serde_json::Value = wire::read_value(r, &S_MARKET_VALUE_0)?;
         let out = &port::market_value(player)?;
         wire::write_value(w, out, &S_MARKET_VALUE_OUT)?;
         Ok(())
@@ -735,7 +735,7 @@ static S_WAGE_DEMAND_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "wageDemandWire")]
 pub fn wage_demand_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let player: Value = wire::read_value(r, &S_WAGE_DEMAND_0)?;
+        let player: serde_json::Value = wire::read_value(r, &S_WAGE_DEMAND_0)?;
         let club_prestige: Option<f64> = r.opt_js(|r| r.f64())?;
         let out = &port::wage_demand(player, club_prestige)?;
         wire::write_value(w, out, &S_WAGE_DEMAND_OUT)?;
@@ -750,7 +750,7 @@ static S_VISIBILITY_FOR_AGE_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "visibilityForAgeWire")]
 pub fn visibility_for_age_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let age: Value = wire::read_value(r, &S_VISIBILITY_FOR_AGE_0)?;
+        let age: serde_json::Value = wire::read_value(r, &S_VISIBILITY_FOR_AGE_0)?;
         let out = &port::visibility_for_age(age)?;
         wire::write_value(w, out, &S_VISIBILITY_FOR_AGE_OUT)?;
         Ok(())
@@ -764,11 +764,11 @@ static S_GENERATE_RANDOM_PLAYER_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "generateRandomPlayerWire")]
 pub fn generate_random_player_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let id: Value = wire::read_value(r, &S_GENERATE_RANDOM_PLAYER_0)?;
+        let id: serde_json::Value = wire::read_value(r, &S_GENERATE_RANDOM_PLAYER_0)?;
         let min_age: Option<f64> = r.opt_js(|r| r.f64())?;
         let max_age: Option<f64> = r.opt_js(|r| r.f64())?;
         let is_academy: Option<bool> = r.opt_js(|r| r.bool())?;
-        let options: Option<Value> = wire::read_dyn_opt(r)?;
+        let options: Option<serde_json::Value> = wire::read_dyn_opt(r)?;
         let out = &port::generate_random_player(id, min_age, max_age, is_academy, options)?;
         wire::write_value(w, out, &S_GENERATE_RANDOM_PLAYER_OUT)?;
         Ok(())
@@ -782,9 +782,9 @@ static S_GENERATE_ACADEMY_INTAKE_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "generateAcademyIntakeWire")]
 pub fn generate_academy_intake_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let start_index: Value = wire::read_value(r, &S_GENERATE_ACADEMY_INTAKE_0)?;
+        let start_index: serde_json::Value = wire::read_value(r, &S_GENERATE_ACADEMY_INTAKE_0)?;
         let count: Option<f64> = r.opt_js(|r| r.f64())?;
-        let options: Option<Value> = wire::read_dyn_opt(r)?;
+        let options: Option<serde_json::Value> = wire::read_dyn_opt(r)?;
         let out = &port::generate_academy_intake(start_index, count, options)?;
         wire::write_value(w, out, &S_GENERATE_ACADEMY_INTAKE_OUT)?;
         Ok(())
@@ -799,8 +799,8 @@ static S_GENERATE_STARTING_ACADEMY_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "generateStartingAcademyWire")]
 pub fn generate_starting_academy_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let start_index: Value = wire::read_value(r, &S_GENERATE_STARTING_ACADEMY_0)?;
-        let count: Value = wire::read_value(r, &S_GENERATE_STARTING_ACADEMY_1)?;
+        let start_index: serde_json::Value = wire::read_value(r, &S_GENERATE_STARTING_ACADEMY_0)?;
+        let count: serde_json::Value = wire::read_value(r, &S_GENERATE_STARTING_ACADEMY_1)?;
         let dna_type: Option<String> = r.opt_js(|r| r.string16())?;
         let out = &port::generate_starting_academy(start_index, count, dna_type)?;
         wire::write_value(w, out, &S_GENERATE_STARTING_ACADEMY_OUT)?;
@@ -815,7 +815,7 @@ static S_CLASSIFY_INTAKE_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "classifyIntakeWire")]
 pub fn classify_intake_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let intake: Value = wire::read_value(r, &S_CLASSIFY_INTAKE_0)?;
+        let intake: serde_json::Value = wire::read_value(r, &S_CLASSIFY_INTAKE_0)?;
         let out = &port::classify_intake(intake)?;
         wire::write_value(w, out, &S_CLASSIFY_INTAKE_OUT)?;
         Ok(())

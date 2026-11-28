@@ -252,7 +252,7 @@ static S_CALCULATE_STAFF_RATING_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "calculateStaffRatingWire")]
 pub fn calculate_staff_rating_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let staff: Value = wire::read_value(r, &S_CALCULATE_STAFF_RATING_0)?;
+        let staff: serde_json::Value = wire::read_value(r, &S_CALCULATE_STAFF_RATING_0)?;
         let out = &port::calculate_staff_rating(staff)?;
         wire::write_value(w, out, &S_CALCULATE_STAFF_RATING_OUT)?;
         Ok(())
@@ -267,8 +267,8 @@ static S_STAFF_FIT_FOR_CLUB_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "staffFitForClubWire")]
 pub fn staff_fit_for_club_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let staff: Value = wire::read_value(r, &S_STAFF_FIT_FOR_CLUB_0)?;
-        let club: Value = wire::read_value(r, &S_STAFF_FIT_FOR_CLUB_1)?;
+        let staff: serde_json::Value = wire::read_value(r, &S_STAFF_FIT_FOR_CLUB_0)?;
+        let club: serde_json::Value = wire::read_value(r, &S_STAFF_FIT_FOR_CLUB_1)?;
         let out = &port::staff_fit_for_club(staff, club)?;
         wire::write_value(w, out, &S_STAFF_FIT_FOR_CLUB_OUT)?;
         Ok(())
@@ -282,7 +282,7 @@ static S_CREATE_STAFF_MEMBER_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "createStaffMemberWire")]
 pub fn create_staff_member_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let role: Value = wire::read_value(r, &S_CREATE_STAFF_MEMBER_0)?;
+        let role: serde_json::Value = wire::read_value(r, &S_CREATE_STAFF_MEMBER_0)?;
         let quality_min: Option<f64> = r.opt_js(|r| r.f64())?;
         let quality_max: Option<f64> = r.opt_js(|r| r.f64())?;
         let out = &port::create_staff_member(role, quality_min, quality_max)?;
@@ -312,9 +312,9 @@ static S_STAFF_SYSTEM_ABILITY_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "staffSystemAbilityWire")]
 pub fn staff_system_ability_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let club: Value = wire::read_value(r, &S_STAFF_SYSTEM_ABILITY_0)?;
-        let role: Value = wire::read_value(r, &S_STAFF_SYSTEM_ABILITY_1)?;
-        let attributes: Option<Value> = wire::read_dyn_opt(r)?;
+        let club: serde_json::Value = wire::read_value(r, &S_STAFF_SYSTEM_ABILITY_0)?;
+        let role: serde_json::Value = wire::read_value(r, &S_STAFF_SYSTEM_ABILITY_1)?;
+        let attributes: Option<serde_json::Value> = wire::read_dyn_opt(r)?;
         let out = &port::staff_system_ability(club, role, attributes)?;
         wire::write_value(w, out, &S_STAFF_SYSTEM_ABILITY_OUT)?;
         Ok(())
@@ -330,9 +330,9 @@ static S_STAFF_TRAIT_BONUS_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "staffTraitBonusWire")]
 pub fn staff_trait_bonus_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let club: Value = wire::read_value(r, &S_STAFF_TRAIT_BONUS_0)?;
-        let roles: Value = wire::read_value(r, &S_STAFF_TRAIT_BONUS_1)?;
-        let tag: Value = wire::read_value(r, &S_STAFF_TRAIT_BONUS_2)?;
+        let club: serde_json::Value = wire::read_value(r, &S_STAFF_TRAIT_BONUS_0)?;
+        let roles: serde_json::Value = wire::read_value(r, &S_STAFF_TRAIT_BONUS_1)?;
+        let tag: serde_json::Value = wire::read_value(r, &S_STAFF_TRAIT_BONUS_2)?;
         let out = &port::staff_trait_bonus(club, roles, tag)?;
         wire::write_value(w, out, &S_STAFF_TRAIT_BONUS_OUT)?;
         Ok(())
@@ -347,8 +347,8 @@ static S_STAFF_SKILL_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "staffSkillWire")]
 pub fn staff_skill_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let club: Value = wire::read_value(r, &S_STAFF_SKILL_0)?;
-        let role: Value = wire::read_value(r, &S_STAFF_SKILL_1)?;
+        let club: serde_json::Value = wire::read_value(r, &S_STAFF_SKILL_0)?;
+        let role: serde_json::Value = wire::read_value(r, &S_STAFF_SKILL_1)?;
         let out = &port::staff_skill(club, role)?;
         wire::write_value(w, out, &S_STAFF_SKILL_OUT)?;
         Ok(())
@@ -363,8 +363,8 @@ static S_HAS_STAFF_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "hasStaffWire")]
 pub fn has_staff_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let club: Value = wire::read_value(r, &S_HAS_STAFF_0)?;
-        let role: Value = wire::read_value(r, &S_HAS_STAFF_1)?;
+        let club: serde_json::Value = wire::read_value(r, &S_HAS_STAFF_0)?;
+        let role: serde_json::Value = wire::read_value(r, &S_HAS_STAFF_1)?;
         let out = &port::has_staff(club, role)?;
         wire::write_value(w, out, &S_HAS_STAFF_OUT)?;
         Ok(())
@@ -378,7 +378,7 @@ static S_DEVELOP_STAFF_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "developStaffWire")]
 pub fn develop_staff_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let staff_list: Value = wire::read_value(r, &S_DEVELOP_STAFF_0)?;
+        let staff_list: serde_json::Value = wire::read_value(r, &S_DEVELOP_STAFF_0)?;
         let out = &port::develop_staff(staff_list)?;
         wire::write_value(w, out, &S_DEVELOP_STAFF_OUT)?;
         Ok(())
@@ -392,7 +392,7 @@ static S_MIGRATE_STAFF_MEMBER_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "migrateStaffMemberWire")]
 pub fn migrate_staff_member_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let staff: Value = wire::read_value(r, &S_MIGRATE_STAFF_MEMBER_0)?;
+        let staff: serde_json::Value = wire::read_value(r, &S_MIGRATE_STAFF_MEMBER_0)?;
         let out = &port::migrate_staff_member(staff)?;
         wire::write_value(w, out, &S_MIGRATE_STAFF_MEMBER_OUT)?;
         Ok(())
@@ -406,7 +406,7 @@ static S_SCOUT_REVEAL_LEVEL_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "scoutRevealLevelWire")]
 pub fn scout_reveal_level_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let club: Value = wire::read_value(r, &S_SCOUT_REVEAL_LEVEL_0)?;
+        let club: serde_json::Value = wire::read_value(r, &S_SCOUT_REVEAL_LEVEL_0)?;
         let out = &port::scout_reveal_level(club)?;
         wire::write_value(w, out, &S_SCOUT_REVEAL_LEVEL_OUT)?;
         Ok(())

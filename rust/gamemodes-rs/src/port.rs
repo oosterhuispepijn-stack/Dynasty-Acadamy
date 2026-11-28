@@ -2,7 +2,7 @@
 
 #![forbid(unsafe_code)]
 
-use serde_json::{Value, json};
+use jsv::{Value, json};
 
 /// `GAME_MODES` ids.
 pub const COACH: &str = "coach";
@@ -58,17 +58,35 @@ fn can_access(game_mode: Option<&str>, view: Option<&str>) -> bool {
 }
 
 /// Port of `getAvailableViews` (`src/logic/gameModes.js:28`).
-pub fn get_available_views(game_mode: Value) -> Result<Value, String> {
+pub fn get_available_views(game_mode: serde_json::Value) -> Result<serde_json::Value, String> {
+    get_available_views_impl(game_mode.into()).map(serde_json::Value::from)
+}
+
+fn get_available_views_impl(game_mode: Value) -> Result<Value, String> {
     Ok(json!(views(game_mode.as_str())))
 }
 
 /// Port of `canAccessView` (`src/logic/gameModes.js:32`).
-pub fn can_access_view(game_mode: Value, view: Value) -> Result<Value, String> {
+pub fn can_access_view(
+    game_mode: serde_json::Value,
+    view: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    can_access_view_impl(game_mode.into(), view.into()).map(serde_json::Value::from)
+}
+
+fn can_access_view_impl(game_mode: Value, view: Value) -> Result<Value, String> {
     Ok(json!(can_access(game_mode.as_str(), view.as_str())))
 }
 
 /// Port of `getSafeView` (`src/logic/gameModes.js:36`).
-pub fn get_safe_view(target_view: Value, game_mode: Value) -> Result<Value, String> {
+pub fn get_safe_view(
+    target_view: serde_json::Value,
+    game_mode: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    get_safe_view_impl(target_view.into(), game_mode.into()).map(serde_json::Value::from)
+}
+
+fn get_safe_view_impl(target_view: Value, game_mode: Value) -> Result<Value, String> {
     let target = target_view.as_str();
     let safe =
         target.is_some_and(|t| all_views().contains(&t)) && can_access(game_mode.as_str(), target);
@@ -81,6 +99,15 @@ pub fn get_safe_view(target_view: Value, game_mode: Value) -> Result<Value, Stri
 
 /// Port of `filterTasksForMode` (`src/logic/gameModes.js:42`).
 pub fn filter_tasks_for_mode(
+    tasks: serde_json::Value,
+    game_mode: serde_json::Value,
+    fallback_task: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    filter_tasks_for_mode_impl(tasks.into(), game_mode.into(), fallback_task.into())
+        .map(serde_json::Value::from)
+}
+
+fn filter_tasks_for_mode_impl(
     tasks: Value,
     game_mode: Value,
     fallback_task: Value,
@@ -95,14 +122,14 @@ pub fn filter_tasks_for_mode(
         .cloned()
         .collect();
     if !accessible.is_empty() {
-        return Ok(Value::Array(accessible));
+        return Ok(Value::from(accessible));
     }
     let truthy = match &fallback_task {
         Value::Null => false,
         Value::Bool(b) => *b,
-        Value::Number(n) => n.as_f64().is_some_and(|f| f != 0.0 && !f.is_nan()),
+        Value::Number(n) => *n != 0.0 && !n.is_nan(),
         Value::String(s) => !s.is_empty(),
-        other => !crate::js::is_undefined(other),
+        other => !jsv::is_undefined(other),
     };
     Ok(if truthy {
         json!([fallback_task])
@@ -116,7 +143,11 @@ fn dynasty_scope(game_mode: Option<&str>) -> bool {
 }
 
 /// Port of `hasDynastyScope` (`src/logic/gameModes.js:48`).
-pub fn has_dynasty_scope(game_mode: Value) -> Result<Value, String> {
+pub fn has_dynasty_scope(game_mode: serde_json::Value) -> Result<serde_json::Value, String> {
+    has_dynasty_scope_impl(game_mode.into()).map(serde_json::Value::from)
+}
+
+fn has_dynasty_scope_impl(game_mode: Value) -> Result<Value, String> {
     Ok(json!(dynasty_scope(game_mode.as_str())))
 }
 
@@ -130,7 +161,11 @@ fn mode_label(game_mode: Option<&str>) -> &'static str {
 }
 
 /// Port of `getModeLabel` (`src/logic/gameModes.js:52`).
-pub fn get_mode_label(game_mode: Value) -> Result<Value, String> {
+pub fn get_mode_label(game_mode: serde_json::Value) -> Result<serde_json::Value, String> {
+    get_mode_label_impl(game_mode.into()).map(serde_json::Value::from)
+}
+
+fn get_mode_label_impl(game_mode: Value) -> Result<Value, String> {
     Ok(json!(mode_label(game_mode.as_str())))
 }
 

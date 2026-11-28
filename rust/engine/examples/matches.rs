@@ -2,12 +2,12 @@
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
-use serde_json::json;
+use jsv::json;
 use std::time::Instant;
 
 fn main() {
-    engine::rng::set_seed(json!(2024)).ok();
-    let squad = |base: u32| -> Vec<serde_json::Value> {
+    engine::rng::set_seed(serde_json::json!(2024)).ok();
+    let squad = |base: u32| -> Vec<jsv::Value> {
         (0..16).map(|i| engine::player::native::random_player(json!(base + i), 19.0, 31.0, false, &json!({}))).collect()
     };
     let home = json!({ "name": "H", "squad": squad(1), "tactics": engine::constants::DEFAULT_TACTICS.clone() });

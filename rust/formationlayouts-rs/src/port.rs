@@ -3,7 +3,7 @@
 
 #![forbid(unsafe_code)]
 
-use serde_json::{Value, json};
+use jsv::{Value, json};
 use std::sync::LazyLock;
 
 /// `FORMATION_LAYOUTS`.
@@ -151,15 +151,19 @@ fn slots_for(formation_id: &Value) -> &'static Value {
 }
 
 /// Port of `getFormationSlots` (`src/logic/formationLayouts.js:71`).
-pub fn get_formation_slots(formation_id: Value) -> Result<Value, String> {
+pub fn get_formation_slots(formation_id: serde_json::Value) -> Result<serde_json::Value, String> {
+    get_formation_slots_impl(formation_id.into()).map(serde_json::Value::from)
+}
+
+fn get_formation_slots_impl(formation_id: Value) -> Result<Value, String> {
     Ok(slots_for(&formation_id).clone())
 }
 
 /// Typed entry points for the other engine crates (not bridged to JS).
 pub mod native {
     /// `getFormationSlots` without a copy.
-    pub fn formation_slots(formation_id: &str) -> &'static serde_json::Value {
-        super::slots_for(&serde_json::Value::String(formation_id.to_string()))
+    pub fn formation_slots(formation_id: &str) -> &'static super::Value {
+        super::slots_for(&super::Value::from(formation_id))
     }
 }
 
@@ -169,7 +173,11 @@ mod tests {
 
     #[test]
     fn every_formation_has_eleven_slots_and_unknown_falls_back() {
-        for (id, slots) in FORMATION_LAYOUTS.as_object().into_iter().flatten() {
+        for (id, slots) in FORMATION_LAYOUTS
+            .as_object()
+            .into_iter()
+            .flat_map(|o| o.iter())
+        {
             assert_eq!(slots.as_array().map(Vec::len), Some(11), "{id}");
         }
         assert_eq!(slots_for(&json!("9-9-9")), &FORMATION_LAYOUTS["4-3-3"]);

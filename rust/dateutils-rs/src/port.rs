@@ -7,7 +7,7 @@
 
 #![forbid(unsafe_code)]
 
-use serde_json::{Value, json};
+use jsv::{Value, json};
 
 /// Days since 1970-01-01 for a civil date (proleptic Gregorian).
 fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
@@ -62,8 +62,15 @@ fn date_for(week: f64, day: f64) -> Option<(i64, i64, i64)> {
 }
 
 /// Port of `getDateForWeekAndDay` (`src/logic/dateUtils.js:1`).
-pub fn get_date_for_week_and_day(week: Value, day: Value) -> Result<Value, String> {
-    let n = |v: &Value| crate::js::as_number(v).unwrap_or(f64::NAN);
+pub fn get_date_for_week_and_day(
+    week: serde_json::Value,
+    day: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    get_date_for_week_and_day_impl(week.into(), day.into()).map(serde_json::Value::from)
+}
+
+fn get_date_for_week_and_day_impl(week: Value, day: Value) -> Result<Value, String> {
+    let n = |v: &Value| jsv::as_num(v).unwrap_or(f64::NAN);
     Ok(match date_for(n(&week), n(&day)) {
         Some((y, m, d)) => json!({ "$date": format!("{y:04}-{m:02}-{d:02}T00:00:00.000Z") }),
         None => json!({ "$date": "Invalid" }),

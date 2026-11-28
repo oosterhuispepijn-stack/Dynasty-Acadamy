@@ -9,11 +9,11 @@
 
 use engine::constants::{CAREER_GOALS, DECISION_PROFILES, DNA_TYPES, STORY_ARCHETYPES};
 use engine::rng::native::{chance, pick, rand, rand_int};
+use jsv::{Map, Value, json};
 use jsv::{
     get, is_nullish, is_undefined, items, nn, nn_v, num, number, or, or_v, path, round, spread,
     truthy,
 };
-use serde_json::{Map, Value, json};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -387,23 +387,20 @@ pub mod native {
     }
 
     /// `withExtendedAttributes`: derives each missing extended attribute from its source.
-    pub fn with_extended(attributes: &Value) -> Map<String, Value> {
+    pub fn with_extended(attributes: &Value) -> Map {
         let mut complete = spread(attributes);
         for (name, source) in EXTENDED_ATTRIBUTES {
             let missing = complete.get(name).is_none_or(is_undefined);
             if missing {
                 let base = or(complete.get(source).unwrap_or(&jsv::UNDEFINED), 50.0);
-                complete.insert(
-                    name.into(),
-                    number(clamp_rating(base + rand_int(-8.0, 8.0))),
-                );
+                complete.insert(name, number(clamp_rating(base + rand_int(-8.0, 8.0))));
             }
         }
         complete
     }
 
     /// `generateAttributes`.
-    pub fn generate_attributes(position: &Value, base_rating: f64) -> Map<String, Value> {
+    pub fn generate_attributes(position: &Value, base_rating: f64) -> Map {
         let weights = weights(position);
         let mut acc = Map::new();
         let names = ATTRIBUTE_NAMES
@@ -417,11 +414,11 @@ pub mod native {
             let bonus = round(positional * 30.0);
             let spread = rand_int(-12.0, 12.0);
             acc.insert(
-                (*attribute).into(),
+                *attribute,
                 number(clamp_rating(base_rating + bonus + spread)),
             );
         }
-        with_extended(&Value::Object(acc))
+        with_extended(&Value::from(acc))
     }
 
     fn archetype_of(archetype_id: &Value) -> &'static Value {
@@ -432,21 +429,21 @@ pub mod native {
     }
 
     /// `generatePersonality`: nine 4-18 rolls, archetype-adjusted.
-    pub fn personality(archetype_id: &Value) -> Map<String, Value> {
+    pub fn personality(archetype_id: &Value) -> Map {
         let a = archetype_of(archetype_id);
         let roll = || rand_int(4.0, 18.0);
         let mut p = Map::new();
-        p.insert("professionalism".into(), number(roll()));
+        p.insert("professionalism", number(roll()));
         p.insert(
-            "ambition".into(),
+            "ambition",
             number(clamp01(roll() + or(get(a, "ambition"), 0.0), 20.0)),
         );
         p.insert(
-            "loyalty".into(),
+            "loyalty",
             number(clamp01(roll() + or(get(a, "loyalty"), 0.0), 20.0)),
         );
         p.insert(
-            "discipline".into(),
+            "discipline",
             number(clamp01(roll() + or(get(a, "discipline"), 0.0), 20.0)),
         );
         for key in [
@@ -456,24 +453,24 @@ pub mod native {
             "adaptability",
             "versatility",
         ] {
-            p.insert(key.into(), number(roll()));
+            p.insert(key, number(roll()));
         }
         p
     }
 
     /// `generateHiddenAttributes`.
-    pub fn hidden(archetype_id: &Value) -> Map<String, Value> {
+    pub fn hidden(archetype_id: &Value) -> Map {
         let a = archetype_of(archetype_id);
         let mut h = Map::new();
-        h.insert("workRate".into(), number(rand_int(20.0, 95.0)));
+        h.insert("workRate", number(rand_int(20.0, 95.0)));
         let pressure = or(get(a, "pressure"), 1.0);
         h.insert(
-            "bigMatchMentality".into(),
+            "bigMatchMentality",
             number(clamp_rating(rand_int(20.0, 95.0) / pressure)),
         );
-        h.insert("injurySusceptibility".into(), number(rand_int(5.0, 90.0)));
-        h.insert("teamChemistry".into(), number(rand_int(30.0, 80.0)));
-        h.insert("controversy".into(), number(rand_int(5.0, 60.0)));
+        h.insert("injurySusceptibility", number(rand_int(5.0, 90.0)));
+        h.insert("teamChemistry", number(rand_int(30.0, 80.0)));
+        h.insert("controversy", number(rand_int(5.0, 60.0)));
         h
     }
 
@@ -494,7 +491,7 @@ pub mod native {
         if !chance(0.35) {
             return Value::Null;
         }
-        let keys: Vec<&String> = STORY_ARCHETYPES
+        let keys: Vec<&str> = STORY_ARCHETYPES
             .as_object()
             .map(|o| o.keys().collect())
             .unwrap_or_default();
@@ -522,76 +519,73 @@ pub mod native {
         potential: Value,
     ) -> Value {
         let mut p = Map::new();
-        p.insert("id".into(), id);
-        p.insert("name".into(), name);
-        p.insert("age".into(), age.clone());
-        let attributes = Value::Object(with_extended(attributes));
+        p.insert("id", id);
+        p.insert("name", name);
+        p.insert("age", age.clone());
+        let attributes = Value::from(with_extended(attributes));
         let skill = rating(&position, &attributes);
-        p.insert("position".into(), position);
-        p.insert("attributes".into(), attributes);
-        p.insert("skill".into(), number(skill));
-        p.insert("potential".into(), potential.clone());
-        p.insert("dynamicPotential".into(), potential);
-        p.insert("form".into(), json!(50));
-        p.insert("fitness".into(), json!(100));
-        p.insert("happiness".into(), json!(75));
-        p.insert("morale".into(), json!(75));
+        p.insert("position", position);
+        p.insert("attributes", attributes);
+        p.insert("skill", number(skill));
+        p.insert("potential", potential.clone());
+        p.insert("dynamicPotential", potential);
+        p.insert("form", json!(50));
+        p.insert("fitness", json!(100));
+        p.insert("happiness", json!(75));
+        p.insert("morale", json!(75));
         let archetype = roll_archetype();
-        p.insert("archetype".into(), archetype.clone());
-        p.insert("personality".into(), Value::Object(personality(&archetype)));
-        p.insert("hidden".into(), Value::Object(hidden(&archetype)));
-        p.insert("scoutedLevel".into(), json!(3)); // own players are fully known
-        p.insert(
-            "decisionProfile".into(),
-            pick_str(const_strs(&DECISION_PROFILES)),
-        );
-        p.insert("careerGoal".into(), pick_str(const_strs(&CAREER_GOALS)));
+        p.insert("archetype", archetype.clone());
+        p.insert("personality", Value::from(personality(&archetype)));
+        p.insert("hidden", Value::from(hidden(&archetype)));
+        p.insert("scoutedLevel", json!(3)); // own players are fully known
+        p.insert("decisionProfile", pick_str(const_strs(&DECISION_PROFILES)));
+        p.insert("careerGoal", pick_str(const_strs(&CAREER_GOALS)));
         let age_n = num(age);
         p.insert(
-            "agent".into(),
+            "agent",
             if age_n >= 16.0 {
                 agent(skill)
             } else {
                 Value::Null
             },
         );
-        p.insert("injury".into(), Value::Null);
-        p.insert("suspension".into(), json!(0));
-        p.insert("homegrownAttachment".into(), number(rand_int(40.0, 80.0)));
-        p.insert("familyTrust".into(), json!(60));
-        p.insert("homegrown".into(), json!(false));
-        p.insert("loanedTo".into(), Value::Null);
-        p.insert("hasBeenLoaned".into(), json!(false));
-        p.insert("bTeam".into(), json!(false));
-        p.insert("mentorId".into(), Value::Null);
-        p.insert("trainingFocus".into(), Value::Null);
-        p.insert("skipTrainingWeeks".into(), json!(0));
-        p.insert("injuryRiskWeeks".into(), json!(0));
+        p.insert("injury", Value::Null);
+        p.insert("suspension", json!(0));
+        p.insert("homegrownAttachment", number(rand_int(40.0, 80.0)));
+        p.insert("familyTrust", json!(60));
+        p.insert("homegrown", json!(false));
+        p.insert("loanedTo", Value::Null);
+        p.insert("hasBeenLoaned", json!(false));
+        p.insert("bTeam", json!(false));
+        p.insert("mentorId", Value::Null);
+        p.insert("trainingFocus", Value::Null);
+        p.insert("skipTrainingWeeks", json!(0));
+        p.insert("injuryRiskWeeks", json!(0));
         p.insert(
-            "protection".into(),
+            "protection",
             json!({ "loyaltyProgramme": false, "familySupport": false, "wonderkidStatus": false }),
         );
-        p.insert("promises".into(), json!([]));
-        p.insert("academics".into(), number(rand_int(30.0, 90.0)));
+        p.insert("promises", json!([]));
+        p.insert("academics", number(rand_int(30.0, 90.0)));
         let contract_type = if age_n < 17.0 {
             "youth-scholarship"
         } else {
             "professional"
         };
-        p.insert("contract".into(), json!({ "wage": number((skill * 100.0).floor()), "years": 3, "type": contract_type, "goal": "Stay at club" }));
-        p.insert("stats".into(), json!({ "appearances": 0, "goals": 0, "assists": 0, "cleanSheets": 0, "yellowCards": 0, "redCards": 0, "avgRating": 0 }));
+        p.insert("contract", json!({ "wage": number((skill * 100.0).floor()), "years": 3, "type": contract_type, "goal": "Stay at club" }));
+        p.insert("stats", json!({ "appearances": 0, "goals": 0, "assists": 0, "cleanSheets": 0, "yellowCards": 0, "redCards": 0, "avgRating": 0 }));
         p.insert(
-            "careerStats".into(),
+            "careerStats",
             json!({ "appearances": 0, "goals": 0, "assists": 0, "cleanSheets": 0 }),
         );
-        p.insert("development".into(), json!({ "lastMatchRating": null, "tacticalGrade": "C", "mentalGrade": "C", "trend": [] }));
+        p.insert("development", json!({ "lastMatchRating": null, "tacticalGrade": "C", "mentalGrade": "C", "trend": [] }));
         let story = match archetype.as_str() {
             Some(a) => STORY_ARCHETYPES[a]["story"].clone(),
             None => pick_str(&GENERIC_STORIES),
         };
-        p.insert("story".into(), story);
-        p.insert("storyLog".into(), json!([]));
-        Value::Object(p)
+        p.insert("story", story);
+        p.insert("storyLog", json!([]));
+        Value::from(p)
     }
 
     /// `generateRandomPlayer`.
@@ -611,7 +605,7 @@ pub mod native {
             pick_str(&POSITIONS)
         };
         let dna_types: Vec<Value> = match get(options, "dnaTypes") {
-            Value::Array(list) => list.clone(),
+            Value::Array(list) => list.to_vec(),
             _ if truthy(get(options, "dnaType")) => vec![get(options, "dnaType").clone()],
             _ => Vec::new(),
         };
@@ -643,12 +637,12 @@ pub mod native {
                 let key = attr.as_str().unwrap_or_default();
                 let current = or(attributes.get(key).unwrap_or(&jsv::UNDEFINED), 1.0);
                 attributes.insert(
-                    key.into(),
+                    key,
                     number(clamp_rating(current + rand_int(min_boost, max_boost))),
                 );
             }
         }
-        let attributes = Value::Object(attributes);
+        let attributes = Value::from(attributes);
         let skill = rating(&position, &attributes);
         let potential = jsv::max(potential, skill);
         let mut player = new_player(
@@ -674,8 +668,8 @@ pub mod native {
     /// `generateAcademyIntake`: `count` homegrown 13-16 year olds.
     pub fn academy_intake(start_index: f64, count: f64, options: &Value) -> Vec<Value> {
         let mut opts = spread(options);
-        opts.insert("homegrown".into(), json!(true));
-        let opts = Value::Object(opts);
+        opts.insert("homegrown", json!(true));
+        let opts = Value::from(opts);
         let mut intake = Vec::new();
         let mut i = 0.0;
         while i < count {
@@ -746,7 +740,7 @@ pub mod native {
         let position = get(player, "position");
         let current = match get(player, "attributes") {
             a if truthy(a) => with_extended(a),
-            _ => with_extended(&Value::Object(generate_attributes(
+            _ => with_extended(&Value::from(generate_attributes(
                 position,
                 or(get(player, "skill"), 50.0),
             ))),
@@ -756,12 +750,12 @@ pub mod native {
         let weighted: Vec<&str> = by_weight.iter().take(5).map(|(k, _)| *k).collect();
         let preferred: Vec<&str> = dna_attributes
             .into_iter()
-            .filter(|a| current.get(*a).is_some_and(|v| !is_undefined(v)))
+            .filter(|a| current.get(a).is_some_and(|v| !is_undefined(v)))
             .collect();
         let focus = get(player, "trainingFocus");
         let focus_known = focus
             .as_str()
-            .filter(|f| current.get(*f).is_some_and(|v| !is_undefined(v)));
+            .filter(|f| current.get(f).is_some_and(|v| !is_undefined(v)));
         let to_improve: String = match focus_known {
             Some(f) if truthy(focus) => f.to_string(),
             _ if !preferred.is_empty() && chance(nn(get(options, "dnaAttributeChance"), 0.7)) => {
@@ -781,9 +775,9 @@ pub mod native {
         if !related.is_empty() && chance(0.6) {
             let name = pick(&related).copied().unwrap_or_default();
             let nudged = or(attributes.get(name).unwrap_or(&jsv::UNDEFINED), 1.0) + 1.0;
-            attributes.insert(name.into(), number(clamp_rating(nudged)));
+            attributes.insert(name, number(clamp_rating(nudged)));
         }
-        let attributes = Value::Object(attributes);
+        let attributes = Value::from(attributes);
         let skill = jsv::min(dynamic_potential, rating(position, &attributes));
         let contract = get(player, "contract");
         if is_nullish(contract) {
@@ -798,12 +792,12 @@ pub mod native {
         }
         let mut new_contract = spread(contract);
         let wage = jsv::max(num(get(contract, "wage")), (skill * 100.0).floor());
-        new_contract.insert("wage".into(), number(wage));
+        new_contract.insert("wage", number(wage));
         let mut out = spread(player);
-        out.insert("attributes".into(), attributes);
-        out.insert("skill".into(), number(skill));
-        out.insert("contract".into(), Value::Object(new_contract));
-        Ok(Value::Object(out))
+        out.insert("attributes", attributes);
+        out.insert("skill", number(skill));
+        out.insert("contract", Value::from(new_contract));
+        Ok(Value::from(out))
     }
 
     /// `evolvePotential` (GDD #10): environment, personality and luck move potential.
@@ -841,8 +835,8 @@ pub mod native {
             jsv::min(99.0, num(get(player, "dynamicPotential")) + delta),
         );
         let mut out = spread(player);
-        out.insert("dynamicPotential".into(), number(dynamic));
-        Value::Object(out)
+        out.insert("dynamicPotential", number(dynamic));
+        Value::from(out)
     }
 
     /// `potentialTier`.
@@ -916,34 +910,69 @@ pub mod native {
 use native::*;
 
 /// Port of `positionGroup` (`src/logic/player.js:48`).
-pub fn position_group(position: Value) -> Result<Value, String> {
+pub fn position_group(position: serde_json::Value) -> Result<serde_json::Value, String> {
+    position_group_impl(position.into()).map(serde_json::Value::from)
+}
+
+fn position_group_impl(position: Value) -> Result<Value, String> {
     Ok(group_of(&position))
 }
 
 /// Port of `isGoalkeeper` (`src/logic/player.js:49`).
-pub fn is_goalkeeper(position: Value) -> Result<Value, String> {
+pub fn is_goalkeeper(position: serde_json::Value) -> Result<serde_json::Value, String> {
+    is_goalkeeper_impl(position.into()).map(serde_json::Value::from)
+}
+
+fn is_goalkeeper_impl(position: Value) -> Result<Value, String> {
     Ok(json!(normalize(&position) == "GK"))
 }
 
 /// Port of `isDefender` (`src/logic/player.js:50`).
-pub fn is_defender(position: Value) -> Result<Value, String> {
+pub fn is_defender(position: serde_json::Value) -> Result<serde_json::Value, String> {
+    is_defender_impl(position.into()).map(serde_json::Value::from)
+}
+
+fn is_defender_impl(position: Value) -> Result<Value, String> {
     Ok(json!(
         ["RB", "CB", "LB", "RWB", "LWB"].contains(&normalize(&position))
     ))
 }
 
 /// Port of `positionFitsSlot` (`src/logic/player.js:70`).
-pub fn position_fits_slot(player_position: Value, slot_position: Value) -> Result<Value, String> {
+pub fn position_fits_slot(
+    player_position: serde_json::Value,
+    slot_position: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    position_fits_slot_impl(player_position.into(), slot_position.into())
+        .map(serde_json::Value::from)
+}
+
+fn position_fits_slot_impl(player_position: Value, slot_position: Value) -> Result<Value, String> {
     Ok(json!(fits_slot(&player_position, &slot_position)))
 }
 
 /// Port of `positionFitScore` (`src/logic/player.js:75`).
-pub fn position_fit_score(player_position: Value, slot_position: Value) -> Result<Value, String> {
+pub fn position_fit_score(
+    player_position: serde_json::Value,
+    slot_position: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    position_fit_score_impl(player_position.into(), slot_position.into())
+        .map(serde_json::Value::from)
+}
+
+fn position_fit_score_impl(player_position: Value, slot_position: Value) -> Result<Value, String> {
     Ok(number(fit_score(&player_position, &slot_position)))
 }
 
 /// Port of `displayPositionForAge` (`src/logic/player.js:81`).
-pub fn display_position_for_age(position: Value, age: Value) -> Result<Value, String> {
+pub fn display_position_for_age(
+    position: serde_json::Value,
+    age: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    display_position_for_age_impl(position.into(), age.into()).map(serde_json::Value::from)
+}
+
+fn display_position_for_age_impl(position: Value, age: Value) -> Result<Value, String> {
     Ok(if num(&age) <= 13.0 {
         group_of(&position)
     } else {
@@ -952,64 +981,116 @@ pub fn display_position_for_age(position: Value, age: Value) -> Result<Value, St
 }
 
 /// Port of `normalizeDetailedPosition` (`src/logic/player.js:83`).
-pub fn normalize_detailed_position(position: Value) -> Result<Value, String> {
+pub fn normalize_detailed_position(
+    position: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    normalize_detailed_position_impl(position.into()).map(serde_json::Value::from)
+}
+
+fn normalize_detailed_position_impl(position: Value) -> Result<Value, String> {
     Ok(json!(normalize(&position)))
 }
 
 /// Port of `randomName` (`src/logic/player.js:171`).
-pub fn random_name() -> Result<Value, String> {
+pub fn random_name() -> Result<serde_json::Value, String> {
+    random_name_impl().map(serde_json::Value::from)
+}
+
+fn random_name_impl() -> Result<Value, String> {
     Ok(json!(native::random_name()))
 }
 
 /// Port of `calculatePlayerRating` (`src/logic/player.js:175`).
-pub fn calculate_player_rating(position: Value, attributes: Value) -> Result<Value, String> {
+pub fn calculate_player_rating(
+    position: serde_json::Value,
+    attributes: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    calculate_player_rating_impl(position.into(), attributes.into()).map(serde_json::Value::from)
+}
+
+fn calculate_player_rating_impl(position: Value, attributes: Value) -> Result<Value, String> {
     Ok(number(rating(&position, &attributes)))
 }
 
 /// Port of `generateAttributes` (`src/logic/player.js:183`).
-pub fn generate_attributes(position: Value, base_rating: Value) -> Result<Value, String> {
-    Ok(Value::Object(native::generate_attributes(
+pub fn generate_attributes(
+    position: serde_json::Value,
+    base_rating: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    generate_attributes_impl(position.into(), base_rating.into()).map(serde_json::Value::from)
+}
+
+fn generate_attributes_impl(position: Value, base_rating: Value) -> Result<Value, String> {
+    Ok(Value::from(native::generate_attributes(
         &position,
         num(&base_rating),
     )))
 }
 
 /// Port of `withExtendedAttributes` (`src/logic/player.js:195`).
-pub fn with_extended_attributes(attributes: Value) -> Result<Value, String> {
-    Ok(Value::Object(with_extended(&attributes)))
+pub fn with_extended_attributes(
+    attributes: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    with_extended_attributes_impl(attributes.into()).map(serde_json::Value::from)
+}
+
+fn with_extended_attributes_impl(attributes: Value) -> Result<Value, String> {
+    Ok(Value::from(with_extended(&attributes)))
 }
 
 /// Port of `generatePersonality` (`src/logic/player.js:206`).
-pub fn generate_personality(archetype_id: Value) -> Result<Value, String> {
-    Ok(Value::Object(personality(&archetype_id)))
+pub fn generate_personality(archetype_id: serde_json::Value) -> Result<serde_json::Value, String> {
+    generate_personality_impl(archetype_id.into()).map(serde_json::Value::from)
+}
+
+fn generate_personality_impl(archetype_id: Value) -> Result<Value, String> {
+    Ok(Value::from(personality(&archetype_id)))
 }
 
 /// Port of `generateHiddenAttributes` (`src/logic/player.js:225`).
-pub fn generate_hidden_attributes(archetype_id: Value) -> Result<Value, String> {
-    Ok(Value::Object(hidden(&archetype_id)))
+pub fn generate_hidden_attributes(
+    archetype_id: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    generate_hidden_attributes_impl(archetype_id.into()).map(serde_json::Value::from)
+}
+
+fn generate_hidden_attributes_impl(archetype_id: Value) -> Result<Value, String> {
+    Ok(Value::from(hidden(&archetype_id)))
 }
 
 /// Port of `generateAgent` (`src/logic/player.js:237`).
-pub fn generate_agent(skill: Value) -> Result<Value, String> {
+pub fn generate_agent(skill: serde_json::Value) -> Result<serde_json::Value, String> {
+    generate_agent_impl(skill.into()).map(serde_json::Value::from)
+}
+
+fn generate_agent_impl(skill: Value) -> Result<Value, String> {
     Ok(agent(num(&skill)))
 }
 
 /// Port of `rollArchetype` (`src/logic/player.js:246`).
-pub fn roll_archetype() -> Result<Value, String> {
+pub fn roll_archetype() -> Result<serde_json::Value, String> {
+    roll_archetype_impl().map(serde_json::Value::from)
+}
+
+fn roll_archetype_impl() -> Result<Value, String> {
     Ok(native::roll_archetype())
 }
 
 /// Port of `migratePlayer` (`src/logic/player.js:320`): old saves upgraded to the full model.
-pub fn migrate_player(player: Value) -> Result<Value, String> {
+pub fn migrate_player(player: serde_json::Value) -> Result<serde_json::Value, String> {
+    migrate_player_impl(player.into()).map(serde_json::Value::from)
+}
+
+fn migrate_player_impl(player: Value) -> Result<Value, String> {
     if !truthy(&player) {
         return Ok(player);
     }
     let mut u = spread(&player);
-    let field = |u: &Map<String, Value>, k: &str| u.get(k).cloned().unwrap_or_else(jsv::undefined);
-    let missing = |u: &Map<String, Value>, k: &str| u.get(k).is_none_or(is_undefined);
-    let default = |u: &mut Map<String, Value>, k: &str, v: Value| {
+    let field = |u: &Map, k: &str| u.get(k).cloned().unwrap_or_else(jsv::undefined);
+    let missing = |u: &Map, k: &str| u.get(k).is_none_or(is_undefined);
+    let default = |u: &mut Map, k: &'static str, v: Value| {
         if missing(u, k) {
-            u.insert(k.into(), v);
+            u.insert(k, v);
         }
     };
     if let Some(Value::String(id)) = u.get("id")
@@ -1017,7 +1098,7 @@ pub fn migrate_player(player: Value) -> Result<Value, String> {
         && id.bytes().all(|b| b.is_ascii_digit())
     {
         let n: f64 = id.parse().unwrap_or(f64::NAN);
-        u.insert("id".into(), number(n));
+        u.insert("id", number(n));
     }
     let dynamic = nn_v(
         &field(&u, "potential"),
@@ -1031,35 +1112,35 @@ pub fn migrate_player(player: Value) -> Result<Value, String> {
     default(&mut u, "form", json!(50));
     default(&mut u, "fitness", json!(100));
     let position = normalize(&field(&u, "position"));
-    u.insert("position".into(), json!(position));
+    u.insert("position", json!(position));
     let source = match get(&player, "attributes") {
         a if truthy(a) => a.clone(),
-        _ => Value::Object(native::generate_attributes(
+        _ => Value::from(native::generate_attributes(
             &json!(position),
             or(get(&player, "skill"), 50.0),
         )),
     };
-    u.insert("attributes".into(), Value::Object(with_extended(&source)));
+    u.insert("attributes", Value::from(with_extended(&source)));
     let morale = nn_v(&field(&u, "happiness"), &json!(75)).clone();
     default(&mut u, "morale", morale);
     default(&mut u, "archetype", Value::Null);
     let archetype = field(&u, "archetype");
     let mut merged = personality(&archetype);
     merged.extend(spread(&field(&u, "personality")));
-    u.insert("personality".into(), Value::Object(merged));
+    u.insert("personality", Value::from(merged));
     let mut merged = hidden(&archetype);
     merged.extend(spread(&field(&u, "hidden")));
-    u.insert("hidden".into(), Value::Object(merged));
+    u.insert("hidden", Value::from(merged));
     default(&mut u, "scoutedLevel", json!(3));
     if !truthy(&field(&u, "decisionProfile")) {
         u.insert(
-            "decisionProfile".into(),
+            "decisionProfile",
             pick(&DECISION_PROFILES).map_or_else(jsv::undefined, |s| json!(s)),
         );
     }
     if !truthy(&field(&u, "careerGoal")) {
         u.insert(
-            "careerGoal".into(),
+            "careerGoal",
             pick(&CAREER_GOALS).map_or_else(jsv::undefined, |s| json!(s)),
         );
     }
@@ -1070,12 +1151,12 @@ pub fn migrate_player(player: Value) -> Result<Value, String> {
         } else {
             Value::Null
         };
-        u.insert("agent".into(), agent);
+        u.insert("agent", agent);
     }
     default(&mut u, "injury", Value::Null);
     default(&mut u, "suspension", json!(0));
     if missing(&u, "homegrownAttachment") {
-        u.insert("homegrownAttachment".into(), number(rand_int(40.0, 80.0)));
+        u.insert("homegrownAttachment", number(rand_int(40.0, 80.0)));
     }
     default(&mut u, "familyTrust", json!(60));
     default(&mut u, "homegrown", json!(false));
@@ -1088,15 +1169,15 @@ pub fn migrate_player(player: Value) -> Result<Value, String> {
     default(&mut u, "injuryRiskWeeks", json!(0));
     if !truthy(&field(&u, "protection")) {
         u.insert(
-            "protection".into(),
+            "protection",
             json!({ "loyaltyProgramme": false, "familySupport": false, "wonderkidStatus": false }),
         );
     }
     if !truthy(&field(&u, "promises")) {
-        u.insert("promises".into(), json!([]));
+        u.insert("promises", json!([]));
     }
     if missing(&u, "academics") {
-        u.insert("academics".into(), number(rand_int(30.0, 90.0)));
+        u.insert("academics", number(rand_int(30.0, 90.0)));
     }
     if !truthy(&field(&u, "careerStats")) {
         let stats = field(&u, "stats");
@@ -1104,42 +1185,55 @@ pub fn migrate_player(player: Value) -> Result<Value, String> {
         let appearances = or_v(get(&stats, "appearances"), &zero).clone();
         let goals = or_v(get(&stats, "goals"), &zero).clone();
         u.insert(
-            "careerStats".into(),
+            "careerStats",
             json!({ "appearances": appearances, "goals": goals, "assists": 0, "cleanSheets": 0 }),
         );
     }
     if !truthy(&field(&u, "development")) {
-        u.insert("development".into(), json!({ "lastMatchRating": null, "tacticalGrade": "C", "mentalGrade": "C", "trend": [] }));
+        u.insert("development", json!({ "lastMatchRating": null, "tacticalGrade": "C", "mentalGrade": "C", "trend": [] }));
     }
     if !truthy(&field(&u, "storyLog")) {
-        u.insert("storyLog".into(), json!([]));
+        u.insert("storyLog", json!([]));
     }
     let mut stats = spread(
         &json!({ "appearances": 0, "goals": 0, "assists": 0, "cleanSheets": 0, "yellowCards": 0, "redCards": 0, "avgRating": 0 }),
     );
     stats.extend(spread(&field(&u, "stats")));
-    u.insert("stats".into(), Value::Object(stats));
+    u.insert("stats", Value::from(stats));
     let young = nn(&field(&u, "age"), 20.0) < 17.0;
     let wage = (or(&field(&u, "skill"), 50.0) * 100.0).floor();
     let mut contract = Map::new();
     contract.insert(
-        "type".into(),
+        "type",
         json!(if young {
             "youth-scholarship"
         } else {
             "professional"
         }),
     );
-    contract.insert("goal".into(), json!("Stay at club"));
-    contract.insert("wage".into(), number(wage));
-    contract.insert("years".into(), json!(3));
+    contract.insert("goal", json!("Stay at club"));
+    contract.insert("wage", number(wage));
+    contract.insert("years", json!(3));
     contract.extend(spread(&field(&u, "contract")));
-    u.insert("contract".into(), Value::Object(contract));
-    Ok(Value::Object(u))
+    u.insert("contract", Value::from(contract));
+    Ok(Value::from(u))
 }
 
 /// Port of `developPlayerAttributes` (`src/logic/player.js:368`).
 pub fn develop_player_attributes(
+    player: serde_json::Value,
+    growth_chance: serde_json::Value,
+    options: Option<serde_json::Value>,
+) -> Result<serde_json::Value, String> {
+    develop_player_attributes_impl(
+        player.into(),
+        growth_chance.into(),
+        options.map(Value::from),
+    )
+    .map(serde_json::Value::from)
+}
+
+fn develop_player_attributes_impl(
     player: Value,
     growth_chance: Value,
     options: Option<Value>,
@@ -1152,22 +1246,44 @@ pub fn develop_player_attributes(
 }
 
 /// Port of `evolvePotential` (`src/logic/player.js:421`).
-pub fn evolve_potential(player: Value, context: Option<Value>) -> Result<Value, String> {
+pub fn evolve_potential(
+    player: serde_json::Value,
+    context: Option<serde_json::Value>,
+) -> Result<serde_json::Value, String> {
+    evolve_potential_impl(player.into(), context.map(Value::from)).map(serde_json::Value::from)
+}
+
+fn evolve_potential_impl(player: Value, context: Option<Value>) -> Result<Value, String> {
     Ok(evolve(&player, &context.unwrap_or_else(|| json!({}))))
 }
 
 /// Port of `potentialTier` (`src/logic/player.js:437`).
-pub fn potential_tier(player: Value) -> Result<Value, String> {
+pub fn potential_tier(player: serde_json::Value) -> Result<serde_json::Value, String> {
+    potential_tier_impl(player.into()).map(serde_json::Value::from)
+}
+
+fn potential_tier_impl(player: Value) -> Result<Value, String> {
     Ok(json!(native::potential_tier(&player)))
 }
 
 /// Port of `marketValue` (`src/logic/player.js:446`).
-pub fn market_value(player: Value) -> Result<Value, String> {
+pub fn market_value(player: serde_json::Value) -> Result<serde_json::Value, String> {
+    market_value_impl(player.into()).map(serde_json::Value::from)
+}
+
+fn market_value_impl(player: Value) -> Result<Value, String> {
     Ok(number(native::market_value(&player)))
 }
 
 /// Port of `wageDemand` (`src/logic/player.js:453`).
-pub fn wage_demand(player: Value, club_prestige: Option<f64>) -> Result<Value, String> {
+pub fn wage_demand(
+    player: serde_json::Value,
+    club_prestige: Option<f64>,
+) -> Result<serde_json::Value, String> {
+    wage_demand_impl(player.into(), club_prestige).map(serde_json::Value::from)
+}
+
+fn wage_demand_impl(player: Value, club_prestige: Option<f64>) -> Result<Value, String> {
     Ok(number(native::wage_demand(
         &player,
         club_prestige.unwrap_or(50.0),
@@ -1175,12 +1291,33 @@ pub fn wage_demand(player: Value, club_prestige: Option<f64>) -> Result<Value, S
 }
 
 /// Port of `visibilityForAge` (`src/logic/player.js:465`).
-pub fn visibility_for_age(age: Value) -> Result<Value, String> {
+pub fn visibility_for_age(age: serde_json::Value) -> Result<serde_json::Value, String> {
+    visibility_for_age_impl(age.into()).map(serde_json::Value::from)
+}
+
+fn visibility_for_age_impl(age: Value) -> Result<Value, String> {
     Ok(visibility(num(&age)))
 }
 
 /// Port of `generateRandomPlayer` (`src/logic/player.js:471`).
 pub fn generate_random_player(
+    id: serde_json::Value,
+    min_age: Option<f64>,
+    max_age: Option<f64>,
+    is_academy: Option<bool>,
+    options: Option<serde_json::Value>,
+) -> Result<serde_json::Value, String> {
+    generate_random_player_impl(
+        id.into(),
+        min_age,
+        max_age,
+        is_academy,
+        options.map(Value::from),
+    )
+    .map(serde_json::Value::from)
+}
+
+fn generate_random_player_impl(
     id: Value,
     min_age: Option<f64>,
     max_age: Option<f64>,
@@ -1199,12 +1336,21 @@ pub fn generate_random_player(
 
 /// Port of `generateAcademyIntake` (`src/logic/player.js:515`).
 pub fn generate_academy_intake(
+    start_index: serde_json::Value,
+    count: Option<f64>,
+    options: Option<serde_json::Value>,
+) -> Result<serde_json::Value, String> {
+    generate_academy_intake_impl(start_index.into(), count, options.map(Value::from))
+        .map(serde_json::Value::from)
+}
+
+fn generate_academy_intake_impl(
     start_index: Value,
     count: Option<f64>,
     options: Option<Value>,
 ) -> Result<Value, String> {
     let options = options.unwrap_or_else(|| json!({}));
-    Ok(Value::Array(academy_intake(
+    Ok(Value::from(academy_intake(
         num(&start_index),
         count.unwrap_or(3.0),
         &options,
@@ -1213,6 +1359,15 @@ pub fn generate_academy_intake(
 
 /// Port of `generateStartingAcademy` (`src/logic/player.js:523`).
 pub fn generate_starting_academy(
+    start_index: serde_json::Value,
+    count: serde_json::Value,
+    dna_type: Option<String>,
+) -> Result<serde_json::Value, String> {
+    generate_starting_academy_impl(start_index.into(), count.into(), dna_type)
+        .map(serde_json::Value::from)
+}
+
+fn generate_starting_academy_impl(
     start_index: Value,
     count: Value,
     dna_type: Option<String>,
@@ -1223,7 +1378,7 @@ pub fn generate_starting_academy(
         num(&count)
     };
     let options = json!({ "dnaTypes": [dna_type.unwrap_or_else(|| "technique".into())] });
-    Ok(Value::Array(academy_intake(
+    Ok(Value::from(academy_intake(
         num(&start_index),
         count,
         &options,
@@ -1231,7 +1386,11 @@ pub fn generate_starting_academy(
 }
 
 /// Port of `classifyIntake` (`src/logic/player.js:528`): golden generations are rare (GDD #13).
-pub fn classify_intake(intake: Value) -> Result<Value, String> {
+pub fn classify_intake(intake: serde_json::Value) -> Result<serde_json::Value, String> {
+    classify_intake_impl(intake.into()).map(serde_json::Value::from)
+}
+
+fn classify_intake_impl(intake: Value) -> Result<Value, String> {
     let list = items(&intake);
     let total = list
         .iter()
@@ -1273,7 +1432,7 @@ impl Player {
 #[cfg(test)]
 mod tests {
     use super::native::*;
-    use serde_json::json;
+    use jsv::json;
 
     #[test]
     fn weights_sum_to_one_and_keep_key_order() {

@@ -1,39 +1,38 @@
-//! JS value semantics over `serde_json::Value`, shared by every engine unit.
+//! JS values and JS semantics for the engine ports.
 //!
-//! The engine passes plain JS objects around. Recordings mark the values JSON lacks with one-key
-//! objects (`{"$undefined": true}`, `{"$num": "NaN"}`); these helpers read and write them the way
-//! the original JS behaves: a missing key is `undefined`, `||` and `??` follow JS truthiness and
-//! nullishness, and `Math.max`/`Math.min` let NaN win.
+//! [`Value`] shares like JS (cheap clones and spreads, copy on write; ADR-019). The helpers read
+//! and write values the way the original JS behaves: a missing key is `undefined`, `||` and `??`
+//! follow JS truthiness and nullishness, `Math.max`/`Math.min` let NaN win, integer-like keys
+//! order first. Recordings mark the values JSON lacks (`{"$undefined": true}`, `{"$num": "NaN"}`);
+//! [`Value`]'s serde reads and writes those markers.
 
 #![forbid(unsafe_code)]
 
-use serde_json::{Map, Value, json};
-use std::sync::LazyLock;
+mod value;
 
-/// The `undefined` marker.
-pub static UNDEFINED: LazyLock<Value> = LazyLock::new(|| json!({ "$undefined": true }));
+pub use value::{Key, Lit, Map, ToJs, Value};
+
+/// The `undefined` value.
+pub static UNDEFINED: Value = Value::Undefined;
 
 /// A fresh `undefined`.
 pub fn undefined() -> Value {
-    UNDEFINED.clone()
+    Value::Undefined
 }
 
 /// `v === undefined`.
 pub fn is_undefined(v: &Value) -> bool {
-    matches!(v, Value::Object(o) if o.len() == 1 && o.get("$undefined") == Some(&Value::Bool(true)))
+    matches!(v, Value::Undefined)
 }
 
 /// `v == null`: `null` or `undefined`.
 pub fn is_nullish(v: &Value) -> bool {
-    v.is_null() || is_undefined(v)
+    matches!(v, Value::Null | Value::Undefined)
 }
 
 /// `obj[key]`: `undefined` for a missing key or a non-object.
 pub fn get<'a>(v: &'a Value, key: &str) -> &'a Value {
-    match v {
-        Value::Object(o) => o.get(key).unwrap_or(&UNDEFINED),
-        _ => &UNDEFINED,
-    }
+    v.get(key).unwrap_or(&UNDEFINED)
 }
 
 /// `obj?.a?.b?.c`.
@@ -41,44 +40,32 @@ pub fn path<'a>(v: &'a Value, keys: &[&str]) -> &'a Value {
     keys.iter().fold(v, |at, k| get(at, k))
 }
 
-/// A number read from a value: plain or `$num`-marked.
+/// The number of a number value.
 pub fn as_num(v: &Value) -> Option<f64> {
-    match v {
-        Value::Number(n) => n.as_f64(),
-        Value::Object(o) if o.len() == 1 => match o.get("$num")?.as_str()? {
-            "NaN" => Some(f64::NAN),
-            "Infinity" => Some(f64::INFINITY),
-            "-Infinity" => Some(f64::NEG_INFINITY),
-            "-0" => Some(-0.0),
-            _ => None,
-        },
-        _ => None,
-    }
+    v.as_f64()
 }
 
 /// JS `Number(v)` for engine values: numbers, booleans, `null` (0), numeric strings;
 /// `undefined`, objects and arrays are NaN.
 pub fn num(v: &Value) -> f64 {
     match v {
+        Value::Number(n) => *n,
         Value::Null => 0.0,
         Value::Bool(b) => f64::from(u8::from(*b)),
         Value::String(s) if s.trim().is_empty() => 0.0,
         Value::String(s) => s.trim().parse().unwrap_or(f64::NAN),
-        _ => as_num(v).unwrap_or(f64::NAN),
+        _ => f64::NAN,
     }
 }
 
 /// JS truthiness.
 pub fn truthy(v: &Value) -> bool {
     match v {
-        Value::Null => false,
+        Value::Null | Value::Undefined => false,
         Value::Bool(b) => *b,
+        Value::Number(n) => *n != 0.0 && !n.is_nan(),
         Value::String(s) => !s.is_empty(),
-        Value::Number(_) | Value::Object(_) => match as_num(v) {
-            Some(n) => n != 0.0 && !n.is_nan(),
-            None => !is_undefined(v),
-        },
-        Value::Array(_) => true,
+        Value::Array(_) | Value::Object(_) => true,
     }
 }
 
@@ -104,7 +91,7 @@ pub fn nn_v<'a>(v: &'a Value, d: &'a Value) -> &'a Value {
 
 /// `typeof v === 'number'`.
 pub fn is_number(v: &Value) -> bool {
-    as_num(v).is_some()
+    v.is_number()
 }
 
 /// `typeof v === 'string'` and its text.
@@ -145,26 +132,13 @@ pub fn round(x: f64) -> f64 {
     if r == 0.0 && x < 0.0 { -0.0 } else { r }
 }
 
-/// A JS number as a value: integers print as integers; NaN, infinities and -0 are marked.
+/// A JS number as a value.
 pub fn number(n: f64) -> Value {
-    if n.is_nan() {
-        json!({ "$num": "NaN" })
-    } else if n.is_infinite() {
-        json!({ "$num": if n > 0.0 { "Infinity" } else { "-Infinity" } })
-    } else if n == 0.0 && n.is_sign_negative() {
-        json!({ "$num": "-0" })
-    } else if n.fract() == 0.0 && n.abs() < 9_007_199_254_740_992.0 {
-        Value::from(n as i64)
-    } else {
-        Value::from(n)
-    }
+    Value::Number(n)
 }
 
 /// `{ ...v }`: a shallow copy of an object (empty for `undefined`, `null` and non-objects).
-pub fn spread(v: &Value) -> Map<String, Value> {
-    if is_undefined(v) {
-        return Map::new();
-    }
+pub fn spread(v: &Value) -> Map {
     v.as_object().cloned().unwrap_or_default()
 }
 
@@ -175,7 +149,7 @@ pub fn items(v: &Value) -> &[Value] {
 
 /// `Object.values(v)` of an object.
 pub fn values(v: &Value) -> impl Iterator<Item = &Value> {
-    v.as_object().into_iter().flat_map(|o| o.values())
+    v.as_object().into_iter().flat_map(Map::values)
 }
 
 /// The array index a property key stands for (`"0"` to `"4294967294"`, written canonically).
@@ -186,7 +160,7 @@ fn index_key(key: &str) -> Option<u32> {
 
 /// `obj[key] = value` with JS property order: integer-like keys (player ids) sit first in
 /// ascending order, other keys in insertion order. An existing key keeps its place.
-pub fn put(map: &mut Map<String, Value>, key: String, value: Value) {
+pub fn put(map: &mut Map, key: String, value: Value) {
     if let Some(slot) = map.get_mut(&key) {
         *slot = value;
         return;
@@ -205,34 +179,38 @@ pub fn put(map: &mut Map<String, Value>, key: String, value: Value) {
     }
 }
 
-/// JS `a === b`: primitives by value (numbers numerically), objects and arrays never equal
-/// (the engine never compares an object with itself through `===`).
+/// [`put`] with a borrowed key: no allocation when the key is already there.
+pub fn put_ref(map: &mut Map, key: &str, value: Value) {
+    match map.get_mut(key) {
+        Some(slot) => *slot = value,
+        None => put(map, key.to_string(), value),
+    }
+}
+
+/// JS `a === b`: primitives by value, objects and arrays never equal (the engine never compares
+/// an object with itself through `===`).
 pub fn same(a: &Value, b: &Value) -> bool {
-    match (as_num(a), as_num(b)) {
-        (Some(x), Some(y)) => x == y,
-        (Some(_), None) | (None, Some(_)) => false,
-        (None, None) => match (a, b) {
-            (Value::Object(_), _) if is_undefined(a) => is_undefined(b),
-            (Value::Object(_) | Value::Array(_), _) => false,
-            _ => a == b,
-        },
+    match (a, b) {
+        (Value::Object(_) | Value::Array(_), _) | (_, Value::Object(_) | Value::Array(_)) => false,
+        _ => a == b,
     }
 }
 
 /// Sets `obj[key] = value` on an object value (no-op on non-objects).
-pub fn set(obj: &mut Value, key: &str, value: Value) {
-    if let Value::Object(o) = obj {
-        o.insert(key.to_string(), value);
+pub fn set(obj: &mut Value, key: impl Into<Key>, value: Value) {
+    if let Some(o) = obj.as_object_mut() {
+        o.insert(key, value);
     }
 }
 
-/// JS `String(v)` / `${v}` for engine values: strings as they are, numbers as V8 prints them,
-/// `undefined`, `null`, `true`/`false`, arrays joined with commas, objects as `[object Object]`.
+/// JS `String(v)` / `${v}` for engine values.
 pub fn to_str(v: &Value) -> String {
     match v {
-        Value::String(s) => s.clone(),
+        Value::String(s) => s.to_string(),
         Value::Null => "null".into(),
+        Value::Undefined => "undefined".into(),
         Value::Bool(b) => b.to_string(),
+        Value::Number(n) => number_to_string(*n),
         Value::Array(list) => list
             .iter()
             .map(|x| {
@@ -244,11 +222,7 @@ pub fn to_str(v: &Value) -> String {
             })
             .collect::<Vec<_>>()
             .join(","),
-        _ if is_undefined(v) => "undefined".into(),
-        _ => match as_num(v) {
-            Some(n) => number_to_string(n),
-            None => "[object Object]".into(),
-        },
+        Value::Object(_) => "[object Object]".into(),
     }
 }
 
@@ -320,7 +294,7 @@ mod tests {
         assert!(!truthy(&json!(0)));
         assert!(!truthy(&json!("")));
         assert!(!truthy(&undefined()));
-        assert!(!truthy(&json!({ "$num": "NaN" })));
+        assert!(!truthy(&number(f64::NAN)));
         assert!(truthy(&json!({})));
         assert!(truthy(&json!([])));
     }
@@ -330,6 +304,29 @@ mod tests {
         assert_eq!(or(&json!(0), 50.0), 50.0);
         assert_eq!(nn(&json!(0), 50.0), 0.0);
         assert_eq!(nn(get(&json!({}), "x"), 7.0), 7.0);
+    }
+
+    #[test]
+    fn round_and_numbers_match_js() {
+        assert_eq!(round(-2.5), -2.0);
+        assert!(round(-0.4).is_sign_negative());
+        assert_eq!(
+            serde_json::to_string(&number(3.0)).ok().as_deref(),
+            Some("3")
+        );
+        assert_eq!(
+            serde_json::to_string(&number(-0.0)).ok().as_deref(),
+            Some(r#"{"$num":"-0"}"#)
+        );
+    }
+
+    #[test]
+    fn markers_round_trip() {
+        let text = r#"{"a":{"$undefined":true},"b":{"$num":"NaN"},"c":[1,2.5]}"#;
+        let v: Value = serde_json::from_str(text).unwrap_or_default();
+        assert!(is_undefined(get(&v, "a")));
+        assert!(num(get(&v, "b")).is_nan());
+        assert_eq!(serde_json::to_string(&v).ok().as_deref(), Some(text));
     }
 
     #[test]
@@ -349,30 +346,25 @@ mod tests {
         put(&mut m, "3".into(), json!(3));
         put(&mut m, "a".into(), json!(4));
         put(&mut m, "12".into(), json!(5));
-        let keys: Vec<&str> = m.keys().map(String::as_str).collect();
-        assert_eq!(keys, ["3", "12", "b", "a"]);
-        assert_eq!(m["12"], json!(5));
+        assert_eq!(m.keys().collect::<Vec<_>>(), ["3", "12", "b", "a"]);
+        assert_eq!(m.get("12"), Some(&json!(5)));
     }
 
     #[test]
-    fn strict_equality_compares_numbers_by_value() {
+    fn strict_equality_and_copy_on_write() {
         assert!(same(&json!(1), &json!(1.0)));
         assert!(!same(&json!(1), &json!("1")));
         assert!(!same(&json!({}), &json!({})));
-        assert!(same(&undefined(), &undefined()));
+        let a = json!({ "x": [1, 2] });
+        let mut b = a.clone();
+        b["x"][0] = json!(9);
+        assert_eq!(a["x"][0], json!(1));
+        assert_eq!(b["x"][0], json!(9));
     }
 
     #[test]
     fn spreading_undefined_gives_nothing() {
         assert!(spread(&undefined()).is_empty());
         assert_eq!(spread(&json!({ "a": 1 })).len(), 1);
-    }
-
-    #[test]
-    fn round_and_number_match_js() {
-        assert_eq!(round(-2.5), -2.0);
-        assert!(round(-0.4).is_sign_negative());
-        assert_eq!(number(3.0), json!(3));
-        assert_eq!(number(-0.0), json!({ "$num": "-0" }));
     }
 }

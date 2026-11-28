@@ -140,8 +140,8 @@ static S_GET_DATE_FOR_WEEK_AND_DAY_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "getDateForWeekAndDayWire")]
 pub fn get_date_for_week_and_day_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let week: Value = wire::read_value(r, &S_GET_DATE_FOR_WEEK_AND_DAY_0)?;
-        let day: Value = wire::read_value(r, &S_GET_DATE_FOR_WEEK_AND_DAY_1)?;
+        let week: serde_json::Value = wire::read_value(r, &S_GET_DATE_FOR_WEEK_AND_DAY_0)?;
+        let day: serde_json::Value = wire::read_value(r, &S_GET_DATE_FOR_WEEK_AND_DAY_1)?;
         let out = &port::get_date_for_week_and_day(week, day)?;
         wire::write_value(w, out, &S_GET_DATE_FOR_WEEK_AND_DAY_OUT)?;
         Ok(())

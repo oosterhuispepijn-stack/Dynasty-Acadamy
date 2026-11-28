@@ -202,9 +202,9 @@ static S_COMPUTE_WEEKLY_FINANCES_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "computeWeeklyFinancesWire")]
 pub fn compute_weekly_finances_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let club: Value = wire::read_value(r, &S_COMPUTE_WEEKLY_FINANCES_0)?;
-        let world: Value = wire::read_value(r, &S_COMPUTE_WEEKLY_FINANCES_1)?;
-        let options: Option<Value> = wire::read_dyn_opt(r)?;
+        let club: serde_json::Value = wire::read_value(r, &S_COMPUTE_WEEKLY_FINANCES_0)?;
+        let world: serde_json::Value = wire::read_value(r, &S_COMPUTE_WEEKLY_FINANCES_1)?;
+        let options: Option<serde_json::Value> = wire::read_dyn_opt(r)?;
         let out = &port::compute_weekly_finances(club, world, options)?;
         wire::write_value(w, out, &S_COMPUTE_WEEKLY_FINANCES_OUT)?;
         Ok(())
@@ -219,8 +219,8 @@ static S_SETTLE_BALANCE_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "settleBalanceWire")]
 pub fn settle_balance_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let club: Value = wire::read_value(r, &S_SETTLE_BALANCE_0)?;
-        let net: Value = wire::read_value(r, &S_SETTLE_BALANCE_1)?;
+        let club: serde_json::Value = wire::read_value(r, &S_SETTLE_BALANCE_0)?;
+        let net: serde_json::Value = wire::read_value(r, &S_SETTLE_BALANCE_1)?;
         let out = &port::settle_balance(club, net)?;
         wire::write_value(w, out, &S_SETTLE_BALANCE_OUT)?;
         Ok(())
@@ -234,7 +234,7 @@ static S_GENERATE_SPONSOR_OFFERS_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "generateSponsorOffersWire")]
 pub fn generate_sponsor_offers_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let club: Value = wire::read_value(r, &S_GENERATE_SPONSOR_OFFERS_0)?;
+        let club: serde_json::Value = wire::read_value(r, &S_GENERATE_SPONSOR_OFFERS_0)?;
         let out = &port::generate_sponsor_offers(club)?;
         wire::write_value(w, out, &S_GENERATE_SPONSOR_OFFERS_OUT)?;
         Ok(())
@@ -248,7 +248,7 @@ static S_STADIUM_EXPANSION_COST_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "stadiumExpansionCostWire")]
 pub fn stadium_expansion_cost_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let capacity: Value = wire::read_value(r, &S_STADIUM_EXPANSION_COST_0)?;
+        let capacity: serde_json::Value = wire::read_value(r, &S_STADIUM_EXPANSION_COST_0)?;
         let out = &port::stadium_expansion_cost(capacity)?;
         wire::write_value(w, out, &S_STADIUM_EXPANSION_COST_OUT)?;
         Ok(())
@@ -262,7 +262,7 @@ static S_STADIUM_EXPANSION_SEATS_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "stadiumExpansionSeatsWire")]
 pub fn stadium_expansion_seats_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let capacity: Value = wire::read_value(r, &S_STADIUM_EXPANSION_SEATS_0)?;
+        let capacity: serde_json::Value = wire::read_value(r, &S_STADIUM_EXPANSION_SEATS_0)?;
         let out = &port::stadium_expansion_seats(capacity)?;
         wire::write_value(w, out, &S_STADIUM_EXPANSION_SEATS_OUT)?;
         Ok(())
@@ -278,9 +278,9 @@ static S_BOARD_CONFIDENCE_DELTA_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "boardConfidenceDeltaWire")]
 pub fn board_confidence_delta_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let result: Value = wire::read_value(r, &S_BOARD_CONFIDENCE_DELTA_0)?;
-        let position: Value = wire::read_value(r, &S_BOARD_CONFIDENCE_DELTA_1)?;
-        let tier: Value = wire::read_value(r, &S_BOARD_CONFIDENCE_DELTA_2)?;
+        let result: serde_json::Value = wire::read_value(r, &S_BOARD_CONFIDENCE_DELTA_0)?;
+        let position: serde_json::Value = wire::read_value(r, &S_BOARD_CONFIDENCE_DELTA_1)?;
+        let tier: serde_json::Value = wire::read_value(r, &S_BOARD_CONFIDENCE_DELTA_2)?;
         let out = &port::board_confidence_delta(result, position, tier)?;
         wire::write_value(w, out, &S_BOARD_CONFIDENCE_DELTA_OUT)?;
         Ok(())

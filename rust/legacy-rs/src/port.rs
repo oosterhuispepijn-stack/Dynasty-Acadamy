@@ -4,8 +4,8 @@
 #![forbid(unsafe_code)]
 
 use engine::rng::native::{chance, rand_int};
+use jsv::{Value, json};
 use jsv::{get, items, number, or, path, spread, to_str, truthy};
-use serde_json::{Value, json};
 
 /// Typed versions for the other engine crates.
 pub mod native {
@@ -41,16 +41,13 @@ pub mod native {
                 let value = get(career, stat);
                 let beats = !truthy(current) || gt(value, get(current, "value"));
                 if beats && gt(value, &json!(0)) {
-                    records.insert(
-                        record.into(),
-                        json!({ "name": get(p, "name"), "value": value }),
-                    );
+                    records.insert(record, json!({ "name": get(p, "name"), "value": value }));
                 }
             }
         }
         let mut out = spread(legacy);
-        out.insert("records".into(), Value::Object(records));
-        Value::Object(out)
+        out.insert("records", Value::from(records));
+        Value::from(out)
     }
 
     /// `processRetirements`: older players may retire; greats enter the Hall of Fame.
@@ -169,44 +166,87 @@ pub mod native {
 }
 
 /// Port of `createLegacy` (`src/logic/legacy.js:4`).
-pub fn create_legacy() -> Result<Value, String> {
+pub fn create_legacy() -> Result<serde_json::Value, String> {
+    create_legacy_impl().map(serde_json::Value::from)
+}
+
+fn create_legacy_impl() -> Result<Value, String> {
     Ok(native::create())
 }
 
 /// Port of `updateRecords` (`src/logic/legacy.js:24`).
-pub fn update_records(legacy: Value, players: Value) -> Result<Value, String> {
+pub fn update_records(
+    legacy: serde_json::Value,
+    players: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    update_records_impl(legacy.into(), players.into()).map(serde_json::Value::from)
+}
+
+fn update_records_impl(legacy: Value, players: Value) -> Result<Value, String> {
     Ok(native::update_records(&legacy, &players))
 }
 
 /// Port of `processRetirements` (`src/logic/legacy.js:46`).
-pub fn process_retirements(squad: Value, season: Value) -> Result<Value, String> {
+pub fn process_retirements(
+    squad: serde_json::Value,
+    season: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    process_retirements_impl(squad.into(), season.into()).map(serde_json::Value::from)
+}
+
+fn process_retirements_impl(squad: Value, season: Value) -> Result<Value, String> {
     Ok(native::retirements(&squad, &season))
 }
 
 /// Port of `ballonDorCheck` (`src/logic/legacy.js:68`).
-pub fn ballon_dor_check(squad: Value, season: Value) -> Result<Value, String> {
+pub fn ballon_dor_check(
+    squad: serde_json::Value,
+    season: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    ballon_dor_check_impl(squad.into(), season.into()).map(serde_json::Value::from)
+}
+
+fn ballon_dor_check_impl(squad: Value, season: Value) -> Result<Value, String> {
     Ok(native::ballon_dor(&squad, &season))
 }
 
 /// Port of `managerRepDelta` (`src/logic/legacy.js:77`).
-pub fn manager_rep_delta(arg0: Value) -> Result<Value, String> {
+pub fn manager_rep_delta(arg0: serde_json::Value) -> Result<serde_json::Value, String> {
+    manager_rep_delta_impl(arg0.into()).map(serde_json::Value::from)
+}
+
+fn manager_rep_delta_impl(arg0: Value) -> Result<Value, String> {
     Ok(number(native::manager_rep_delta(&arg0)))
 }
 
 /// Port of `legacyScore` (`src/logic/legacy.js:93`).
-pub fn legacy_score(legacy: Value, club: Value) -> Result<Value, String> {
+pub fn legacy_score(
+    legacy: serde_json::Value,
+    club: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    legacy_score_impl(legacy.into(), club.into()).map(serde_json::Value::from)
+}
+
+fn legacy_score_impl(legacy: Value, club: Value) -> Result<Value, String> {
     Ok(number(native::score(&legacy, &club)))
 }
 
 /// Port of `randomInternationalCallUps` (`src/logic/legacy.js:106`).
-pub fn random_international_call_ups(academy_graduates_in_squad: Value) -> Result<Value, String> {
-    Ok(Value::Array(native::call_ups(&academy_graduates_in_squad)))
+pub fn random_international_call_ups(
+    academy_graduates_in_squad: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    random_international_call_ups_impl(academy_graduates_in_squad.into())
+        .map(serde_json::Value::from)
+}
+
+fn random_international_call_ups_impl(academy_graduates_in_squad: Value) -> Result<Value, String> {
+    Ok(Value::from(native::call_ups(&academy_graduates_in_squad)))
 }
 
 #[cfg(test)]
 mod tests {
     use super::native::*;
-    use serde_json::json;
+    use jsv::json;
 
     #[test]
     fn records_take_the_best_positive_value() {

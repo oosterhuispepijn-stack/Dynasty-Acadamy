@@ -6,8 +6,8 @@
 #![forbid(unsafe_code)]
 
 use engine::constants::DIFFICULTIES;
+use jsv::{Value, json};
 use jsv::{clamp, get, num};
-use serde_json::{Value, json};
 
 /// Typed versions for the other engine crates.
 pub mod native {
@@ -16,7 +16,7 @@ pub mod native {
     /// `getDifficultyConfig`: the config for an id or a world's `difficulty`.
     pub fn config(difficulty_or_world: &Value) -> &'static Value {
         let id = match difficulty_or_world {
-            Value::String(s) => Some(s.as_str()),
+            Value::String(s) => Some(&**s),
             other => get(other, "difficulty").as_str(),
         };
         id.and_then(|id| DIFFICULTIES.get(id))
@@ -49,11 +49,11 @@ pub mod native {
             let skill = scale_ai_strength(get(player, "skill"), cfg);
             let mut copy = jsv::spread(player);
             let potential = jsv::nn(get(player, "potential"), skill);
-            copy.insert("skill".into(), jsv::number(skill));
-            copy.insert("potential".into(), jsv::number(jsv::max(skill, potential)));
-            Value::Object(copy)
+            copy.insert("skill", jsv::number(skill));
+            copy.insert("potential", jsv::number(jsv::max(skill, potential)));
+            Value::from(copy)
         });
-        Value::Array(scaled.collect())
+        Value::from(scaled.collect::<Vec<_>>())
     }
 
     /// The numeric `key` of the resolved config.
@@ -73,12 +73,26 @@ pub mod native {
 }
 
 /// Port of `getDifficultyConfig` (`src/logic/difficulty.js:5`).
-pub fn get_difficulty_config(difficulty_or_world: Value) -> Result<Value, String> {
+pub fn get_difficulty_config(
+    difficulty_or_world: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    get_difficulty_config_impl(difficulty_or_world.into()).map(serde_json::Value::from)
+}
+
+fn get_difficulty_config_impl(difficulty_or_world: Value) -> Result<Value, String> {
     Ok(native::config(&difficulty_or_world).clone())
 }
 
 /// Port of `scaleAiStrength` (`src/logic/difficulty.js:10`).
 pub fn scale_ai_strength(
+    base_strength: serde_json::Value,
+    difficulty_or_config: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    scale_ai_strength_impl(base_strength.into(), difficulty_or_config.into())
+        .map(serde_json::Value::from)
+}
+
+fn scale_ai_strength_impl(
     base_strength: Value,
     difficulty_or_config: Value,
 ) -> Result<Value, String> {
@@ -89,12 +103,27 @@ pub fn scale_ai_strength(
 }
 
 /// Port of `scaleAiSquad` (`src/logic/difficulty.js:17`).
-pub fn scale_ai_squad(squad: Value, difficulty_or_config: Value) -> Result<Value, String> {
+pub fn scale_ai_squad(
+    squad: serde_json::Value,
+    difficulty_or_config: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    scale_ai_squad_impl(squad.into(), difficulty_or_config.into()).map(serde_json::Value::from)
+}
+
+fn scale_ai_squad_impl(squad: Value, difficulty_or_config: Value) -> Result<Value, String> {
     Ok(native::scale_ai_squad(&squad, &difficulty_or_config))
 }
 
 /// Port of `applyGrowthDifficulty` (`src/logic/difficulty.js:27`).
 pub fn apply_growth_difficulty(
+    base_growth: serde_json::Value,
+    difficulty_or_config: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    apply_growth_difficulty_impl(base_growth.into(), difficulty_or_config.into())
+        .map(serde_json::Value::from)
+}
+
+fn apply_growth_difficulty_impl(
     base_growth: Value,
     difficulty_or_config: Value,
 ) -> Result<Value, String> {
@@ -103,12 +132,24 @@ pub fn apply_growth_difficulty(
 }
 
 /// Port of `difficultyIncomeMultiplier` (`src/logic/difficulty.js:34`).
-pub fn difficulty_income_multiplier(difficulty_or_config: Value) -> Result<Value, String> {
+pub fn difficulty_income_multiplier(
+    difficulty_or_config: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    difficulty_income_multiplier_impl(difficulty_or_config.into()).map(serde_json::Value::from)
+}
+
+fn difficulty_income_multiplier_impl(difficulty_or_config: Value) -> Result<Value, String> {
     Ok(jsv::number(native::factor(&difficulty_or_config, "income")))
 }
 
 /// Port of `difficultyPoachingMultiplier` (`src/logic/difficulty.js:41`).
-pub fn difficulty_poaching_multiplier(difficulty_or_config: Value) -> Result<Value, String> {
+pub fn difficulty_poaching_multiplier(
+    difficulty_or_config: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    difficulty_poaching_multiplier_impl(difficulty_or_config.into()).map(serde_json::Value::from)
+}
+
+fn difficulty_poaching_multiplier_impl(difficulty_or_config: Value) -> Result<Value, String> {
     Ok(jsv::number(native::factor(
         &difficulty_or_config,
         "poaching",
@@ -117,6 +158,14 @@ pub fn difficulty_poaching_multiplier(difficulty_or_config: Value) -> Result<Val
 
 /// Port of `matchInjuryMultiplier` (`src/logic/difficulty.js:48`).
 pub fn match_injury_multiplier(
+    difficulty_or_config: serde_json::Value,
+    staff_discount: Option<f64>,
+) -> Result<serde_json::Value, String> {
+    match_injury_multiplier_impl(difficulty_or_config.into(), staff_discount)
+        .map(serde_json::Value::from)
+}
+
+fn match_injury_multiplier_impl(
     difficulty_or_config: Value,
     staff_discount: Option<f64>,
 ) -> Result<Value, String> {
@@ -125,14 +174,20 @@ pub fn match_injury_multiplier(
 }
 
 /// Port of `careerCanEnd` (`src/logic/difficulty.js:55`).
-pub fn career_can_end(difficulty_or_config: Value) -> Result<Value, String> {
+pub fn career_can_end(
+    difficulty_or_config: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    career_can_end_impl(difficulty_or_config.into()).map(serde_json::Value::from)
+}
+
+fn career_can_end_impl(difficulty_or_config: Value) -> Result<Value, String> {
     Ok(json!(native::career_can_end(&difficulty_or_config)))
 }
 
 #[cfg(test)]
 mod tests {
     use super::native::*;
-    use serde_json::json;
+    use jsv::json;
 
     #[test]
     fn unknown_difficulty_falls_back_to_academy_director() {

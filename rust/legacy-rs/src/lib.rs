@@ -214,8 +214,8 @@ static S_UPDATE_RECORDS_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "updateRecordsWire")]
 pub fn update_records_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let legacy: Value = wire::read_value(r, &S_UPDATE_RECORDS_0)?;
-        let players: Value = wire::read_value(r, &S_UPDATE_RECORDS_1)?;
+        let legacy: serde_json::Value = wire::read_value(r, &S_UPDATE_RECORDS_0)?;
+        let players: serde_json::Value = wire::read_value(r, &S_UPDATE_RECORDS_1)?;
         let out = &port::update_records(legacy, players)?;
         wire::write_value(w, out, &S_UPDATE_RECORDS_OUT)?;
         Ok(())
@@ -230,8 +230,8 @@ static S_PROCESS_RETIREMENTS_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "processRetirementsWire")]
 pub fn process_retirements_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let squad: Value = wire::read_value(r, &S_PROCESS_RETIREMENTS_0)?;
-        let season: Value = wire::read_value(r, &S_PROCESS_RETIREMENTS_1)?;
+        let squad: serde_json::Value = wire::read_value(r, &S_PROCESS_RETIREMENTS_0)?;
+        let season: serde_json::Value = wire::read_value(r, &S_PROCESS_RETIREMENTS_1)?;
         let out = &port::process_retirements(squad, season)?;
         wire::write_value(w, out, &S_PROCESS_RETIREMENTS_OUT)?;
         Ok(())
@@ -246,8 +246,8 @@ static S_BALLON_DOR_CHECK_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "ballonDorCheckWire")]
 pub fn ballon_dor_check_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let squad: Value = wire::read_value(r, &S_BALLON_DOR_CHECK_0)?;
-        let season: Value = wire::read_value(r, &S_BALLON_DOR_CHECK_1)?;
+        let squad: serde_json::Value = wire::read_value(r, &S_BALLON_DOR_CHECK_0)?;
+        let season: serde_json::Value = wire::read_value(r, &S_BALLON_DOR_CHECK_1)?;
         let out = &port::ballon_dor_check(squad, season)?;
         wire::write_value(w, out, &S_BALLON_DOR_CHECK_OUT)?;
         Ok(())
@@ -261,7 +261,7 @@ static S_MANAGER_REP_DELTA_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "managerRepDeltaWire")]
 pub fn manager_rep_delta_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let arg0: Value = wire::read_value(r, &S_MANAGER_REP_DELTA_0)?;
+        let arg0: serde_json::Value = wire::read_value(r, &S_MANAGER_REP_DELTA_0)?;
         let out = &port::manager_rep_delta(arg0)?;
         wire::write_value(w, out, &S_MANAGER_REP_DELTA_OUT)?;
         Ok(())
@@ -276,8 +276,8 @@ static S_LEGACY_SCORE_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "legacyScoreWire")]
 pub fn legacy_score_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let legacy: Value = wire::read_value(r, &S_LEGACY_SCORE_0)?;
-        let club: Value = wire::read_value(r, &S_LEGACY_SCORE_1)?;
+        let legacy: serde_json::Value = wire::read_value(r, &S_LEGACY_SCORE_0)?;
+        let club: serde_json::Value = wire::read_value(r, &S_LEGACY_SCORE_1)?;
         let out = &port::legacy_score(legacy, club)?;
         wire::write_value(w, out, &S_LEGACY_SCORE_OUT)?;
         Ok(())
@@ -291,7 +291,7 @@ static S_RANDOM_INTERNATIONAL_CALL_UPS_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "randomInternationalCallUpsWire")]
 pub fn random_international_call_ups_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let academy_graduates_in_squad: Value =
+        let academy_graduates_in_squad: serde_json::Value =
             wire::read_value(r, &S_RANDOM_INTERNATIONAL_CALL_UPS_0)?;
         let out = &port::random_international_call_ups(academy_graduates_in_squad)?;
         wire::write_value(w, out, &S_RANDOM_INTERNATIONAL_CALL_UPS_OUT)?;

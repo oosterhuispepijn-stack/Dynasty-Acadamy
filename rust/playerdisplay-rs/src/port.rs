@@ -3,8 +3,8 @@
 
 #![forbid(unsafe_code)]
 
+use jsv::{Value, json};
 use jsv::{get, nn, nn_v, num, or};
-use serde_json::{Value, json};
 
 /// `KEY_ATTRIBUTES_BY_GROUP`: the attributes that define a role.
 fn key_attributes(group: &Value) -> &'static [&'static str] {
@@ -215,24 +215,36 @@ pub mod native {
 }
 
 /// Port of `attrColor` (`src/logic/playerDisplay.js:23`).
-pub fn attr_color(score: Value) -> Result<Value, String> {
+pub fn attr_color(score: serde_json::Value) -> Result<serde_json::Value, String> {
+    attr_color_impl(score.into()).map(serde_json::Value::from)
+}
+
+fn attr_color_impl(score: Value) -> Result<Value, String> {
     Ok(json!(native::attr_color(num(&score))))
 }
 
 /// Port of `getRatingBadgeClass` (`src/logic/playerDisplay.js:25`).
-pub fn get_rating_badge_class(rating: Value) -> Result<Value, String> {
+pub fn get_rating_badge_class(rating: serde_json::Value) -> Result<serde_json::Value, String> {
+    get_rating_badge_class_impl(rating.into()).map(serde_json::Value::from)
+}
+
+fn get_rating_badge_class_impl(rating: Value) -> Result<Value, String> {
     Ok(json!(native::rating_badge_class(&rating)))
 }
 
 /// Port of `deriveProsAndCons` (`src/logic/playerDisplay.js:80`).
-pub fn derive_pros_and_cons(player: Value) -> Result<Value, String> {
+pub fn derive_pros_and_cons(player: serde_json::Value) -> Result<serde_json::Value, String> {
+    derive_pros_and_cons_impl(player.into()).map(serde_json::Value::from)
+}
+
+fn derive_pros_and_cons_impl(player: Value) -> Result<Value, String> {
     Ok(native::pros_and_cons(&player))
 }
 
 #[cfg(test)]
 mod tests {
     use super::native::*;
-    use serde_json::json;
+    use jsv::json;
 
     #[test]
     fn badges_and_colours_by_threshold() {

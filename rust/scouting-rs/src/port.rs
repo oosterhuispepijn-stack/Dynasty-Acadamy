@@ -3,36 +3,16 @@
 
 #![forbid(unsafe_code)]
 
-use serde_json::{Value, json};
+use jsv::{Value, json};
 
+/// A number argument (non-numbers are NaN).
 fn num(value: &Value) -> f64 {
-    crate::js::as_number(value).unwrap_or(f64::NAN)
+    jsv::as_num(value).unwrap_or(f64::NAN)
 }
 
 /// Typed versions, used by the bridged functions below and by the other engine crates.
 pub mod native {
-    use serde_json::{Value, json};
-
-    /// JS `Math.max` / `Math.min` on two numbers: NaN wins.
-    fn js_max(a: f64, b: f64) -> f64 {
-        if a.is_nan() || b.is_nan() {
-            f64::NAN
-        } else {
-            a.max(b)
-        }
-    }
-    fn js_min(a: f64, b: f64) -> f64 {
-        if a.is_nan() || b.is_nan() {
-            f64::NAN
-        } else {
-            a.min(b)
-        }
-    }
-
-    /// `${n}`.
-    fn text(n: f64) -> String {
-        crate::js::number_to_string(n)
-    }
+    use jsv::{Value, json, max as js_max, min as js_min, number_to_string as text};
 
     /// `scoutAccuracy`: 30, plus 14 a week after the first, plus 10 per staff reveal level.
     pub fn scout_accuracy(watched_weeks: f64, staff_reveal_level: f64) -> f64 {
@@ -68,7 +48,7 @@ pub mod native {
 
     /// `scoutedEstimate`: the range collapses to the exact value at high accuracy.
     pub fn scouted_estimate(true_value: f64, accuracy: f64) -> Value {
-        let margin = crate::js::math_round((100.0 - accuracy) / 6.0);
+        let margin = jsv::round((100.0 - accuracy) / 6.0);
         if margin <= 0.0 {
             return json!({ "label": text(true_value), "exact": true });
         }
@@ -96,15 +76,17 @@ pub mod native {
             _ => 0,
         }
     }
-
-    /// The `max(1, progress)` weeks `progressScouting` adds.
-    pub(crate) fn step(progress: f64) -> f64 {
-        js_max(1.0, progress)
-    }
 }
 
 /// Port of `scoutAccuracy` (`src/logic/scouting.js:8`).
 pub fn scout_accuracy(
+    watched_weeks: Option<f64>,
+    staff_reveal_level: Option<f64>,
+) -> Result<serde_json::Value, String> {
+    scout_accuracy_impl(watched_weeks, staff_reveal_level).map(serde_json::Value::from)
+}
+
+fn scout_accuracy_impl(
     watched_weeks: Option<f64>,
     staff_reveal_level: Option<f64>,
 ) -> Result<Value, String> {
@@ -112,21 +94,39 @@ pub fn scout_accuracy(
         watched_weeks.unwrap_or(1.0),
         staff_reveal_level.unwrap_or(0.0),
     );
-    Ok(crate::js::number(a))
+    Ok(jsv::number(a))
 }
 
 /// Port of `accuracyTier` (`src/logic/scouting.js:13`).
-pub fn accuracy_tier(accuracy: Value) -> Result<Value, String> {
+pub fn accuracy_tier(accuracy: serde_json::Value) -> Result<serde_json::Value, String> {
+    accuracy_tier_impl(accuracy.into()).map(serde_json::Value::from)
+}
+
+fn accuracy_tier_impl(accuracy: Value) -> Result<Value, String> {
     Ok(json!(native::accuracy_tier(num(&accuracy))))
 }
 
 /// Port of `scoutedEstimate` (`src/logic/scouting.js:22`).
-pub fn scouted_estimate(true_value: Value, accuracy: Value) -> Result<Value, String> {
+pub fn scouted_estimate(
+    true_value: serde_json::Value,
+    accuracy: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    scouted_estimate_impl(true_value.into(), accuracy.into()).map(serde_json::Value::from)
+}
+
+fn scouted_estimate_impl(true_value: Value, accuracy: Value) -> Result<Value, String> {
     Ok(native::scouted_estimate(num(&true_value), num(&accuracy)))
 }
 
 /// Port of `recruitmentEstimate` (`src/logic/scouting.js:30`).
-pub fn recruitment_estimate(true_value: Value, scout_level: Option<f64>) -> Result<Value, String> {
+pub fn recruitment_estimate(
+    true_value: serde_json::Value,
+    scout_level: Option<f64>,
+) -> Result<serde_json::Value, String> {
+    recruitment_estimate_impl(true_value.into(), scout_level).map(serde_json::Value::from)
+}
+
+fn recruitment_estimate_impl(true_value: Value, scout_level: Option<f64>) -> Result<Value, String> {
     Ok(native::recruitment_estimate(
         num(&true_value),
         scout_level.unwrap_or(0.0),
@@ -135,6 +135,13 @@ pub fn recruitment_estimate(true_value: Value, scout_level: Option<f64>) -> Resu
 
 /// Port of `recruitmentScoutLevel` (`src/logic/scouting.js:39`).
 pub fn recruitment_scout_level(
+    watched_weeks: Option<f64>,
+    staff_reveal_level: Option<f64>,
+) -> Result<serde_json::Value, String> {
+    recruitment_scout_level_impl(watched_weeks, staff_reveal_level).map(serde_json::Value::from)
+}
+
+fn recruitment_scout_level_impl(
     watched_weeks: Option<f64>,
     staff_reveal_level: Option<f64>,
 ) -> Result<Value, String> {
@@ -146,24 +153,31 @@ pub fn recruitment_scout_level(
 }
 
 /// Port of `progressScouting` (`src/logic/scouting.js:50`): `watched` grows every week.
-pub fn progress_scouting(list: Value, progress: Option<f64>) -> Result<Value, String> {
-    let step = native::step(progress.unwrap_or(1.0));
+pub fn progress_scouting(
+    list: serde_json::Value,
+    progress: Option<f64>,
+) -> Result<serde_json::Value, String> {
+    progress_scouting_impl(list.into(), progress).map(serde_json::Value::from)
+}
+
+fn progress_scouting_impl(list: Value, progress: Option<f64>) -> Result<Value, String> {
+    let step = jsv::max(1.0, progress.unwrap_or(1.0));
     let items = list.as_array().map(Vec::as_slice).unwrap_or_default();
     let out = items.iter().map(|entry| {
         let mut copy = entry.as_object().cloned().unwrap_or_default();
         // `entry.watched || 1`.
-        let watched = copy.get("watched").and_then(crate::js::as_number);
+        let watched = copy.get("watched").and_then(jsv::as_num);
         let watched = watched.filter(|n| *n != 0.0 && !n.is_nan()).unwrap_or(1.0);
-        copy.insert("watched".into(), crate::js::number(watched + step));
-        Value::Object(copy)
+        copy.insert("watched", jsv::number(watched + step));
+        Value::from(copy)
     });
-    Ok(Value::Array(out.collect()))
+    Ok(Value::from(out.collect::<Vec<_>>()))
 }
 
 #[cfg(test)]
 mod tests {
     use super::native::*;
-    use serde_json::json;
+    use jsv::json;
 
     #[test]
     fn accuracy_grows_fourteen_a_week_and_caps() {

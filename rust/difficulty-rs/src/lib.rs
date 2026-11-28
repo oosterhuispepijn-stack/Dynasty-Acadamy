@@ -220,7 +220,8 @@ static S_GET_DIFFICULTY_CONFIG_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "getDifficultyConfigWire")]
 pub fn get_difficulty_config_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let difficulty_or_world: Value = wire::read_value(r, &S_GET_DIFFICULTY_CONFIG_0)?;
+        let difficulty_or_world: serde_json::Value =
+            wire::read_value(r, &S_GET_DIFFICULTY_CONFIG_0)?;
         let out = &port::get_difficulty_config(difficulty_or_world)?;
         wire::write_value(w, out, &S_GET_DIFFICULTY_CONFIG_OUT)?;
         Ok(())
@@ -235,8 +236,8 @@ static S_SCALE_AI_STRENGTH_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "scaleAiStrengthWire")]
 pub fn scale_ai_strength_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let base_strength: Value = wire::read_value(r, &S_SCALE_AI_STRENGTH_0)?;
-        let difficulty_or_config: Value = wire::read_value(r, &S_SCALE_AI_STRENGTH_1)?;
+        let base_strength: serde_json::Value = wire::read_value(r, &S_SCALE_AI_STRENGTH_0)?;
+        let difficulty_or_config: serde_json::Value = wire::read_value(r, &S_SCALE_AI_STRENGTH_1)?;
         let out = &port::scale_ai_strength(base_strength, difficulty_or_config)?;
         wire::write_value(w, out, &S_SCALE_AI_STRENGTH_OUT)?;
         Ok(())
@@ -251,8 +252,8 @@ static S_SCALE_AI_SQUAD_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "scaleAiSquadWire")]
 pub fn scale_ai_squad_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let squad: Value = wire::read_value(r, &S_SCALE_AI_SQUAD_0)?;
-        let difficulty_or_config: Value = wire::read_value(r, &S_SCALE_AI_SQUAD_1)?;
+        let squad: serde_json::Value = wire::read_value(r, &S_SCALE_AI_SQUAD_0)?;
+        let difficulty_or_config: serde_json::Value = wire::read_value(r, &S_SCALE_AI_SQUAD_1)?;
         let out = &port::scale_ai_squad(squad, difficulty_or_config)?;
         wire::write_value(w, out, &S_SCALE_AI_SQUAD_OUT)?;
         Ok(())
@@ -267,8 +268,9 @@ static S_APPLY_GROWTH_DIFFICULTY_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "applyGrowthDifficultyWire")]
 pub fn apply_growth_difficulty_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let base_growth: Value = wire::read_value(r, &S_APPLY_GROWTH_DIFFICULTY_0)?;
-        let difficulty_or_config: Value = wire::read_value(r, &S_APPLY_GROWTH_DIFFICULTY_1)?;
+        let base_growth: serde_json::Value = wire::read_value(r, &S_APPLY_GROWTH_DIFFICULTY_0)?;
+        let difficulty_or_config: serde_json::Value =
+            wire::read_value(r, &S_APPLY_GROWTH_DIFFICULTY_1)?;
         let out = &port::apply_growth_difficulty(base_growth, difficulty_or_config)?;
         wire::write_value(w, out, &S_APPLY_GROWTH_DIFFICULTY_OUT)?;
         Ok(())
@@ -282,7 +284,8 @@ static S_DIFFICULTY_INCOME_MULTIPLIER_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "difficultyIncomeMultiplierWire")]
 pub fn difficulty_income_multiplier_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let difficulty_or_config: Value = wire::read_value(r, &S_DIFFICULTY_INCOME_MULTIPLIER_0)?;
+        let difficulty_or_config: serde_json::Value =
+            wire::read_value(r, &S_DIFFICULTY_INCOME_MULTIPLIER_0)?;
         let out = &port::difficulty_income_multiplier(difficulty_or_config)?;
         wire::write_value(w, out, &S_DIFFICULTY_INCOME_MULTIPLIER_OUT)?;
         Ok(())
@@ -296,7 +299,8 @@ static S_DIFFICULTY_POACHING_MULTIPLIER_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "difficultyPoachingMultiplierWire")]
 pub fn difficulty_poaching_multiplier_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let difficulty_or_config: Value = wire::read_value(r, &S_DIFFICULTY_POACHING_MULTIPLIER_0)?;
+        let difficulty_or_config: serde_json::Value =
+            wire::read_value(r, &S_DIFFICULTY_POACHING_MULTIPLIER_0)?;
         let out = &port::difficulty_poaching_multiplier(difficulty_or_config)?;
         wire::write_value(w, out, &S_DIFFICULTY_POACHING_MULTIPLIER_OUT)?;
         Ok(())
@@ -310,7 +314,8 @@ static S_MATCH_INJURY_MULTIPLIER_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "matchInjuryMultiplierWire")]
 pub fn match_injury_multiplier_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let difficulty_or_config: Value = wire::read_value(r, &S_MATCH_INJURY_MULTIPLIER_0)?;
+        let difficulty_or_config: serde_json::Value =
+            wire::read_value(r, &S_MATCH_INJURY_MULTIPLIER_0)?;
         let staff_discount: Option<f64> = r.opt_js(|r| r.f64())?;
         let out = &port::match_injury_multiplier(difficulty_or_config, staff_discount)?;
         wire::write_value(w, out, &S_MATCH_INJURY_MULTIPLIER_OUT)?;
@@ -325,7 +330,7 @@ static S_CAREER_CAN_END_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "careerCanEndWire")]
 pub fn career_can_end_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let difficulty_or_config: Value = wire::read_value(r, &S_CAREER_CAN_END_0)?;
+        let difficulty_or_config: serde_json::Value = wire::read_value(r, &S_CAREER_CAN_END_0)?;
         let out = &port::career_can_end(difficulty_or_config)?;
         wire::write_value(w, out, &S_CAREER_CAN_END_OUT)?;
         Ok(())

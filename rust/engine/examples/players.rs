@@ -1,10 +1,13 @@
 //! Native timing: generate players the way the engine does, no JS bridge.
-use serde_json::json;
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
+use jsv::json;
 use std::time::Instant;
 
 fn main() {
     let n = 20_000;
-    engine::rng::set_seed(json!(2024)).ok();
+    engine::rng::set_seed(serde_json::json!(2024)).ok();
     let t = Instant::now();
     let mut skill = 0.0;
     for i in 0..n {
@@ -13,7 +16,7 @@ fn main() {
     }
     let per = t.elapsed().as_nanos() as f64 / n as f64;
     println!("seeded:   {per:.0} ns/player (avg skill {:.1})", skill / n as f64);
-    engine::rng::set_seed(json!(null)).ok();
+    engine::rng::set_seed(serde_json::json!(null)).ok();
     let t = Instant::now();
     for i in 0..n {
         let _ = engine::player::native::random_player(json!(i), 19.0, 31.0, false, &json!({}));

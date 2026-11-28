@@ -138,7 +138,7 @@ static S_GET_FORMATION_SLOTS_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "getFormationSlotsWire")]
 pub fn get_formation_slots_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let formation_id: Value = wire::read_value(r, &S_GET_FORMATION_SLOTS_0)?;
+        let formation_id: serde_json::Value = wire::read_value(r, &S_GET_FORMATION_SLOTS_0)?;
         let out = &port::get_formation_slots(formation_id)?;
         wire::write_value(w, out, &S_GET_FORMATION_SLOTS_OUT)?;
         Ok(())

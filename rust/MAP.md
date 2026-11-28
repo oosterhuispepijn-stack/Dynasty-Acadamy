@@ -48,4 +48,4 @@ App.jsx, main.jsx, src/components/* (32 files) -> Dioxus (ADR-008), proof per AD
 
 ## Open questions
 
-ADR-018: data model for speed (waiting on the user).
+None.

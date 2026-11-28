@@ -194,7 +194,7 @@ static S_SET_SEED_0: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "setSeedWire")]
 pub fn set_seed_wire() -> napi::Result<f64> {
     wire_io(|r, _w| {
-        let seed: Value = wire::read_value(r, &S_SET_SEED_0)?;
+        let seed: serde_json::Value = wire::read_value(r, &S_SET_SEED_0)?;
         let () = port::set_seed(seed)?;
         Ok(())
     })
@@ -244,7 +244,7 @@ static S_PICK_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "pickWire")]
 pub fn pick_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let list: Vec<Value> =
+        let list: Vec<serde_json::Value> =
             serde_json::from_value(wire::read_dyn(r)?).map_err(|e| format!("TypeError: {e}"))?;
         let out = &port::pick(list)?;
         wire::write_value(w, out, &S_PICK_OUT)?;
@@ -258,7 +258,7 @@ static S_PICK_WEIGHTED_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "pickWeightedWire")]
 pub fn pick_weighted_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let entries: Vec<Value> =
+        let entries: Vec<serde_json::Value> =
             serde_json::from_value(wire::read_dyn(r)?).map_err(|e| format!("TypeError: {e}"))?;
         let out = &port::pick_weighted(entries)?;
         wire::write_value(w, out, &S_PICK_WEIGHTED_OUT)?;
@@ -270,7 +270,7 @@ pub fn pick_weighted_wire() -> napi::Result<f64> {
 #[napi(js_name = "shuffleWire")]
 pub fn shuffle_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let list: Vec<Value> =
+        let list: Vec<serde_json::Value> =
             serde_json::from_value(wire::read_dyn(r)?).map_err(|e| format!("TypeError: {e}"))?;
         let out = &port::shuffle(list)?;
         wire::write_dyn(w, &serde_json::to_value(out).map_err(|e| e.to_string())?);

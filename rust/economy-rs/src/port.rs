@@ -4,8 +4,8 @@
 #![forbid(unsafe_code)]
 
 use engine::constants::LEAGUE_TIERS;
+use jsv::{Value, json};
 use jsv::{get, items, nn, num, number, or, path, round, truthy, values};
-use serde_json::{Value, json};
 
 /// Typed versions for the other engine crates.
 pub mod native {
@@ -15,7 +15,7 @@ pub mod native {
     pub fn weekly_finances(club: &Value, world: &Value, options: &Value) -> Value {
         let income_multiplier = nn(get(options, "incomeMultiplier"), 1.0);
         let tier = or(get(world, "playerTier"), 2.0);
-        let tier_config = LEAGUE_TIERS
+        let tier_config = jsv::items(&LEAGUE_TIERS)
             .get((tier - 1.0) as usize)
             .unwrap_or(&Value::Null);
         let hardcore = get(club, "hardcoreRules");
@@ -160,6 +160,15 @@ pub mod native {
 
 /// Port of `computeWeeklyFinances` (`src/logic/economy.js:5`).
 pub fn compute_weekly_finances(
+    club: serde_json::Value,
+    world: serde_json::Value,
+    options: Option<serde_json::Value>,
+) -> Result<serde_json::Value, String> {
+    compute_weekly_finances_impl(club.into(), world.into(), options.map(Value::from))
+        .map(serde_json::Value::from)
+}
+
+fn compute_weekly_finances_impl(
     club: Value,
     world: Value,
     options: Option<Value>,
@@ -169,28 +178,56 @@ pub fn compute_weekly_finances(
 }
 
 /// Port of `settleBalance` (`src/logic/economy.js:45`).
-pub fn settle_balance(club: Value, net: Value) -> Result<Value, String> {
+pub fn settle_balance(
+    club: serde_json::Value,
+    net: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    settle_balance_impl(club.into(), net.into()).map(serde_json::Value::from)
+}
+
+fn settle_balance_impl(club: Value, net: Value) -> Result<Value, String> {
     let (balance, debt) = native::settle_balance(&club, num(&net));
     Ok(json!({ "balance": number(balance), "debt": number(debt) }))
 }
 
 /// Port of `generateSponsorOffers` (`src/logic/economy.js:60`).
-pub fn generate_sponsor_offers(club: Value) -> Result<Value, String> {
+pub fn generate_sponsor_offers(club: serde_json::Value) -> Result<serde_json::Value, String> {
+    generate_sponsor_offers_impl(club.into()).map(serde_json::Value::from)
+}
+
+fn generate_sponsor_offers_impl(club: Value) -> Result<Value, String> {
     Ok(native::sponsor_offers(&club))
 }
 
 /// Port of `stadiumExpansionCost` (`src/logic/economy.js:69`).
-pub fn stadium_expansion_cost(capacity: Value) -> Result<Value, String> {
+pub fn stadium_expansion_cost(capacity: serde_json::Value) -> Result<serde_json::Value, String> {
+    stadium_expansion_cost_impl(capacity.into()).map(serde_json::Value::from)
+}
+
+fn stadium_expansion_cost_impl(capacity: Value) -> Result<Value, String> {
     Ok(number(native::expansion_cost(num(&capacity))))
 }
 
 /// Port of `stadiumExpansionSeats` (`src/logic/economy.js:73`).
-pub fn stadium_expansion_seats(capacity: Value) -> Result<Value, String> {
+pub fn stadium_expansion_seats(capacity: serde_json::Value) -> Result<serde_json::Value, String> {
+    stadium_expansion_seats_impl(capacity.into()).map(serde_json::Value::from)
+}
+
+fn stadium_expansion_seats_impl(capacity: Value) -> Result<Value, String> {
     Ok(number(native::expansion_seats(num(&capacity))))
 }
 
 /// Port of `boardConfidenceDelta` (`src/logic/economy.js:77`).
 pub fn board_confidence_delta(
+    result: serde_json::Value,
+    position: serde_json::Value,
+    tier: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    board_confidence_delta_impl(result.into(), position.into(), tier.into())
+        .map(serde_json::Value::from)
+}
+
+fn board_confidence_delta_impl(
     result: Value,
     position: Value,
     tier: Value,
@@ -205,7 +242,7 @@ pub fn board_confidence_delta(
 #[cfg(test)]
 mod tests {
     use super::native::*;
-    use serde_json::json;
+    use jsv::json;
 
     #[test]
     fn negative_balance_becomes_debt_and_surplus_repays_a_quarter() {

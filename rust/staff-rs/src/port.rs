@@ -16,8 +16,8 @@ use data::{
 };
 use engine::constants::STAFF_ROLES;
 use engine::rng::native::{pick, rand_int};
+use jsv::{Map, Value, json};
 use jsv::{get, items, nn_v, num, number, or, or_v, path, spread, truthy};
-use serde_json::{Map, Value, json};
 use std::cell::Cell;
 
 thread_local! {
@@ -162,37 +162,34 @@ pub mod native {
             .into_iter()
             .flat_map(|o| o.keys())
         {
-            attributes.insert(
-                key.clone(),
-                number(clamp(base + rand_int(-18.0, 18.0), 1.0, 99.0)),
-            );
+            attributes.insert(key, number(clamp(base + rand_int(-18.0, 18.0), 1.0, 99.0)));
         }
-        let keys: Vec<&String> = STAFF_PERSONALITIES
+        let keys: Vec<&str> = STAFF_PERSONALITIES
             .as_object()
             .map(|o| o.keys().collect())
             .unwrap_or_default();
-        let template = pick(&keys).map_or(&Value::Null, |k| &STAFF_PERSONALITIES[k.as_str()]);
+        let template = pick(&keys).map_or(&Value::Null, |k| &STAFF_PERSONALITIES[*k]);
         let t = |k: &str| num(get(template, k));
         let mut personality = Map::new();
-        personality.insert("type".into(), get(template, "name").clone());
+        personality.insert("type", get(template, "name").clone());
         personality.insert(
-            "ambition".into(),
+            "ambition",
             number(clamp(t("ambition") + rand_int(-12.0, 12.0), 1.0, 99.0)),
         );
         personality.insert(
-            "loyalty".into(),
+            "loyalty",
             number(clamp(t("loyalty") + rand_int(-12.0, 12.0), 1.0, 99.0)),
         );
         personality.insert(
-            "professionalism".into(),
+            "professionalism",
             number(clamp(base + rand_int(-16.0, 16.0), 1.0, 99.0)),
         );
         personality.insert(
-            "pressureHandling".into(),
+            "pressureHandling",
             number(clamp(t("pressure") + rand_int(-14.0, 14.0), 1.0, 99.0)),
         );
         personality.insert(
-            "adaptability".into(),
+            "adaptability",
             number(clamp(base + rand_int(-20.0, 20.0), 1.0, 99.0)),
         );
         let positive_count = rand_int(1.0, 2.0);
@@ -204,7 +201,7 @@ pub mod native {
         } else {
             1.0
         };
-        let (attributes, personality) = (Value::Object(attributes), Value::Object(personality));
+        let (attributes, personality) = (Value::from(attributes), Value::from(personality));
         let draft = json!({ "role": role, "attributes": attributes, "personality": personality, "positiveTraits": positive, "negativeTraits": negative });
         let rating = super::native::rating(&draft);
         let counter = STAFF_ID_COUNTER.with(|c| {
@@ -220,7 +217,7 @@ pub mod native {
         let role_name = role
             .as_str()
             .and_then(|r| STAFF_ROLES.get(r))
-            .map_or(&*jsv::UNDEFINED, |r| get(r, "name"));
+            .map_or(&jsv::UNDEFINED, |r| get(r, "name"));
         let role_name = or_v(role_name, role).clone();
         let wage = jsv::round((rating * 85.0 + rand_int(0.0, 1800.0)) * wage_multiplier);
         let age = rand_int(30.0, 62.0);
@@ -258,9 +255,9 @@ pub mod native {
                     ("sportsScience", -4.0),
                     ("manManagement", 2.0),
                 ] {
-                    a.insert(key.into(), number(clamp(b + delta, 1.0, 99.0)));
+                    a.insert(key, number(clamp(b + delta, 1.0, 99.0)));
                 }
-                Value::Object(a)
+                Value::from(a)
             }
         };
         let personality = match get(staff, "personality") {
@@ -274,28 +271,25 @@ pub mod native {
         let role_table = role
             .as_str()
             .and_then(|r| STAFF_ROLES.get(r))
-            .map_or(&*jsv::UNDEFINED, |r| get(r, "name"));
+            .map_or(&jsv::UNDEFINED, |r| get(r, "name"));
         let role_name = or_v(get(staff, "roleName"), or_v(role_table, role)).clone();
         let empty = json!([]);
         let mut migrated = spread(staff);
-        migrated.insert("roleName".into(), role_name);
-        migrated.insert("attributes".into(), attributes);
+        migrated.insert("roleName", role_name);
+        migrated.insert("attributes", attributes);
         let ambition = get(&personality, "ambition").clone();
-        migrated.insert("personality".into(), personality);
-        migrated.insert("ambition".into(), ambition);
+        migrated.insert("personality", personality);
+        migrated.insert("ambition", ambition);
         migrated.insert(
-            "positiveTraits".into(),
+            "positiveTraits",
             or_v(get(staff, "positiveTraits"), &empty).clone(),
         );
         migrated.insert(
-            "negativeTraits".into(),
+            "negativeTraits",
             or_v(get(staff, "negativeTraits"), &empty).clone(),
         );
-        migrated.insert(
-            "reputation".into(),
-            or_v(get(staff, "reputation"), &base).clone(),
-        );
-        let migrated = Value::Object(migrated);
+        migrated.insert("reputation", or_v(get(staff, "reputation"), &base).clone());
+        let migrated = Value::from(migrated);
         let rating_v = get(staff, "rating");
         let rating = if truthy(rating_v) {
             rating_v.clone()
@@ -303,19 +297,23 @@ pub mod native {
             number(super::native::rating(&migrated))
         };
         let mut out = spread(&migrated);
-        out.insert("rating".into(), rating.clone());
-        out.insert("skill".into(), rating);
-        Value::Object(out)
+        out.insert("rating", rating.clone());
+        out.insert("skill", rating);
+        Value::from(out)
     }
 
     /// `allClubStaff`: the hired list plus the legacy one-per-role slots, migrated.
     fn all_club_staff(club: &Value) -> Vec<Value> {
         let mut all: Vec<Value> = items(get(club, "staffList")).iter().map(migrate).collect();
-        for (role, s) in get(club, "staff").as_object().into_iter().flatten() {
+        for (role, s) in get(club, "staff")
+            .as_object()
+            .into_iter()
+            .flat_map(|o| o.iter())
+        {
             if truthy(s) && truthy(get(s, "name")) {
                 let mut with_role = spread(s);
-                with_role.insert("role".into(), json!(role));
-                all.push(migrate(&Value::Object(with_role)));
+                with_role.insert("role", json!(role));
+                all.push(migrate(&Value::from(with_role)));
             }
         }
         all
@@ -344,7 +342,7 @@ pub mod native {
             let sum = attributes.iter().fold(0.0, |sum, key| {
                 let v = key
                     .as_str()
-                    .map_or(&*jsv::UNDEFINED, |k| path(staff, &["attributes", k]));
+                    .map_or(&jsv::UNDEFINED, |k| path(staff, &["attributes", k]));
                 sum + if jsv::is_nullish(v) { rating } else { num(v) }
             });
             clamp(
@@ -358,7 +356,7 @@ pub mod native {
     /// `staffTraitBonus`: the summed modifiers of `tag` traits held by staff in the roles.
     pub fn trait_bonus(club: &Value, roles: &Value, tag: &Value) -> f64 {
         let role_list: Vec<Value> = match roles {
-            Value::Array(list) => list.clone(),
+            Value::Array(list) => list.to_vec(),
             other => vec![other.clone()],
         };
         all_club_staff(club)
@@ -383,11 +381,11 @@ pub mod native {
         let list_best = from_list.map(|s| num(nn_v(get(&s, "rating"), get(&s, "skill"))));
         let legacy = role
             .as_str()
-            .map_or(&*jsv::UNDEFINED, |r| path(club, &["staff", r]));
+            .map_or(&jsv::UNDEFINED, |r| path(club, &["staff", r]));
         let legacy_value = if truthy(legacy) {
             let mut with_role = spread(legacy);
-            with_role.insert("role".into(), role.clone());
-            let migrated = migrate(&Value::Object(with_role));
+            with_role.insert("role", role.clone());
+            let migrated = migrate(&Value::from(with_role));
             let zero = json!(0);
             num(or_v(
                 get(&migrated, "rating"),
@@ -412,22 +410,22 @@ pub mod native {
                 if rand_int(1.0, 40.0) != 1.0 || num(get(&s, "rating")) >= 95.0 {
                     return s;
                 }
-                let keys: Vec<&String> = role_weights(get(&s, "role"))
+                let keys: Vec<&str> = role_weights(get(&s, "role"))
                     .as_object()
                     .map(|o| o.keys().collect())
                     .unwrap_or_default();
-                let key = pick(&keys).map_or_else(String::new, |k| (*k).clone());
+                let key = pick(&keys).map_or_else(String::new, |k| (*k).to_string());
                 let current = or_v(path(&s, &["attributes", &key]), get(&s, "rating"));
                 let mut attributes = spread(get(&s, "attributes"));
                 attributes.insert(key, number(clamp(num(current) + 1.0, 1.0, 99.0)));
                 let mut updated = spread(&s);
-                updated.insert("attributes".into(), Value::Object(attributes));
-                let updated = Value::Object(updated);
+                updated.insert("attributes", Value::from(attributes));
+                let updated = Value::from(updated);
                 let rating = number(super::native::rating(&updated));
                 let mut out = spread(&updated);
-                out.insert("rating".into(), rating.clone());
-                out.insert("skill".into(), rating);
-                Value::Object(out)
+                out.insert("rating", rating.clone());
+                out.insert("skill", rating);
+                Value::from(out)
             })
             .collect()
     }
@@ -465,18 +463,37 @@ pub mod native {
 }
 
 /// Port of `calculateStaffRating` (`src/logic/staff.js:132`).
-pub fn calculate_staff_rating(staff: Value) -> Result<Value, String> {
+pub fn calculate_staff_rating(staff: serde_json::Value) -> Result<serde_json::Value, String> {
+    calculate_staff_rating_impl(staff.into()).map(serde_json::Value::from)
+}
+
+fn calculate_staff_rating_impl(staff: Value) -> Result<Value, String> {
     Ok(number(native::rating(&staff)))
 }
 
 /// Port of `staffFitForClub` (`src/logic/staff.js:155`).
-pub fn staff_fit_for_club(staff: Value, club: Value) -> Result<Value, String> {
+pub fn staff_fit_for_club(
+    staff: serde_json::Value,
+    club: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    staff_fit_for_club_impl(staff.into(), club.into()).map(serde_json::Value::from)
+}
+
+fn staff_fit_for_club_impl(staff: Value, club: Value) -> Result<Value, String> {
     let (score, verdict) = native::fit_for_club(&staff, &club);
     Ok(json!({ "score": number(score), "verdict": verdict }))
 }
 
 /// Port of `createStaffMember` (`src/logic/staff.js:173`).
 pub fn create_staff_member(
+    role: serde_json::Value,
+    quality_min: Option<f64>,
+    quality_max: Option<f64>,
+) -> Result<serde_json::Value, String> {
+    create_staff_member_impl(role.into(), quality_min, quality_max).map(serde_json::Value::from)
+}
+
+fn create_staff_member_impl(
     role: Value,
     quality_min: Option<f64>,
     quality_max: Option<f64>,
@@ -489,8 +506,12 @@ pub fn create_staff_member(
 }
 
 /// Port of `generateStaffMarket` (`src/logic/staff.js:211`): a rolling market (GDD #24).
-pub fn generate_staff_market(count: Option<f64>) -> Result<Value, String> {
-    let roles: Vec<&String> = STAFF_ROLES
+pub fn generate_staff_market(count: Option<f64>) -> Result<serde_json::Value, String> {
+    generate_staff_market_impl(count).map(serde_json::Value::from)
+}
+
+fn generate_staff_market_impl(count: Option<f64>) -> Result<Value, String> {
+    let roles: Vec<&str> = STAFF_ROLES
         .as_object()
         .map(|o| o.keys().collect())
         .unwrap_or_default();
@@ -499,11 +520,20 @@ pub fn generate_staff_market(count: Option<f64>) -> Result<Value, String> {
         let role = pick(&roles).map_or_else(jsv::undefined, |r| json!(r));
         native::create(&role, 30.0, 85.0)
     });
-    Ok(Value::Array(market.collect()))
+    Ok(Value::from(market.collect::<Vec<_>>()))
 }
 
 /// Port of `staffSystemAbility` (`src/logic/staff.js:225`).
 pub fn staff_system_ability(
+    club: serde_json::Value,
+    role: serde_json::Value,
+    attributes: Option<serde_json::Value>,
+) -> Result<serde_json::Value, String> {
+    staff_system_ability_impl(club.into(), role.into(), attributes.map(Value::from))
+        .map(serde_json::Value::from)
+}
+
+fn staff_system_ability_impl(
     club: Value,
     role: Value,
     attributes: Option<Value>,
@@ -517,39 +547,73 @@ pub fn staff_system_ability(
 }
 
 /// Port of `staffTraitBonus` (`src/logic/staff.js:242`).
-pub fn staff_trait_bonus(club: Value, roles: Value, tag: Value) -> Result<Value, String> {
+pub fn staff_trait_bonus(
+    club: serde_json::Value,
+    roles: serde_json::Value,
+    tag: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    staff_trait_bonus_impl(club.into(), roles.into(), tag.into()).map(serde_json::Value::from)
+}
+
+fn staff_trait_bonus_impl(club: Value, roles: Value, tag: Value) -> Result<Value, String> {
     Ok(number(native::trait_bonus(&club, &roles, &tag)))
 }
 
 /// Port of `staffSkill` (`src/logic/staff.js:253`).
-pub fn staff_skill(club: Value, role: Value) -> Result<Value, String> {
+pub fn staff_skill(
+    club: serde_json::Value,
+    role: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    staff_skill_impl(club.into(), role.into()).map(serde_json::Value::from)
+}
+
+fn staff_skill_impl(club: Value, role: Value) -> Result<Value, String> {
     Ok(number(native::skill(&club, &role)))
 }
 
 /// Port of `hasStaff` (`src/logic/staff.js:264`).
-pub fn has_staff(club: Value, role: Value) -> Result<Value, String> {
+pub fn has_staff(
+    club: serde_json::Value,
+    role: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    has_staff_impl(club.into(), role.into()).map(serde_json::Value::from)
+}
+
+fn has_staff_impl(club: Value, role: Value) -> Result<Value, String> {
     Ok(json!(native::skill(&club, &role) > 0.0))
 }
 
 /// Port of `developStaff` (`src/logic/staff.js:269`).
-pub fn develop_staff(staff_list: Value) -> Result<Value, String> {
-    Ok(Value::Array(native::develop(&staff_list)))
+pub fn develop_staff(staff_list: serde_json::Value) -> Result<serde_json::Value, String> {
+    develop_staff_impl(staff_list.into()).map(serde_json::Value::from)
+}
+
+fn develop_staff_impl(staff_list: Value) -> Result<Value, String> {
+    Ok(Value::from(native::develop(&staff_list)))
 }
 
 /// Port of `migrateStaffMember` (`src/logic/staff.js:283`).
-pub fn migrate_staff_member(staff: Value) -> Result<Value, String> {
+pub fn migrate_staff_member(staff: serde_json::Value) -> Result<serde_json::Value, String> {
+    migrate_staff_member_impl(staff.into()).map(serde_json::Value::from)
+}
+
+fn migrate_staff_member_impl(staff: Value) -> Result<Value, String> {
     Ok(native::migrate(&staff))
 }
 
 /// Port of `scoutRevealLevel` (`src/logic/staff.js:310`).
-pub fn scout_reveal_level(club: Value) -> Result<Value, String> {
+pub fn scout_reveal_level(club: serde_json::Value) -> Result<serde_json::Value, String> {
+    scout_reveal_level_impl(club.into()).map(serde_json::Value::from)
+}
+
+fn scout_reveal_level_impl(club: Value) -> Result<Value, String> {
     Ok(json!(native::reveal_level(&club)))
 }
 
 #[cfg(test)]
 mod tests {
     use super::native::*;
-    use serde_json::json;
+    use jsv::json;
 
     #[test]
     fn rating_uses_role_weights_traits_and_mentality() {

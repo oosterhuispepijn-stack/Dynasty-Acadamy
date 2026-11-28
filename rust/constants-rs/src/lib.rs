@@ -274,7 +274,7 @@ static S_GAME_DAY_FROM_DATE_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "gameDayFromDateWire")]
 pub fn game_day_from_date_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let date: Value = wire::read_value(r, &S_GAME_DAY_FROM_DATE_0)?;
+        let date: serde_json::Value = wire::read_value(r, &S_GAME_DAY_FROM_DATE_0)?;
         let out = &port::game_day_from_date(date)?;
         wire::write_value(w, out, &S_GAME_DAY_FROM_DATE_OUT)?;
         Ok(())
@@ -288,7 +288,7 @@ static S_FOCUS_FOR_DAY_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "focusForDayWire")]
 pub fn focus_for_day_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let day: Value = wire::read_value(r, &S_FOCUS_FOR_DAY_0)?;
+        let day: serde_json::Value = wire::read_value(r, &S_FOCUS_FOR_DAY_0)?;
         let out = &port::focus_for_day(day)?;
         wire::write_value(w, out, &S_FOCUS_FOR_DAY_OUT)?;
         Ok(())
@@ -314,7 +314,7 @@ static S_ACTIVE_DNA_TYPES_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "activeDnaTypesWire")]
 pub fn active_dna_types_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let dna: Option<Value> = wire::read_dyn_opt(r)?;
+        let dna: Option<serde_json::Value> = wire::read_dyn_opt(r)?;
         let academy_level: Option<f64> = r.opt_js(|r| r.f64())?;
         let out = &port::active_dna_types(dna, academy_level)?;
         wire::write_value(w, out, &S_ACTIVE_DNA_TYPES_OUT)?;
@@ -328,7 +328,7 @@ static S_DNA_DISPLAY_NAME_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "dnaDisplayNameWire")]
 pub fn dna_display_name_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let dna: Option<Value> = wire::read_dyn_opt(r)?;
+        let dna: Option<serde_json::Value> = wire::read_dyn_opt(r)?;
         let academy_level: Option<f64> = r.opt_js(|r| r.f64())?;
         let out = &port::dna_display_name(dna, academy_level)?;
         wire::write_value(w, out, &S_DNA_DISPLAY_NAME_OUT)?;
@@ -343,7 +343,7 @@ static S_GET_AGE_GROUP_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "getAgeGroupWire")]
 pub fn get_age_group_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let age: Value = wire::read_value(r, &S_GET_AGE_GROUP_0)?;
+        let age: serde_json::Value = wire::read_value(r, &S_GET_AGE_GROUP_0)?;
         let out = &port::get_age_group(age)?;
         wire::write_value(w, out, &S_GET_AGE_GROUP_OUT)?;
         Ok(())
@@ -357,7 +357,7 @@ static S_AGE_GROUP_MIN_AGE_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "ageGroupMinAgeWire")]
 pub fn age_group_min_age_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let group_id: Value = wire::read_value(r, &S_AGE_GROUP_MIN_AGE_0)?;
+        let group_id: serde_json::Value = wire::read_value(r, &S_AGE_GROUP_MIN_AGE_0)?;
         let out = &port::age_group_min_age(group_id)?;
         wire::write_value(w, out, &S_AGE_GROUP_MIN_AGE_OUT)?;
         Ok(())
@@ -371,7 +371,7 @@ static S_AGE_GROUP_MAX_AGE_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "ageGroupMaxAgeWire")]
 pub fn age_group_max_age_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let group_id: Value = wire::read_value(r, &S_AGE_GROUP_MAX_AGE_0)?;
+        let group_id: serde_json::Value = wire::read_value(r, &S_AGE_GROUP_MAX_AGE_0)?;
         let out = &port::age_group_max_age(group_id)?;
         wire::write_value(w, out, &S_AGE_GROUP_MAX_AGE_OUT)?;
         Ok(())
@@ -421,7 +421,7 @@ static S_IS_TRANSFER_WINDOW_OPEN_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "isTransferWindowOpenWire")]
 pub fn is_transfer_window_open_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let week: Value = wire::read_value(r, &S_IS_TRANSFER_WINDOW_OPEN_0)?;
+        let week: serde_json::Value = wire::read_value(r, &S_IS_TRANSFER_WINDOW_OPEN_0)?;
         let out = &port::is_transfer_window_open(week)?;
         wire::write_value(w, out, &S_IS_TRANSFER_WINDOW_OPEN_OUT)?;
         Ok(())
@@ -435,7 +435,7 @@ static S_TO_TWENTY_SCALE_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "toTwentyScaleWire")]
 pub fn to_twenty_scale_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let value: Value = wire::read_value(r, &S_TO_TWENTY_SCALE_0)?;
+        let value: serde_json::Value = wire::read_value(r, &S_TO_TWENTY_SCALE_0)?;
         let out = &port::to_twenty_scale(value)?;
         wire::write_value(w, out, &S_TO_TWENTY_SCALE_OUT)?;
         Ok(())
@@ -449,7 +449,7 @@ static S_TO_GRADE_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "toGradeWire")]
 pub fn to_grade_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let value: Value = wire::read_value(r, &S_TO_GRADE_0)?;
+        let value: serde_json::Value = wire::read_value(r, &S_TO_GRADE_0)?;
         let out = &port::to_grade(value)?;
         wire::write_value(w, out, &S_TO_GRADE_OUT)?;
         Ok(())
@@ -463,7 +463,7 @@ static S_MONEY_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "moneyWire")]
 pub fn money_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let value: Value = wire::read_value(r, &S_MONEY_0)?;
+        let value: serde_json::Value = wire::read_value(r, &S_MONEY_0)?;
         let out = &port::money(value)?;
         wire::write_value(w, out, &S_MONEY_OUT)?;
         Ok(())

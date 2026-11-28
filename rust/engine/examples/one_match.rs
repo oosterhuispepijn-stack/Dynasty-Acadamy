@@ -1,10 +1,10 @@
 //! Seeded full match, printed as JSON, to compare with the JS engine.
-use serde_json::json;
+use jsv::json;
 
 fn main() {
     let seed: u32 = std::env::args().nth(1).and_then(|s| s.parse().ok()).unwrap_or(42);
-    engine::rng::set_seed(json!(seed)).ok();
-    let squad = |base: u32| -> Vec<serde_json::Value> {
+    engine::rng::set_seed(serde_json::json!(seed)).ok();
+    let squad = |base: u32| -> Vec<jsv::Value> {
         (0..16).map(|i| engine::player::native::random_player(json!(base + i), 19.0, 31.0, false, &json!({}))).collect()
     };
     let home = json!({ "name": "H", "squad": squad(1), "tactics": engine::constants::DEFAULT_TACTICS.clone() });

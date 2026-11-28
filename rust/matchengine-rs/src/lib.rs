@@ -413,9 +413,9 @@ static S_GET_BEST_ELEVEN_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "getBestElevenWire")]
 pub fn get_best_eleven_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let squad: Value = wire::read_value(r, &S_GET_BEST_ELEVEN_0)?;
-        let formation_id: Value = wire::read_value(r, &S_GET_BEST_ELEVEN_1)?;
-        let lineup_ids: Value = wire::read_value(r, &S_GET_BEST_ELEVEN_2)?;
+        let squad: serde_json::Value = wire::read_value(r, &S_GET_BEST_ELEVEN_0)?;
+        let formation_id: serde_json::Value = wire::read_value(r, &S_GET_BEST_ELEVEN_1)?;
+        let lineup_ids: serde_json::Value = wire::read_value(r, &S_GET_BEST_ELEVEN_2)?;
         let out = &port::get_best_eleven(squad, formation_id, lineup_ids)?;
         wire::write_value(w, out, &S_GET_BEST_ELEVEN_OUT)?;
         Ok(())
@@ -429,7 +429,7 @@ static S_CALCULATE_STRENGTH_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "calculateStrengthWire")]
 pub fn calculate_strength_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let eleven_slots: Value = wire::read_value(r, &S_CALCULATE_STRENGTH_0)?;
+        let eleven_slots: serde_json::Value = wire::read_value(r, &S_CALCULATE_STRENGTH_0)?;
         let out = &port::calculate_strength(eleven_slots)?;
         wire::write_value(w, out, &S_CALCULATE_STRENGTH_OUT)?;
         Ok(())
@@ -446,10 +446,10 @@ static S_TACTICAL_MODIFIERS_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "tacticalModifiersWire")]
 pub fn tactical_modifiers_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let tactics: Value = wire::read_value(r, &S_TACTICAL_MODIFIERS_0)?;
-        let opponent_tactics: Value = wire::read_value(r, &S_TACTICAL_MODIFIERS_1)?;
-        let dna: Value = wire::read_value(r, &S_TACTICAL_MODIFIERS_2)?;
-        let academy_level: Value = wire::read_value(r, &S_TACTICAL_MODIFIERS_3)?;
+        let tactics: serde_json::Value = wire::read_value(r, &S_TACTICAL_MODIFIERS_0)?;
+        let opponent_tactics: serde_json::Value = wire::read_value(r, &S_TACTICAL_MODIFIERS_1)?;
+        let dna: serde_json::Value = wire::read_value(r, &S_TACTICAL_MODIFIERS_2)?;
+        let academy_level: serde_json::Value = wire::read_value(r, &S_TACTICAL_MODIFIERS_3)?;
         let out = &port::tactical_modifiers(tactics, opponent_tactics, dna, academy_level)?;
         wire::write_value(w, out, &S_TACTICAL_MODIFIERS_OUT)?;
         Ok(())
@@ -463,7 +463,7 @@ static S_PICK_SCORER_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "pickScorerWire")]
 pub fn pick_scorer_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let eleven_slots: Value = wire::read_value(r, &S_PICK_SCORER_0)?;
+        let eleven_slots: serde_json::Value = wire::read_value(r, &S_PICK_SCORER_0)?;
         let out = &port::pick_scorer(eleven_slots)?;
         wire::write_value(w, out, &S_PICK_SCORER_OUT)?;
         Ok(())
@@ -478,8 +478,8 @@ static S_PICK_ASSISTER_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "pickAssisterWire")]
 pub fn pick_assister_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let eleven_slots: Value = wire::read_value(r, &S_PICK_ASSISTER_0)?;
-        let scorer_id: Value = wire::read_value(r, &S_PICK_ASSISTER_1)?;
+        let eleven_slots: serde_json::Value = wire::read_value(r, &S_PICK_ASSISTER_0)?;
+        let scorer_id: serde_json::Value = wire::read_value(r, &S_PICK_ASSISTER_1)?;
         let out = &port::pick_assister(eleven_slots, scorer_id)?;
         wire::write_value(w, out, &S_PICK_ASSISTER_OUT)?;
         Ok(())
@@ -495,9 +495,9 @@ static S_CREATE_LIVE_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "createLiveWire")]
 pub fn create_live_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let home_team: Value = wire::read_value(r, &S_CREATE_LIVE_0)?;
-        let away_team: Value = wire::read_value(r, &S_CREATE_LIVE_1)?;
-        let options: Value = wire::read_value(r, &S_CREATE_LIVE_2)?;
+        let home_team: serde_json::Value = wire::read_value(r, &S_CREATE_LIVE_0)?;
+        let away_team: serde_json::Value = wire::read_value(r, &S_CREATE_LIVE_1)?;
+        let options: serde_json::Value = wire::read_value(r, &S_CREATE_LIVE_2)?;
         let out = &port::create_live(home_team, away_team, options)?;
         wire::write_value(w, out, &S_CREATE_LIVE_OUT)?;
         Ok(())
@@ -511,7 +511,7 @@ static S_REFRESH_LIVE_STRENGTHS_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "refreshLiveStrengthsWire")]
 pub fn refresh_live_strengths_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let state: Value = wire::read_value(r, &S_REFRESH_LIVE_STRENGTHS_0)?;
+        let state: serde_json::Value = wire::read_value(r, &S_REFRESH_LIVE_STRENGTHS_0)?;
         let out = &port::refresh_live_strengths(state)?;
         wire::write_value(w, out, &S_REFRESH_LIVE_STRENGTHS_OUT)?;
         Ok(())
@@ -526,8 +526,8 @@ static S_STEP_LIVE_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "stepLiveWire")]
 pub fn step_live_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let state: Value = wire::read_value(r, &S_STEP_LIVE_0)?;
-        let minutes: Value = wire::read_value(r, &S_STEP_LIVE_1)?;
+        let state: serde_json::Value = wire::read_value(r, &S_STEP_LIVE_0)?;
+        let minutes: serde_json::Value = wire::read_value(r, &S_STEP_LIVE_1)?;
         let out = &port::step_live(state, minutes)?;
         wire::write_value(w, out, &S_STEP_LIVE_OUT)?;
         Ok(())
@@ -541,7 +541,7 @@ static S_DRAIN_FITNESS_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "drainFitnessWire")]
 pub fn drain_fitness_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let state: Value = wire::read_value(r, &S_DRAIN_FITNESS_0)?;
+        let state: serde_json::Value = wire::read_value(r, &S_DRAIN_FITNESS_0)?;
         let out = &port::drain_fitness(state)?;
         wire::write_value(w, out, &S_DRAIN_FITNESS_OUT)?;
         Ok(())
@@ -555,7 +555,7 @@ static S_SIMULATE_LIVE_MINUTE_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "simulateLiveMinuteWire")]
 pub fn simulate_live_minute_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let state: Value = wire::read_value(r, &S_SIMULATE_LIVE_MINUTE_0)?;
+        let state: serde_json::Value = wire::read_value(r, &S_SIMULATE_LIVE_MINUTE_0)?;
         let out = &port::simulate_live_minute(state)?;
         wire::write_value(w, out, &S_SIMULATE_LIVE_MINUTE_OUT)?;
         Ok(())
@@ -571,9 +571,9 @@ static S_RECORD_MINUTES_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "recordMinutesWire")]
 pub fn record_minutes_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let state: Value = wire::read_value(r, &S_RECORD_MINUTES_0)?;
-        let side_key: Value = wire::read_value(r, &S_RECORD_MINUTES_1)?;
-        let index: Value = wire::read_value(r, &S_RECORD_MINUTES_2)?;
+        let state: serde_json::Value = wire::read_value(r, &S_RECORD_MINUTES_0)?;
+        let side_key: serde_json::Value = wire::read_value(r, &S_RECORD_MINUTES_1)?;
+        let index: serde_json::Value = wire::read_value(r, &S_RECORD_MINUTES_2)?;
         let out = &port::record_minutes(state, side_key, index)?;
         wire::write_value(w, out, &S_RECORD_MINUTES_OUT)?;
         Ok(())
@@ -589,9 +589,9 @@ static S_SEND_OFF_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "sendOffWire")]
 pub fn send_off_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let state: Value = wire::read_value(r, &S_SEND_OFF_0)?;
-        let side_key: Value = wire::read_value(r, &S_SEND_OFF_1)?;
-        let index: Value = wire::read_value(r, &S_SEND_OFF_2)?;
+        let state: serde_json::Value = wire::read_value(r, &S_SEND_OFF_0)?;
+        let side_key: serde_json::Value = wire::read_value(r, &S_SEND_OFF_1)?;
+        let index: serde_json::Value = wire::read_value(r, &S_SEND_OFF_2)?;
         let out = &port::send_off(state, side_key, index)?;
         wire::write_value(w, out, &S_SEND_OFF_OUT)?;
         Ok(())
@@ -607,9 +607,9 @@ static S_FORCE_INJURY_SUB_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "forceInjurySubWire")]
 pub fn force_injury_sub_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let state: Value = wire::read_value(r, &S_FORCE_INJURY_SUB_0)?;
-        let side_key: Value = wire::read_value(r, &S_FORCE_INJURY_SUB_1)?;
-        let index: Value = wire::read_value(r, &S_FORCE_INJURY_SUB_2)?;
+        let state: serde_json::Value = wire::read_value(r, &S_FORCE_INJURY_SUB_0)?;
+        let side_key: serde_json::Value = wire::read_value(r, &S_FORCE_INJURY_SUB_1)?;
+        let index: serde_json::Value = wire::read_value(r, &S_FORCE_INJURY_SUB_2)?;
         let out = &port::force_injury_sub(state, side_key, index)?;
         wire::write_value(w, out, &S_FORCE_INJURY_SUB_OUT)?;
         Ok(())
@@ -627,11 +627,11 @@ static S_SUBSTITUTE_LIVE_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "substituteLiveWire")]
 pub fn substitute_live_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let state: Value = wire::read_value(r, &S_SUBSTITUTE_LIVE_0)?;
-        let side_key: Value = wire::read_value(r, &S_SUBSTITUTE_LIVE_1)?;
-        let out_id: Value = wire::read_value(r, &S_SUBSTITUTE_LIVE_2)?;
-        let in_id: Value = wire::read_value(r, &S_SUBSTITUTE_LIVE_3)?;
-        let forced: Value = wire::read_value(r, &S_SUBSTITUTE_LIVE_4)?;
+        let state: serde_json::Value = wire::read_value(r, &S_SUBSTITUTE_LIVE_0)?;
+        let side_key: serde_json::Value = wire::read_value(r, &S_SUBSTITUTE_LIVE_1)?;
+        let out_id: serde_json::Value = wire::read_value(r, &S_SUBSTITUTE_LIVE_2)?;
+        let in_id: serde_json::Value = wire::read_value(r, &S_SUBSTITUTE_LIVE_3)?;
+        let forced: serde_json::Value = wire::read_value(r, &S_SUBSTITUTE_LIVE_4)?;
         let out = &port::substitute_live(state, side_key, out_id, in_id, forced)?;
         wire::write_value(w, out, &S_SUBSTITUTE_LIVE_OUT)?;
         Ok(())
@@ -647,9 +647,9 @@ static S_APPLY_PRESET_LIVE_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "applyPresetLiveWire")]
 pub fn apply_preset_live_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let state: Value = wire::read_value(r, &S_APPLY_PRESET_LIVE_0)?;
-        let side_key: Value = wire::read_value(r, &S_APPLY_PRESET_LIVE_1)?;
-        let preset_id: Value = wire::read_value(r, &S_APPLY_PRESET_LIVE_2)?;
+        let state: serde_json::Value = wire::read_value(r, &S_APPLY_PRESET_LIVE_0)?;
+        let side_key: serde_json::Value = wire::read_value(r, &S_APPLY_PRESET_LIVE_1)?;
+        let preset_id: serde_json::Value = wire::read_value(r, &S_APPLY_PRESET_LIVE_2)?;
         let out = &port::apply_preset_live(state, side_key, preset_id)?;
         wire::write_value(w, out, &S_APPLY_PRESET_LIVE_OUT)?;
         Ok(())
@@ -666,10 +666,10 @@ static S_SET_LIVE_TACTIC_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "setLiveTacticWire")]
 pub fn set_live_tactic_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let state: Value = wire::read_value(r, &S_SET_LIVE_TACTIC_0)?;
-        let side_key: Value = wire::read_value(r, &S_SET_LIVE_TACTIC_1)?;
-        let field: Value = wire::read_value(r, &S_SET_LIVE_TACTIC_2)?;
-        let value: Value = wire::read_value(r, &S_SET_LIVE_TACTIC_3)?;
+        let state: serde_json::Value = wire::read_value(r, &S_SET_LIVE_TACTIC_0)?;
+        let side_key: serde_json::Value = wire::read_value(r, &S_SET_LIVE_TACTIC_1)?;
+        let field: serde_json::Value = wire::read_value(r, &S_SET_LIVE_TACTIC_2)?;
+        let value: serde_json::Value = wire::read_value(r, &S_SET_LIVE_TACTIC_3)?;
         let out = &port::set_live_tactic(state, side_key, field, value)?;
         wire::write_value(w, out, &S_SET_LIVE_TACTIC_OUT)?;
         Ok(())
@@ -685,9 +685,9 @@ static S_SET_LIVE_FORMATION_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "setLiveFormationWire")]
 pub fn set_live_formation_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let state: Value = wire::read_value(r, &S_SET_LIVE_FORMATION_0)?;
-        let side_key: Value = wire::read_value(r, &S_SET_LIVE_FORMATION_1)?;
-        let formation_id: Value = wire::read_value(r, &S_SET_LIVE_FORMATION_2)?;
+        let state: serde_json::Value = wire::read_value(r, &S_SET_LIVE_FORMATION_0)?;
+        let side_key: serde_json::Value = wire::read_value(r, &S_SET_LIVE_FORMATION_1)?;
+        let formation_id: serde_json::Value = wire::read_value(r, &S_SET_LIVE_FORMATION_2)?;
         let out = &port::set_live_formation(state, side_key, formation_id)?;
         wire::write_value(w, out, &S_SET_LIVE_FORMATION_OUT)?;
         Ok(())
@@ -703,9 +703,9 @@ static S_APPLY_HALF_TIME_TALK_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "applyHalfTimeTalkWire")]
 pub fn apply_half_time_talk_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let state: Value = wire::read_value(r, &S_APPLY_HALF_TIME_TALK_0)?;
-        let side_key: Value = wire::read_value(r, &S_APPLY_HALF_TIME_TALK_1)?;
-        let talk_id: Value = wire::read_value(r, &S_APPLY_HALF_TIME_TALK_2)?;
+        let state: serde_json::Value = wire::read_value(r, &S_APPLY_HALF_TIME_TALK_0)?;
+        let side_key: serde_json::Value = wire::read_value(r, &S_APPLY_HALF_TIME_TALK_1)?;
+        let talk_id: serde_json::Value = wire::read_value(r, &S_APPLY_HALF_TIME_TALK_2)?;
         let out = &port::apply_half_time_talk(state, side_key, talk_id)?;
         wire::write_value(w, out, &S_APPLY_HALF_TIME_TALK_OUT)?;
         Ok(())
@@ -720,8 +720,8 @@ static S_AI_MANAGE_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "aiManageWire")]
 pub fn ai_manage_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let state: Value = wire::read_value(r, &S_AI_MANAGE_0)?;
-        let side_key: Value = wire::read_value(r, &S_AI_MANAGE_1)?;
+        let state: serde_json::Value = wire::read_value(r, &S_AI_MANAGE_0)?;
+        let side_key: serde_json::Value = wire::read_value(r, &S_AI_MANAGE_1)?;
         let out = &port::ai_manage(state, side_key)?;
         wire::write_value(w, out, &S_AI_MANAGE_OUT)?;
         Ok(())
@@ -735,7 +735,7 @@ static S_FINALIZE_LIVE_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "finalizeLiveWire")]
 pub fn finalize_live_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let state: Value = wire::read_value(r, &S_FINALIZE_LIVE_0)?;
+        let state: serde_json::Value = wire::read_value(r, &S_FINALIZE_LIVE_0)?;
         let out = &port::finalize_live(state)?;
         wire::write_value(w, out, &S_FINALIZE_LIVE_OUT)?;
         Ok(())
@@ -751,9 +751,9 @@ static S_SIMULATE_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "simulateWire")]
 pub fn simulate_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let home_team: Value = wire::read_value(r, &S_SIMULATE_0)?;
-        let away_team: Value = wire::read_value(r, &S_SIMULATE_1)?;
-        let options: Value = wire::read_value(r, &S_SIMULATE_2)?;
+        let home_team: serde_json::Value = wire::read_value(r, &S_SIMULATE_0)?;
+        let away_team: serde_json::Value = wire::read_value(r, &S_SIMULATE_1)?;
+        let options: serde_json::Value = wire::read_value(r, &S_SIMULATE_2)?;
         let out = &port::simulate(home_team, away_team, options)?;
         wire::write_value(w, out, &S_SIMULATE_OUT)?;
         Ok(())
@@ -768,8 +768,8 @@ static S_QUICK_SIMULATE_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "quickSimulateWire")]
 pub fn quick_simulate_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let home_strength: Value = wire::read_value(r, &S_QUICK_SIMULATE_0)?;
-        let away_strength: Value = wire::read_value(r, &S_QUICK_SIMULATE_1)?;
+        let home_strength: serde_json::Value = wire::read_value(r, &S_QUICK_SIMULATE_0)?;
+        let away_strength: serde_json::Value = wire::read_value(r, &S_QUICK_SIMULATE_1)?;
         let out = &port::quick_simulate(home_strength, away_strength)?;
         wire::write_value(w, out, &S_QUICK_SIMULATE_OUT)?;
         Ok(())

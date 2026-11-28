@@ -8,8 +8,8 @@ mod pinned;
 
 use engine::constants::{DNA_TYPES, STORY_ARCHETYPES};
 use engine::rng::native::{chance, pick};
+use jsv::{Map, Value, json};
 use jsv::{get, items, nn, num, number, or, path, spread, to_str, truthy};
-use serde_json::{Map, Value, json};
 use std::cell::Cell;
 use std::sync::LazyLock;
 
@@ -79,7 +79,7 @@ fn weight(event_id: &str, p: &Value) -> f64 {
             let arch = get(p, "archetype")
                 .as_str()
                 .and_then(|a| STORY_ARCHETYPES.get(a));
-            or(arch.map_or(&*jsv::UNDEFINED, |a| get(a, "homesick")), 1.0)
+            or(arch.map_or(&jsv::UNDEFINED, |a| get(a, "homesick")), 1.0)
                 * if age <= 16.0 { 2.0 } else { 1.0 }
         }
         "academics" => {
@@ -183,16 +183,16 @@ pub mod native {
         });
         let id = format!("msg-{}-{counter}", jsv::number_to_string(pinned::now_ms()));
         let mut item = Map::new();
-        item.insert("id".into(), json!(id));
-        item.insert("week".into(), week);
-        item.insert("season".into(), season);
-        item.insert("type".into(), kind);
-        item.insert("title".into(), title);
-        item.insert("body".into(), body);
-        item.insert("read".into(), json!(false));
-        item.insert("resolved".into(), json!(!truthy(get(extra, "actions"))));
+        item.insert("id", json!(id));
+        item.insert("week", week);
+        item.insert("season", season);
+        item.insert("type", kind);
+        item.insert("title", title);
+        item.insert("body", body);
+        item.insert("read", json!(false));
+        item.insert("resolved", json!(!truthy(get(extra, "actions"))));
         item.extend(spread(extra));
-        Value::Object(item)
+        Value::from(item)
     }
 
     /// `maybeGeneratePrivateLifeEvent`: 35% a week, weighted by the player's situation.
@@ -245,13 +245,13 @@ pub mod native {
             5.0,
             100.0,
         );
-        out.insert("morale".into(), number(morale));
+        out.insert("morale", number(morale));
         let form = clamp(
             nn(get(player, "form"), 50.0) + or(get(effect, "form"), 0.0),
             1.0,
             100.0,
         );
-        out.insert("form".into(), number(form));
+        out.insert("form", number(form));
         let potential = num(jsv::nn_v(
             get(player, "dynamicPotential"),
             get(player, "potential"),
@@ -261,7 +261,7 @@ pub mod native {
             num(get(player, "skill")),
             99.0,
         );
-        out.insert("dynamicPotential".into(), number(dynamic));
+        out.insert("dynamicPotential", number(dynamic));
         let personality = get(player, "personality");
         let ambition = get(effect, "ambition");
         let personality = if truthy(ambition) {
@@ -271,18 +271,18 @@ pub mod native {
                 1.0,
                 20.0,
             );
-            p.insert("ambition".into(), number(value));
-            Value::Object(p)
+            p.insert("ambition", number(value));
+            Value::from(p)
         } else {
             personality.clone()
         };
-        out.insert("personality".into(), personality);
+        out.insert("personality", personality);
         let mut log: Vec<Value> = items(get(player, "storyLog")).to_vec();
         if !story_text.is_empty() {
             log.push(json!(story_text));
         }
-        out.insert("storyLog".into(), Value::Array(log));
-        Value::Object(out)
+        out.insert("storyLog", Value::from(log));
+        Value::from(out)
     }
 
     /// `dnaReputationLine`.
@@ -376,7 +376,7 @@ pub mod native {
     /// `effect || {}` of the entry in `list` whose `key` matches.
     pub(crate) fn effect_of(list: &Value, id: &Value) -> Value {
         let found = items(list).iter().find(|e| get(e, "id") == id);
-        let effect = found.map_or(&*jsv::UNDEFINED, |e| get(e, "effect"));
+        let effect = found.map_or(&jsv::UNDEFINED, |e| get(e, "effect"));
         if truthy(effect) {
             effect.clone()
         } else {
@@ -389,6 +389,25 @@ use native::*;
 
 /// Port of `makeInboxItem` (`src/logic/events.js:6`).
 pub fn make_inbox_item(
+    week: serde_json::Value,
+    season: serde_json::Value,
+    r#type: serde_json::Value,
+    title: serde_json::Value,
+    body: serde_json::Value,
+    extra: Option<serde_json::Value>,
+) -> Result<serde_json::Value, String> {
+    make_inbox_item_impl(
+        week.into(),
+        season.into(),
+        r#type.into(),
+        title.into(),
+        body.into(),
+        extra.map(Value::from),
+    )
+    .map(serde_json::Value::from)
+}
+
+fn make_inbox_item_impl(
     week: Value,
     season: Value,
     r#type: Value,
@@ -402,6 +421,15 @@ pub fn make_inbox_item(
 
 /// Port of `maybeGeneratePrivateLifeEvent` (`src/logic/events.js:85`).
 pub fn maybe_generate_private_life_event(
+    academy: serde_json::Value,
+    week: serde_json::Value,
+    season: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    maybe_generate_private_life_event_impl(academy.into(), week.into(), season.into())
+        .map(serde_json::Value::from)
+}
+
+fn maybe_generate_private_life_event_impl(
     academy: Value,
     week: Value,
     season: Value,
@@ -410,7 +438,14 @@ pub fn maybe_generate_private_life_event(
 }
 
 /// Port of `resolvePrivateLifeAction` (`src/logic/events.js:101`).
-pub fn resolve_private_life_action(item: Value, action_id: Value) -> Result<Value, String> {
+pub fn resolve_private_life_action(
+    item: serde_json::Value,
+    action_id: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    resolve_private_life_action_impl(item.into(), action_id.into()).map(serde_json::Value::from)
+}
+
+fn resolve_private_life_action_impl(item: Value, action_id: Value) -> Result<Value, String> {
     let event = items(&PRIVATE_LIFE_EVENTS)
         .iter()
         .find(|e| get(e, "id") == get(&item, "eventId"));
@@ -419,6 +454,15 @@ pub fn resolve_private_life_action(item: Value, action_id: Value) -> Result<Valu
 
 /// Port of `maybeGenerateStoryEvent` (`src/logic/events.js:139`).
 pub fn maybe_generate_story_event(
+    academy: serde_json::Value,
+    week: serde_json::Value,
+    season: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    maybe_generate_story_event_impl(academy.into(), week.into(), season.into())
+        .map(serde_json::Value::from)
+}
+
+fn maybe_generate_story_event_impl(
     academy: Value,
     week: Value,
     season: Value,
@@ -460,6 +504,15 @@ pub fn maybe_generate_story_event(
 
 /// Port of `applyStoryEffect` (`src/logic/events.js:151`).
 pub fn apply_story_effect(
+    player: serde_json::Value,
+    effect: Option<serde_json::Value>,
+    story_text: Option<String>,
+) -> Result<serde_json::Value, String> {
+    apply_story_effect_impl(player.into(), effect.map(Value::from), story_text)
+        .map(serde_json::Value::from)
+}
+
+fn apply_story_effect_impl(
     player: Value,
     effect: Option<Value>,
     story_text: Option<String>,
@@ -474,6 +527,23 @@ pub fn apply_story_effect(
 
 /// Port of `goldenGenerationNews` (`src/logic/events.js:177`).
 pub fn golden_generation_news(
+    classification: serde_json::Value,
+    season: serde_json::Value,
+    week: serde_json::Value,
+    intake_names: serde_json::Value,
+    dna_types: Option<serde_json::Value>,
+) -> Result<serde_json::Value, String> {
+    golden_generation_news_impl(
+        classification.into(),
+        season.into(),
+        week.into(),
+        intake_names.into(),
+        dna_types.map(Value::from),
+    )
+    .map(serde_json::Value::from)
+}
+
+fn golden_generation_news_impl(
     classification: Value,
     season: Value,
     week: Value,
@@ -491,12 +561,26 @@ pub fn golden_generation_news(
 }
 
 /// Port of `generatePressConference` (`src/logic/events.js:221`).
-pub fn generate_press_conference(week: Value, season: Value) -> Result<Value, String> {
+pub fn generate_press_conference(
+    week: serde_json::Value,
+    season: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    generate_press_conference_impl(week.into(), season.into()).map(serde_json::Value::from)
+}
+
+fn generate_press_conference_impl(week: Value, season: Value) -> Result<Value, String> {
     Ok(press_conference(week, season))
 }
 
 /// Port of `resolvePressAction` (`src/logic/events.js:229`).
-pub fn resolve_press_action(item: Value, action_id: Value) -> Result<Value, String> {
+pub fn resolve_press_action(
+    item: serde_json::Value,
+    action_id: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    resolve_press_action_impl(item.into(), action_id.into()).map(serde_json::Value::from)
+}
+
+fn resolve_press_action_impl(item: Value, action_id: Value) -> Result<Value, String> {
     Ok(effect_of(get(&item, "pressOptions"), &action_id))
 }
 

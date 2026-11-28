@@ -161,7 +161,7 @@ static S_CARD_SUSPENSION_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "cardSuspensionWire")]
 pub fn card_suspension_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let arg0: Option<Value> = wire::read_dyn_opt(r)?;
+        let arg0: Option<serde_json::Value> = wire::read_dyn_opt(r)?;
         let out = &port::card_suspension(arg0)?;
         wire::write_value(w, out, &S_CARD_SUSPENSION_OUT)?;
         Ok(())
@@ -190,8 +190,8 @@ static S_DNA_TACTICAL_BONUS_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "dnaTacticalBonusWire")]
 pub fn dna_tactical_bonus_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let tactics: Value = wire::read_value(r, &S_DNA_TACTICAL_BONUS_0)?;
-        let dna: Value = wire::read_value(r, &S_DNA_TACTICAL_BONUS_1)?;
+        let tactics: serde_json::Value = wire::read_value(r, &S_DNA_TACTICAL_BONUS_0)?;
+        let dna: serde_json::Value = wire::read_value(r, &S_DNA_TACTICAL_BONUS_1)?;
         let academy_level: Option<f64> = r.opt_js(|r| r.f64())?;
         let out = &port::dna_tactical_bonus(tactics, dna, academy_level)?;
         wire::write_value(w, out, &S_DNA_TACTICAL_BONUS_OUT)?;

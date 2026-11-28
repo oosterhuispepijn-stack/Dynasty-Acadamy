@@ -9,7 +9,7 @@
 #[path = "port/pinned.rs"]
 mod pinned;
 
-use serde_json::Value;
+use jsv::Value;
 use std::cell::Cell;
 use std::sync::OnceLock;
 
@@ -52,7 +52,7 @@ fn to_number(value: &Value) -> f64 {
         Value::Bool(b) => f64::from(u8::from(*b)),
         Value::String(s) if s.trim().is_empty() => 0.0,
         Value::String(s) => s.trim().parse().unwrap_or(f64::NAN),
-        other => crate::js::as_number(other).unwrap_or(f64::NAN),
+        other => jsv::as_num(other).unwrap_or(f64::NAN),
     }
 }
 
@@ -78,8 +78,12 @@ fn draw() -> f64 {
 }
 
 /// Port of `setSeed` (`src/logic/rng.js:15`): `Number(seed) || 1`, or unseeded for null.
-pub fn set_seed(seed: Value) -> Result<(), String> {
-    let next = if seed.is_null() || crate::js::is_undefined(&seed) {
+pub fn set_seed(seed: serde_json::Value) -> Result<(), String> {
+    set_seed_impl(seed.into())
+}
+
+fn set_seed_impl(seed: Value) -> Result<(), String> {
+    let next = if seed.is_null() || jsv::is_undefined(&seed) {
         None
     } else {
         let n = to_number(&seed);
@@ -105,18 +109,24 @@ pub fn chance(probability: f64) -> Result<bool, String> {
 }
 
 /// Port of `pick` (`src/logic/rng.js:31`): `undefined` for an empty list.
-pub fn pick(list: Vec<Value>) -> Result<Value, String> {
-    Ok(native::pick(&list)
-        .cloned()
-        .unwrap_or_else(crate::js::undefined))
+pub fn pick(list: Vec<serde_json::Value>) -> Result<serde_json::Value, String> {
+    pick_impl(list.into_iter().map(Value::from).collect()).map(serde_json::Value::from)
+}
+
+fn pick_impl(list: Vec<Value>) -> Result<Value, String> {
+    Ok(native::pick(&list).cloned().unwrap_or_else(jsv::undefined))
 }
 
 /// Port of `pickWeighted` (`src/logic/rng.js:35`): entries are `{ value, weight }`.
-pub fn pick_weighted(entries: Vec<Value>) -> Result<Value, String> {
+pub fn pick_weighted(entries: Vec<serde_json::Value>) -> Result<serde_json::Value, String> {
+    pick_weighted_impl(entries.into_iter().map(Value::from).collect()).map(serde_json::Value::from)
+}
+
+fn pick_weighted_impl(entries: Vec<Value>) -> Result<Value, String> {
     let pairs: Vec<(Value, f64)> = entries
         .iter()
         .map(|e| {
-            let value = e.get("value").cloned().unwrap_or_else(crate::js::undefined);
+            let value = e.get("value").cloned().unwrap_or_else(jsv::undefined);
             (
                 value,
                 e.get("weight").and_then(Value::as_f64).unwrap_or(f64::NAN),
@@ -129,7 +139,12 @@ pub fn pick_weighted(entries: Vec<Value>) -> Result<Value, String> {
 }
 
 /// Port of `shuffle` (`src/logic/rng.js:46`): Fisher-Yates on a copy.
-pub fn shuffle(list: Vec<Value>) -> Result<Vec<Value>, String> {
+pub fn shuffle(list: Vec<serde_json::Value>) -> Result<Vec<serde_json::Value>, String> {
+    shuffle_impl(list.into_iter().map(Value::from).collect())
+        .map(|v| v.into_iter().map(serde_json::Value::from).collect())
+}
+
+fn shuffle_impl(list: Vec<Value>) -> Result<Vec<Value>, String> {
     Ok(native::shuffle(&list))
 }
 
@@ -180,11 +195,11 @@ pub mod native {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
+    use jsv::json;
 
     #[test]
     fn seeded_sequence_matches_js_mulberry32() {
-        set_seed(json!(1)).ok();
+        set_seed_impl(json!(1)).ok();
         // First two outputs of the JS mulberry32(1), computed in Node.
         assert_eq!(rand().ok(), Some(0.627_073_940_588_161_3));
         assert_eq!(rand().ok(), Some(0.002_735_721_180_215_478));
@@ -200,15 +215,13 @@ mod tests {
 
     #[test]
     fn pick_of_empty_list_is_undefined() {
-        set_seed(json!(5)).ok();
-        assert!(crate::js::is_undefined(
-            &pick(vec![]).unwrap_or(Value::Null)
-        ));
+        set_seed_impl(json!(5)).ok();
+        assert!(jsv::is_undefined(&pick_impl(vec![]).unwrap_or(Value::Null)));
     }
 
     #[test]
     fn pick_weighted_of_empty_list_errors() {
-        set_seed(json!(5)).ok();
-        assert!(pick_weighted(vec![]).is_err());
+        set_seed_impl(json!(5)).ok();
+        assert!(pick_weighted_impl(vec![]).is_err());
     }
 }

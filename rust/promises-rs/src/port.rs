@@ -4,8 +4,8 @@
 #![forbid(unsafe_code)]
 
 use engine::events::native::inbox_item;
+use jsv::{Map, Value, json};
 use jsv::{get, is_undefined, items, nn, nn_v, num, number, or, path, spread, to_str, truthy};
-use serde_json::{Map, Value, json};
 use std::sync::LazyLock;
 
 /// `PROMISE_TYPES`.
@@ -149,17 +149,17 @@ pub mod native {
             0.0
         };
         let mut out = Map::new();
-        out.insert("id".into(), json!(id));
-        out.insert("type".into(), kind.clone());
-        out.insert("madeSeason".into(), season);
-        out.insert("madeWeek".into(), week);
-        out.insert("deadlineSeason".into(), deadline_season);
-        out.insert("deadlineWeek".into(), deadline_week);
-        out.insert("baselineApps".into(), number(baseline));
-        out.insert("kept".into(), Value::Null);
-        out.insert("reminded".into(), json!(false));
+        out.insert("id", json!(id));
+        out.insert("type", kind.clone());
+        out.insert("madeSeason", season);
+        out.insert("madeWeek", week);
+        out.insert("deadlineSeason", deadline_season);
+        out.insert("deadlineWeek", deadline_week);
+        out.insert("baselineApps", number(baseline));
+        out.insert("kept", Value::Null);
+        out.insert("reminded", json!(false));
         out.extend(spread(&overrides));
-        Value::Object(out)
+        Value::from(out)
     }
 
     fn condition_met(promise: &Value, player: &Value) -> bool {
@@ -189,7 +189,7 @@ pub mod native {
         };
         let mut out = spread(player);
         out.insert(
-            "homegrownAttachment".into(),
+            "homegrownAttachment",
             number(clamp(
                 nn(get(player, "homegrownAttachment"), 50.0) + attach,
                 0.0,
@@ -197,11 +197,11 @@ pub mod native {
             )),
         );
         out.insert(
-            "morale".into(),
+            "morale",
             number(clamp(nn(get(player, "morale"), 75.0) + morale, 5.0, 100.0)),
         );
         out.insert(
-            "familyTrust".into(),
+            "familyTrust",
             number(clamp(
                 nn(get(player, "familyTrust"), 60.0) + trust,
                 0.0,
@@ -209,27 +209,27 @@ pub mod native {
             )),
         );
         let mut personality = spread(get(player, "personality"));
-        personality.insert("loyalty".into(), number(clamp(loyalty + loyal, 1.0, 20.0)));
-        out.insert("personality".into(), Value::Object(personality));
+        personality.insert("loyalty", number(clamp(loyalty + loyal, 1.0, 20.0)));
+        out.insert("personality", Value::from(personality));
         if !kept {
             let agent = get(player, "agent");
             let agent = if truthy(agent) {
                 let mut a = spread(agent);
                 a.insert(
-                    "relationship".into(),
+                    "relationship",
                     number(clamp(
                         nn(get(agent, "relationship"), 50.0) - 15.0,
                         0.0,
                         100.0,
                     )),
                 );
-                Value::Object(a)
+                Value::from(a)
             } else {
                 agent.clone()
             };
-            out.insert("agent".into(), agent);
+            out.insert("agent", agent);
         }
-        Value::Object(out)
+        Value::from(out)
     }
 
     /// What resolving one player's promises produced.
@@ -240,10 +240,10 @@ pub mod native {
         pub resolved: Vec<Value>,
     }
 
-    fn with_flag(promise: &Value, key: &str, value: bool) -> Value {
+    fn with_flag(promise: &Value, key: &'static str, value: bool) -> Value {
         let mut p = spread(promise);
-        p.insert(key.into(), json!(value));
-        Value::Object(p)
+        p.insert(key, json!(value));
+        Value::from(p)
     }
 
     /// `processPlayer` inside `resolvePromises`.
@@ -344,8 +344,8 @@ pub mod native {
         if !changed && !raw_list.iter().any(|p| p.is_object() && !is_undefined(p)) {
             return player.clone();
         }
-        result.insert("promises".into(), Value::Array(next));
-        Value::Object(result)
+        result.insert("promises", Value::from(next));
+        Value::from(result)
     }
 
     /// `resolvePromises`: keeps or breaks every due promise; returns the updated club, inbox
@@ -366,9 +366,9 @@ pub mod native {
             .map(|p| process_player(p, season, week, at_season_end, &mut out))
             .collect();
         let mut c = spread(club);
-        c.insert("squad".into(), Value::Array(squad));
-        c.insert("academy".into(), Value::Array(academy));
-        (Value::Object(c), out)
+        c.insert("squad", Value::from(squad));
+        c.insert("academy", Value::from(academy));
+        (Value::from(c), out)
     }
 
     /// `activePromises`: the player's pending promises, normalized.
@@ -382,12 +382,23 @@ pub mod native {
 }
 
 /// Port of `promiseLabel` (`src/logic/promises.js:54`).
-pub fn promise_label(r#type: Value) -> Result<Value, String> {
+pub fn promise_label(r#type: serde_json::Value) -> Result<serde_json::Value, String> {
+    promise_label_impl(r#type.into()).map(serde_json::Value::from)
+}
+
+fn promise_label_impl(r#type: Value) -> Result<Value, String> {
     Ok(native::label(&r#type))
 }
 
 /// Port of `normalizePromise` (`src/logic/promises.js:61`).
-pub fn normalize_promise(promise: Value, arg1: Option<Value>) -> Result<Value, String> {
+pub fn normalize_promise(
+    promise: serde_json::Value,
+    arg1: Option<serde_json::Value>,
+) -> Result<serde_json::Value, String> {
+    normalize_promise_impl(promise.into(), arg1.map(Value::from)).map(serde_json::Value::from)
+}
+
+fn normalize_promise_impl(promise: Value, arg1: Option<Value>) -> Result<Value, String> {
     let opts = arg1.unwrap_or_else(|| json!({}));
     let current = get(&opts, "currentSeason");
     let current = if is_undefined(current) {
@@ -399,12 +410,23 @@ pub fn normalize_promise(promise: Value, arg1: Option<Value>) -> Result<Value, S
 }
 
 /// Port of `createPromise` (`src/logic/promises.js:92`).
-pub fn create_promise(r#type: Value, arg1: Option<Value>) -> Result<Value, String> {
+pub fn create_promise(
+    r#type: serde_json::Value,
+    arg1: Option<serde_json::Value>,
+) -> Result<serde_json::Value, String> {
+    create_promise_impl(r#type.into(), arg1.map(Value::from)).map(serde_json::Value::from)
+}
+
+fn create_promise_impl(r#type: Value, arg1: Option<Value>) -> Result<Value, String> {
     Ok(native::create(&r#type, &arg1.unwrap_or_else(|| json!({}))))
 }
 
 /// Port of `resolvePromises` (`src/logic/promises.js:162`).
-pub fn resolve_promises(arg0: Value) -> Result<Value, String> {
+pub fn resolve_promises(arg0: serde_json::Value) -> Result<serde_json::Value, String> {
+    resolve_promises_impl(arg0.into()).map(serde_json::Value::from)
+}
+
+fn resolve_promises_impl(arg0: Value) -> Result<Value, String> {
     let at_end = truthy(get(&arg0, "atSeasonEnd"));
     let (club, out) = native::resolve(
         get(&arg0, "club"),
@@ -416,14 +438,18 @@ pub fn resolve_promises(arg0: Value) -> Result<Value, String> {
 }
 
 /// Port of `activePromises` (`src/logic/promises.js:223`).
-pub fn active_promises(player: Value) -> Result<Value, String> {
-    Ok(Value::Array(native::active(&player)))
+pub fn active_promises(player: serde_json::Value) -> Result<serde_json::Value, String> {
+    active_promises_impl(player.into()).map(serde_json::Value::from)
+}
+
+fn active_promises_impl(player: Value) -> Result<Value, String> {
+    Ok(Value::from(native::active(&player)))
 }
 
 #[cfg(test)]
 mod tests {
     use super::native::*;
-    use serde_json::json;
+    use jsv::json;
 
     #[test]
     fn legacy_promises_normalize_to_the_current_season() {

@@ -207,7 +207,7 @@ static S_ACCURACY_TIER_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "accuracyTierWire")]
 pub fn accuracy_tier_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let accuracy: Value = wire::read_value(r, &S_ACCURACY_TIER_0)?;
+        let accuracy: serde_json::Value = wire::read_value(r, &S_ACCURACY_TIER_0)?;
         let out = &port::accuracy_tier(accuracy)?;
         wire::write_value(w, out, &S_ACCURACY_TIER_OUT)?;
         Ok(())
@@ -222,8 +222,8 @@ static S_SCOUTED_ESTIMATE_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "scoutedEstimateWire")]
 pub fn scouted_estimate_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let true_value: Value = wire::read_value(r, &S_SCOUTED_ESTIMATE_0)?;
-        let accuracy: Value = wire::read_value(r, &S_SCOUTED_ESTIMATE_1)?;
+        let true_value: serde_json::Value = wire::read_value(r, &S_SCOUTED_ESTIMATE_0)?;
+        let accuracy: serde_json::Value = wire::read_value(r, &S_SCOUTED_ESTIMATE_1)?;
         let out = &port::scouted_estimate(true_value, accuracy)?;
         wire::write_value(w, out, &S_SCOUTED_ESTIMATE_OUT)?;
         Ok(())
@@ -237,7 +237,7 @@ static S_RECRUITMENT_ESTIMATE_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "recruitmentEstimateWire")]
 pub fn recruitment_estimate_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let true_value: Value = wire::read_value(r, &S_RECRUITMENT_ESTIMATE_0)?;
+        let true_value: serde_json::Value = wire::read_value(r, &S_RECRUITMENT_ESTIMATE_0)?;
         let scout_level: Option<f64> = r.opt_js(|r| r.f64())?;
         let out = &port::recruitment_estimate(true_value, scout_level)?;
         wire::write_value(w, out, &S_RECRUITMENT_ESTIMATE_OUT)?;
@@ -266,7 +266,7 @@ static S_PROGRESS_SCOUTING_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "progressScoutingWire")]
 pub fn progress_scouting_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let list: Value = wire::read_value(r, &S_PROGRESS_SCOUTING_0)?;
+        let list: serde_json::Value = wire::read_value(r, &S_PROGRESS_SCOUTING_0)?;
         let progress: Option<f64> = r.opt_js(|r| r.f64())?;
         let out = &port::progress_scouting(list, progress)?;
         wire::write_value(w, out, &S_PROGRESS_SCOUTING_OUT)?;

@@ -5,7 +5,7 @@
 
 #![forbid(unsafe_code)]
 
-use serde_json::{Value, json};
+use jsv::{Value, json};
 use std::sync::LazyLock;
 
 /// `WEEKLY_FOCUS`: the 7-day loop, 1 = Monday ... 7 = Sunday.
@@ -202,7 +202,8 @@ pub static YOUTH_COMPETITIONS: LazyLock<Value> = LazyLock::new(|| {
                 "maxAge": g.max_age
             })
         })
-        .collect()
+        .collect::<Vec<_>>()
+        .into()
 });
 
 /// `YOUTH_CUPS`.
@@ -285,7 +286,7 @@ fn age_group(id: &str) -> Option<&'static AgeGroup> {
 }
 
 fn num(value: &Value) -> f64 {
-    crate::js::as_number(value).unwrap_or(f64::NAN)
+    jsv::as_num(value).unwrap_or(f64::NAN)
 }
 
 /// Days since 1970-01-01 to a civil date (proleptic Gregorian), and back.
@@ -320,14 +321,22 @@ fn js_get_day(date: &Value) -> Option<i64> {
 }
 
 /// Port of `gameDayFromDate` (`src/logic/constants.js:16`).
-pub fn game_day_from_date(date: Value) -> Result<Value, String> {
+pub fn game_day_from_date(date: serde_json::Value) -> Result<serde_json::Value, String> {
+    game_day_from_date_impl(date.into()).map(serde_json::Value::from)
+}
+
+fn game_day_from_date_impl(date: Value) -> Result<Value, String> {
     let js_day =
         js_get_day(&date).ok_or_else(|| "TypeError: date.getDay is not a function".to_string())?;
     Ok(json!(if js_day == 0 { 7 } else { js_day }))
 }
 
 /// Port of `focusForDay` (`src/logic/constants.js:21`).
-pub fn focus_for_day(day: Value) -> Result<Value, String> {
+pub fn focus_for_day(day: serde_json::Value) -> Result<serde_json::Value, String> {
+    focus_for_day_impl(day.into()).map(serde_json::Value::from)
+}
+
+fn focus_for_day_impl(day: Value) -> Result<Value, String> {
     let list = WEEKLY_FOCUS
         .as_array()
         .map(Vec::as_slice)
@@ -339,7 +348,11 @@ pub fn focus_for_day(day: Value) -> Result<Value, String> {
 }
 
 /// Port of `maxDnaStrands` (`src/logic/constants.js:79`).
-pub fn max_dna_strands(academy_level: Option<f64>) -> Result<Value, String> {
+pub fn max_dna_strands(academy_level: Option<f64>) -> Result<serde_json::Value, String> {
+    max_dna_strands_impl(academy_level).map(serde_json::Value::from)
+}
+
+fn max_dna_strands_impl(academy_level: Option<f64>) -> Result<Value, String> {
     Ok(json!(dna_strands(academy_level.unwrap_or(1.0))))
 }
 
@@ -355,7 +368,7 @@ fn dna_strands(academy_level: f64) -> usize {
 
 fn active_dna(dna: &Value, academy_level: f64) -> Vec<String> {
     let primary = match dna.get("type") {
-        Some(Value::String(s)) if !s.is_empty() => s.clone(),
+        Some(Value::String(s)) if !s.is_empty() => s.to_string(),
         _ => "technique".to_string(),
     };
     let secondary = dna
@@ -364,7 +377,7 @@ fn active_dna(dna: &Value, academy_level: f64) -> Vec<String> {
         .map(Vec::as_slice)
         .unwrap_or_default();
     let mut out: Vec<String> = Vec::new();
-    let all = std::iter::once(Value::String(primary)).chain(secondary.iter().cloned());
+    let all = std::iter::once(Value::from(primary)).chain(secondary.iter().cloned());
     let all: Vec<Value> = all.collect();
     for (index, id) in all.iter().enumerate() {
         let known = id.as_str().is_some_and(|s| DNA_TYPES.get(s).is_some());
@@ -377,17 +390,31 @@ fn active_dna(dna: &Value, academy_level: f64) -> Vec<String> {
 }
 
 /// Port of `activeDnaTypes` (`src/logic/constants.js:85`).
-pub fn active_dna_types(dna: Option<Value>, academy_level: Option<f64>) -> Result<Value, String> {
+pub fn active_dna_types(
+    dna: Option<serde_json::Value>,
+    academy_level: Option<f64>,
+) -> Result<serde_json::Value, String> {
+    active_dna_types_impl(dna.map(Value::from), academy_level).map(serde_json::Value::from)
+}
+
+fn active_dna_types_impl(dna: Option<Value>, academy_level: Option<f64>) -> Result<Value, String> {
     let dna = dna.unwrap_or_else(|| json!({}));
     Ok(json!(active_dna(&dna, academy_level.unwrap_or(1.0))))
 }
 
 /// Port of `dnaDisplayName` (`src/logic/constants.js:93`).
-pub fn dna_display_name(dna: Option<Value>, academy_level: Option<f64>) -> Result<Value, String> {
+pub fn dna_display_name(
+    dna: Option<serde_json::Value>,
+    academy_level: Option<f64>,
+) -> Result<serde_json::Value, String> {
+    dna_display_name_impl(dna.map(Value::from), academy_level).map(serde_json::Value::from)
+}
+
+fn dna_display_name_impl(dna: Option<Value>, academy_level: Option<f64>) -> Result<Value, String> {
     let dna = dna.unwrap_or_else(|| json!({}));
     let names: Vec<String> = active_dna(&dna, academy_level.unwrap_or(1.0))
         .into_iter()
-        .map(|id| match DNA_TYPES[&id]["name"].as_str() {
+        .map(|id| match DNA_TYPES[id.as_str()]["name"].as_str() {
             Some(name) => name.to_string(),
             None => id,
         })
@@ -408,25 +435,41 @@ fn age_group_id(age: f64) -> &'static str {
 }
 
 /// Port of `getAgeGroup` (`src/logic/constants.js:168`).
-pub fn get_age_group(age: Value) -> Result<Value, String> {
+pub fn get_age_group(age: serde_json::Value) -> Result<serde_json::Value, String> {
+    get_age_group_impl(age.into()).map(serde_json::Value::from)
+}
+
+fn get_age_group_impl(age: Value) -> Result<Value, String> {
     Ok(json!(age_group_id(num(&age))))
 }
 
 /// Port of `ageGroupMinAge` (`src/logic/constants.js:178`).
-pub fn age_group_min_age(group_id: Value) -> Result<Value, String> {
+pub fn age_group_min_age(group_id: serde_json::Value) -> Result<serde_json::Value, String> {
+    age_group_min_age_impl(group_id.into()).map(serde_json::Value::from)
+}
+
+fn age_group_min_age_impl(group_id: Value) -> Result<Value, String> {
     let g = group_id.as_str().and_then(age_group);
-    Ok(g.map_or_else(crate::js::undefined, |g| json!(g.min_age)))
+    Ok(g.map_or_else(jsv::undefined, |g| json!(g.min_age)))
 }
 
 /// Port of `ageGroupMaxAge` (`src/logic/constants.js:179`).
-pub fn age_group_max_age(group_id: Value) -> Result<Value, String> {
+pub fn age_group_max_age(group_id: serde_json::Value) -> Result<serde_json::Value, String> {
+    age_group_max_age_impl(group_id.into()).map(serde_json::Value::from)
+}
+
+fn age_group_max_age_impl(group_id: Value) -> Result<Value, String> {
     let g = group_id.as_str().and_then(age_group);
-    Ok(g.map_or_else(crate::js::undefined, |g| json!(g.max_age)))
+    Ok(g.map_or_else(jsv::undefined, |g| json!(g.max_age)))
 }
 
 /// Port of `defaultYouthTactics` (`src/logic/constants.js:208`).
-pub fn default_youth_tactics() -> Result<Value, String> {
-    let mut acc = serde_json::Map::new();
+pub fn default_youth_tactics() -> Result<serde_json::Value, String> {
+    default_youth_tactics_impl().map(serde_json::Value::from)
+}
+
+fn default_youth_tactics_impl() -> Result<Value, String> {
+    let mut acc = jsv::Map::new();
     for comp in YOUTH_COMPETITIONS
         .as_array()
         .map(Vec::as_slice)
@@ -435,16 +478,24 @@ pub fn default_youth_tactics() -> Result<Value, String> {
         let id = comp["id"].as_str().unwrap_or_default().to_string();
         acc.insert(id, json!({ "formation": "4-3-3", "lineup": [] }));
     }
-    Ok(Value::Object(acc))
+    Ok(Value::from(acc))
 }
 
 /// Port of `defaultFacilities` (`src/logic/constants.js:215`).
-pub fn default_facilities() -> Result<Value, String> {
+pub fn default_facilities() -> Result<serde_json::Value, String> {
+    default_facilities_impl().map(serde_json::Value::from)
+}
+
+fn default_facilities_impl() -> Result<Value, String> {
     Ok(json!({ "trainingGround": 1, "youthCampus": 1, "medicalCenter": 1, "dataHub": 1 }))
 }
 
 /// Port of `defaultStadium` (`src/logic/constants.js:222`).
-pub fn default_stadium() -> Result<Value, String> {
+pub fn default_stadium() -> Result<serde_json::Value, String> {
+    default_stadium_impl().map(serde_json::Value::from)
+}
+
+fn default_stadium_impl() -> Result<Value, String> {
     Ok(json!({ "name": "Home Stadium", "capacity": 2500 }))
 }
 
@@ -456,7 +507,11 @@ fn transfer_window_open(week: f64) -> bool {
 }
 
 /// Port of `isTransferWindowOpen` (`src/logic/constants.js:269`).
-pub fn is_transfer_window_open(week: Value) -> Result<Value, String> {
+pub fn is_transfer_window_open(week: serde_json::Value) -> Result<serde_json::Value, String> {
+    is_transfer_window_open_impl(week.into()).map(serde_json::Value::from)
+}
+
+fn is_transfer_window_open_impl(week: Value) -> Result<Value, String> {
     Ok(json!(transfer_window_open(num(&week))))
 }
 
@@ -468,15 +523,19 @@ fn or_one(value: &Value) -> f64 {
         Value::Bool(b) => *b,
         Value::String(s) => !s.is_empty(),
         Value::Number(_) => n != 0.0 && !n.is_nan(),
-        _ => !crate::js::is_undefined(value),
+        _ => !jsv::is_undefined(value),
     };
     if truthy { n } else { 1.0 }
 }
 
 /// Port of `toTwentyScale` (`src/logic/constants.js:279`).
-pub fn to_twenty_scale(value: Value) -> Result<Value, String> {
-    let scaled = crate::js::math_round(or_one(&value) / 5.0);
-    Ok(crate::js::number(scaled.clamp(1.0, 20.0)))
+pub fn to_twenty_scale(value: serde_json::Value) -> Result<serde_json::Value, String> {
+    to_twenty_scale_impl(value.into()).map(serde_json::Value::from)
+}
+
+fn to_twenty_scale_impl(value: Value) -> Result<Value, String> {
+    let scaled = jsv::round(or_one(&value) / 5.0);
+    Ok(jsv::number(scaled.clamp(1.0, 20.0)))
 }
 
 /// `toGrade` on a number.
@@ -492,7 +551,11 @@ fn grade(value: f64) -> &'static str {
 }
 
 /// Port of `toGrade` (`src/logic/constants.js:281`).
-pub fn to_grade(value: Value) -> Result<Value, String> {
+pub fn to_grade(value: serde_json::Value) -> Result<serde_json::Value, String> {
+    to_grade_impl(value.into()).map(serde_json::Value::from)
+}
+
+fn to_grade_impl(value: Value) -> Result<Value, String> {
     Ok(json!(grade(num(&value))))
 }
 
@@ -516,9 +579,9 @@ fn group_separator() -> &'static str {
 
 /// `money` on a number: `$` + the rounded value in the platform's locale grouping.
 fn format_money(value: f64) -> String {
-    let rounded = crate::js::math_round(value);
+    let rounded = jsv::round(value);
     if !rounded.is_finite() {
-        return format!("${}", crate::js::number_to_string(rounded));
+        return format!("${}", jsv::number_to_string(rounded));
     }
     let digits = format!("{:.0}", rounded.abs());
     let sep = group_separator();
@@ -535,12 +598,20 @@ fn format_money(value: f64) -> String {
 }
 
 /// Port of `money` (`src/logic/constants.js:290`).
-pub fn money(value: Value) -> Result<Value, String> {
+pub fn money(value: serde_json::Value) -> Result<serde_json::Value, String> {
+    money_impl(value.into()).map(serde_json::Value::from)
+}
+
+fn money_impl(value: Value) -> Result<Value, String> {
     Ok(json!(format_money(num(&value))))
 }
 
 /// Typed entry points for the other engine crates (not bridged to JS).
 pub mod native {
+    /// `activeDnaTypes`: the academy DNA strands in play at this academy level.
+    pub fn active_dna_types(dna: &super::Value, academy_level: f64) -> Vec<String> {
+        super::active_dna(dna, academy_level)
+    }
     /// `getAgeGroup` on a number.
     pub fn age_group_id(age: f64) -> &'static str {
         super::age_group_id(age)

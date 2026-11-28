@@ -199,3 +199,29 @@ Options:
 - C. A for the whole engine, then typed state for the match engine only (the measured hot
   path, about 40% of a season's run time).
 Recommendation: C.
+
+## ADR-019: Shared JS values in jsv (option C, part 1)
+Status: accepted (2026-11-28), the user chose C (supersedes ADR-018's open question)
+Decision: `jsv::Value` replaces `serde_json::Value` inside the engine. Arrays, objects and
+strings sit behind `Arc` (copy on write via `Arc::make_mut`), numbers are plain `f64` (so `1`
+and `1.0` are the same), `undefined` is a variant, maps are `IndexMap` with FxHash and keys
+that stay `&'static str` for keys written in the source. `jsv::json!` has serde_json's syntax;
+string literals in it stay static. Its serde writes the same marker JSON as before
+(`{"$undefined": true}`, `{"$num": "NaN"}`), so recordings and the bridge are unchanged.
+Bridged functions keep `serde_json::Value` at the edge (the generated bindings require it):
+each is a wrapper that converts once and calls a private `<name>_impl`
+(`rust/tools/to-jsv.mjs` did the rewrite). Other crates call typed `native` entry points.
+Consequences: all 16 crates pass gate again with every recorded case. Native, release:
+`createLive` 6.2 ms -> 0.16 ms, a player clone 12.5 µs -> ~0.
+
+## ADR-020: Typed live match engine (option C, part 2)
+Status: accepted (2026-11-28)
+Decision: `match-rs` runs live matches on `Live` (Rust structs: players extracted once into
+`Rc<Player>` with the fields the engine reads, slots and sides as plain fields, the tactical
+modifiers cached while tactics are unchanged, which after kick-off is a pure function since
+the team talk counts as calm). The original's state-object API (`createLive`, `stepLive`, ...)
+converts to and from `Live`; `simulate` is typed end to end.
+Consequences: 113/113 and 275/275 cases still match. A full simulated match, measured side by
+side under the same machine load: JS 1062-1171 µs, Rust 589-769 µs (about 1.6x faster; the
+earlier unloaded JS figure was 389 µs). Remaining per-match cost is mostly building the
+result objects and reading players at kick-off.

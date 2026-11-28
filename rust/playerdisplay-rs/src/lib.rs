@@ -158,7 +158,7 @@ static S_ATTR_COLOR_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "attrColorWire")]
 pub fn attr_color_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let score: Value = wire::read_value(r, &S_ATTR_COLOR_0)?;
+        let score: serde_json::Value = wire::read_value(r, &S_ATTR_COLOR_0)?;
         let out = &port::attr_color(score)?;
         wire::write_value(w, out, &S_ATTR_COLOR_OUT)?;
         Ok(())
@@ -172,7 +172,7 @@ static S_GET_RATING_BADGE_CLASS_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "getRatingBadgeClassWire")]
 pub fn get_rating_badge_class_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let rating: Value = wire::read_value(r, &S_GET_RATING_BADGE_CLASS_0)?;
+        let rating: serde_json::Value = wire::read_value(r, &S_GET_RATING_BADGE_CLASS_0)?;
         let out = &port::get_rating_badge_class(rating)?;
         wire::write_value(w, out, &S_GET_RATING_BADGE_CLASS_OUT)?;
         Ok(())
@@ -186,7 +186,7 @@ static S_DERIVE_PROS_AND_CONS_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "deriveProsAndConsWire")]
 pub fn derive_pros_and_cons_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let player: Value = wire::read_value(r, &S_DERIVE_PROS_AND_CONS_0)?;
+        let player: serde_json::Value = wire::read_value(r, &S_DERIVE_PROS_AND_CONS_0)?;
         let out = &port::derive_pros_and_cons(player)?;
         wire::write_value(w, out, &S_DERIVE_PROS_AND_CONS_OUT)?;
         Ok(())

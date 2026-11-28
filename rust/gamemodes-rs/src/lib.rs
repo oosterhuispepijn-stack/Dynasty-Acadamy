@@ -196,7 +196,7 @@ static S_GET_AVAILABLE_VIEWS_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "getAvailableViewsWire")]
 pub fn get_available_views_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let game_mode: Value = wire::read_value(r, &S_GET_AVAILABLE_VIEWS_0)?;
+        let game_mode: serde_json::Value = wire::read_value(r, &S_GET_AVAILABLE_VIEWS_0)?;
         let out = &port::get_available_views(game_mode)?;
         wire::write_value(w, out, &S_GET_AVAILABLE_VIEWS_OUT)?;
         Ok(())
@@ -211,8 +211,8 @@ static S_CAN_ACCESS_VIEW_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "canAccessViewWire")]
 pub fn can_access_view_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let game_mode: Value = wire::read_value(r, &S_CAN_ACCESS_VIEW_0)?;
-        let view: Value = wire::read_value(r, &S_CAN_ACCESS_VIEW_1)?;
+        let game_mode: serde_json::Value = wire::read_value(r, &S_CAN_ACCESS_VIEW_0)?;
+        let view: serde_json::Value = wire::read_value(r, &S_CAN_ACCESS_VIEW_1)?;
         let out = &port::can_access_view(game_mode, view)?;
         wire::write_value(w, out, &S_CAN_ACCESS_VIEW_OUT)?;
         Ok(())
@@ -227,8 +227,8 @@ static S_GET_SAFE_VIEW_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "getSafeViewWire")]
 pub fn get_safe_view_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let target_view: Value = wire::read_value(r, &S_GET_SAFE_VIEW_0)?;
-        let game_mode: Value = wire::read_value(r, &S_GET_SAFE_VIEW_1)?;
+        let target_view: serde_json::Value = wire::read_value(r, &S_GET_SAFE_VIEW_0)?;
+        let game_mode: serde_json::Value = wire::read_value(r, &S_GET_SAFE_VIEW_1)?;
         let out = &port::get_safe_view(target_view, game_mode)?;
         wire::write_value(w, out, &S_GET_SAFE_VIEW_OUT)?;
         Ok(())
@@ -244,9 +244,9 @@ static S_FILTER_TASKS_FOR_MODE_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "filterTasksForModeWire")]
 pub fn filter_tasks_for_mode_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let tasks: Value = wire::read_value(r, &S_FILTER_TASKS_FOR_MODE_0)?;
-        let game_mode: Value = wire::read_value(r, &S_FILTER_TASKS_FOR_MODE_1)?;
-        let fallback_task: Value = wire::read_value(r, &S_FILTER_TASKS_FOR_MODE_2)?;
+        let tasks: serde_json::Value = wire::read_value(r, &S_FILTER_TASKS_FOR_MODE_0)?;
+        let game_mode: serde_json::Value = wire::read_value(r, &S_FILTER_TASKS_FOR_MODE_1)?;
+        let fallback_task: serde_json::Value = wire::read_value(r, &S_FILTER_TASKS_FOR_MODE_2)?;
         let out = &port::filter_tasks_for_mode(tasks, game_mode, fallback_task)?;
         wire::write_value(w, out, &S_FILTER_TASKS_FOR_MODE_OUT)?;
         Ok(())
@@ -260,7 +260,7 @@ static S_HAS_DYNASTY_SCOPE_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "hasDynastyScopeWire")]
 pub fn has_dynasty_scope_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let game_mode: Value = wire::read_value(r, &S_HAS_DYNASTY_SCOPE_0)?;
+        let game_mode: serde_json::Value = wire::read_value(r, &S_HAS_DYNASTY_SCOPE_0)?;
         let out = &port::has_dynasty_scope(game_mode)?;
         wire::write_value(w, out, &S_HAS_DYNASTY_SCOPE_OUT)?;
         Ok(())
@@ -274,7 +274,7 @@ static S_GET_MODE_LABEL_OUT: wire::Schema = wire::Schema::Dyn;
 #[napi(js_name = "getModeLabelWire")]
 pub fn get_mode_label_wire() -> napi::Result<f64> {
     wire_io(|r, w| {
-        let game_mode: Value = wire::read_value(r, &S_GET_MODE_LABEL_0)?;
+        let game_mode: serde_json::Value = wire::read_value(r, &S_GET_MODE_LABEL_0)?;
         let out = &port::get_mode_label(game_mode)?;
         wire::write_value(w, out, &S_GET_MODE_LABEL_OUT)?;
         Ok(())

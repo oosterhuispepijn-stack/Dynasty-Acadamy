@@ -11,7 +11,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 engine = { version = "0.1.0", path = "../engine" }
-jsv = { version = "0.1.0", path = "../jsv" }
+jsv = { version = "0.2.0", path = "../jsv" }
 napi = "3"
 napi-derive = "3"
 serde = "1"
