@@ -49,3 +49,5 @@ pub mod club_systems;
 pub mod objectives;
 #[path = "../../lineup-rs/src/port.rs"]
 pub mod lineup;
+#[path = "../../transfers-rs/src/port.rs"]
+pub mod transfers;

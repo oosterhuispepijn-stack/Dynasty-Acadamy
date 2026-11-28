@@ -27,7 +27,7 @@ Recording recipe per engine unit (ADR-003, ADR-005, ADR-009):
 | 2 | playerDisplay.js | 132 | done: gate passed, 339/339 |
 | 2 | promises.js | 224 | done: gate passed, 430/430 |
 | 3 | clubSystems.js | 94 | done: gate passed, 862/862 |
-| 3 | transfers.js | 190 | open |
+| 3 | transfers.js | 190 | done: gate passed, 496/496 |
 | 3 | objectives.js | 39 | done: gate passed, 17/17 |
 | 3 | lineup.js | 105 | done: gate passed, 211/211 |
 | 3 | league.js | 467 | open |
