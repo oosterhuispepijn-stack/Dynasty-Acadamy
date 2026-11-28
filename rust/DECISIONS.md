@@ -225,3 +225,14 @@ Consequences: 113/113 and 275/275 cases still match. A full simulated match, mea
 side under the same machine load: JS 1062-1171 µs, Rust 589-769 µs (about 1.6x faster; the
 earlier unloaded JS figure was 389 µs). Remaining per-match cost is mostly building the
 result objects and reading players at kick-off.
+
+## ADR-021: Recordings are regenerated, not committed
+Status: accepted (2026-11-28)
+Context: Engine calls pass whole clubs and worlds, so recordings reach hundreds of MB per unit
+(league 464 MB, staff 235 MB, economy 156 MB); GitHub refuses files over 100 MB.
+Decision: `cases.jsonl` and the captured `inputs/{tests,workload,all}.jsonl` are git-ignored
+(`rust/.gitignore`); `rust/record-unit.sh rust/<unit>-rs [extra]` regenerates them
+deterministically (seeded inputs, pinned clock and random numbers), and `gate` checks the
+recording's hash against `recorded-from.json`. Hand-written `inputs/extra.jsonl` stays committed.
+Also: build output of hand-made crates (`rust/engine`, `rust/jsv`) is ignored; both were
+dropped from this branch's (unpushed) history.
