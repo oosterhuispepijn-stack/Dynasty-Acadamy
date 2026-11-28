@@ -12,8 +12,9 @@ engine = { path = "../engine" }
 jsv = { path = "../jsv" }
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 wasm-bindgen = "0.2"
-web-sys = { version = "0.3", features = ["Window", "Storage", "Document", "Element", "HtmlElement", "Blob", "Url", "HtmlAnchorElement", "FileReader", "File", "FileList", "HtmlInputElement", "console"] }
+web-sys = { version = "0.3", features = ["Window", "Storage", "Document", "Element", "HtmlElement", "Blob", "Url", "HtmlAnchorElement", "FileReader", "File", "FileList", "HtmlInputElement", "console", "Navigator", "Crypto", "BlobPropertyBag", "HtmlSelectElement"] }
 js-sys = "0.3"
+wasm-bindgen-futures = "0.4"
 
 [profile.release]
 opt-level = 3
