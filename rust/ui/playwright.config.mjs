@@ -12,7 +12,8 @@ export default defineConfig({
     webServer: {
         command: 'node ../../node_modules/vite/bin/vite.js dist --port 5174 --strictPort',
         url: 'http://localhost:5174',
-        reuseExistingServer: true,
+        // Never reuse: a stray React dev server on 5174 would silently stand in for the Rust build.
+        reuseExistingServer: false,
         timeout: 60000
     }
 });

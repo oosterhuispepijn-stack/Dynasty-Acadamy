@@ -5,9 +5,16 @@ Where the port stands: all 26 engine units pass `gate` (waves 0-7), on shared JS
 builds as one crate, `rust/engine`; `engine::game`, `engine::save_compatibility` and
 `engine::match_flow` are the entry points the UI calls.
 
-UI: every React screen is ported to Dioxus in rust/ui (build: rust/ui/build.sh; e2e: npx playwright test -c rust/ui/playwright.config.mjs). 8/9 reference tests pass; the daily-loop test also fails in React (Instant Result stops at half-time first) and the profile test is flaky in both apps (story text can contain "technical").
+UI: every React screen is ported to Dioxus in rust/ui (build: rust/ui/build.sh; e2e:
+npx playwright test -c rust/ui/playwright.config.mjs, which serves rust/ui/dist on 5174 and
+refuses to reuse a server already there). Against the release build, 8/9 reference tests pass; the
+daily-loop test fails the same way in React (Instant Result stops at half-time first; with a second
+click the week completes), and the profile test is flaky in both apps (story text can contain
+"technical"). ADR-011 screenshots (rust/ui/tools/screens.mjs, one React-made save loaded in both
+apps): Home, Dashboard, Squad, Academy, Recruitment, Finances, Matchday and Live Match differ in at
+most 0.01% of pixels.
 
-Next: run rust/ui/tools/screens.mjs (both servers up) for the ADR-011 screenshot comparison, then the unslop pass (ADR-012), then hand the branch to the user before React is replaced.
+Next: the unslop pass (ADR-012), then hand the branch to the user before React is replaced.
 
 Recordings are not committed (ADR-021): re-record a unit before re-gating it. matchFlow's
 inputs come from `rust/tools/gen-matchflow-inputs.mjs` (App.jsx calls it, not the workload).
