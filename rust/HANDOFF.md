@@ -3,7 +3,7 @@
 Where the port stands: all 26 engine units pass `gate` (waves 0-7), on shared JS values
 (ADR-019) with a typed live match engine (ADR-020); see [MAP.md](MAP.md). The whole engine
 builds as one crate, `rust/engine`; `engine::game`, `engine::save_compatibility` and
-`engine::match_flow` are the entry points the UI calls. The UI has not started.
+`engine::match_flow` are the entry points the UI calls.
 
 UI: every React screen is ported to Dioxus in rust/ui (build: rust/ui/build.sh; e2e: npx playwright test -c rust/ui/playwright.config.mjs). 8/9 reference tests pass; the daily-loop test also fails in React (Instant Result stops at half-time first) and the profile test is flaky in both apps (story text can contain "technical").
 
