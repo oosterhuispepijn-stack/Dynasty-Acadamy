@@ -68,3 +68,21 @@ pub fn or_text(v: &Value, fallback: &str) -> String {
         to_str(v)
     }
 }
+
+/// A player's shirt number (display only, not saved): derived from the id so it is stable
+/// across sessions and the same in every screen; keepers wear 1, 13 or 25.
+pub fn shirt_number(p: &Value) -> u32 {
+    let mut h: u32 = 2_166_136_261;
+    for unit in to_str(get(p, "id")).encode_utf16() {
+        h ^= u32::from(unit);
+        h = h.wrapping_mul(16_777_619);
+    }
+    if engine::player::native::is_goalkeeper(get(p, "position")) {
+        return [1, 13, 25][(h % 3) as usize];
+    }
+    let mut n = 2 + h % 98;
+    if n == 13 || n == 25 {
+        n += 1;
+    }
+    n
+}

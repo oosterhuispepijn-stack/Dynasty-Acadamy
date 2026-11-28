@@ -106,7 +106,7 @@ for (const [app, url] of Object.entries(APPS)) {
     }
     if (await playUntilMatch(page)) {
         await page.locator('.hero-card button').click();
-        await page.getByText('KICK-OFF').waitFor();
+        await page.getByText('Kick-off').waitFor();
         await shot('live-match');
     }
     await context.close();

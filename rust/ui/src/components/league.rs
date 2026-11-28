@@ -152,20 +152,20 @@ pub fn League() -> Element {
                 h2 { "{active}" }
                 div { style: "display: flex; gap: 8px; align-items: center;",
                     button { class: "table-action", disabled: week == 1.0, onclick: move |_| { let w = selected.cloned(); selected.set(jsv::max(1.0, w - 1.0)); }, "◀" }
-                    span { style: "font-weight: 800; min-width: 100px; text-align: center;", "Week {ns(week)} / 34" }
+                    span { style: "font-weight: 600; min-width: 100px; text-align: center;", "Week {ns(week)} / 34" }
                     button { class: "table-action", disabled: week == 34.0, onclick: move |_| { let w = selected.cloned(); selected.set(jsv::min(34.0, w + 1.0)); }, "▶" }
                 }
             }
             div { style: "display: grid; grid-template-columns: 1.6fr 1fr; gap: 32px;",
                 div { class: "card", style: "padding: 0px; overflow: hidden;",
-                    div { style: "padding: 24px 24px 16px;", h3 { style: "margin: 0; color: var(--text-color); font-size: 1rem; font-weight: 800;", "Standings" } }
+                    div { style: "padding: 24px 24px 16px;", h3 { style: "margin: 0; color: var(--text-color); font-size: 1rem; font-weight: 600;", "Standings" } }
                     table { style: "border: none; border-radius: 0;",
                         thead {
                             tr {
                                 th { style: "width: 60px; text-align: center;", "Pos" }
                                 th { "Team" }
                                 for h in ["P", "W", "D", "L", "GD"] { th { style: "text-align: center;", "{h}" } }
-                                th { style: "text-align: center; color: var(--accent-color);", "Pts" }
+                                th { style: "text-align: center; color: var(--paper);", "Pts" }
                             }
                         }
                         tbody {
@@ -176,7 +176,7 @@ pub fn League() -> Element {
                                     let gd_color = if gd > 0.0 { "var(--success-color)" } else if gd < 0.0 { "var(--danger-color)" } else { "var(--text-secondary)" };
                                     let gd_text = if gd > 0.0 { format!("+{}", ns(gd)) } else { ns(gd) };
                                     rsx! {
-                                        tr { key: "{row.name}", style: "background: {iff(user, \"rgba(6, 182, 212, 0.08)\", \"transparent\")}; font-weight: {iff(user, \"700\", \"normal\")};",
+                                        tr { key: "{row.name}", style: "background: {iff(user, \"rgba(242, 181, 68, 0.08)\", \"transparent\")}; font-weight: {iff(user, \"700\", \"normal\")};",
                                             td { style: "text-align: center; color: {iff(user, \"var(--accent-color)\", \"var(--text-secondary)\")};", "{i + 1}" }
                                             td { style: "color: {iff(user, \"var(--accent-color)\", \"var(--text-color)\")};",
                                                 "{row.name}"
@@ -187,7 +187,7 @@ pub fn League() -> Element {
                                             td { style: "text-align: center;", "{ns(row.drawn)}" }
                                             td { style: "text-align: center;", "{ns(row.lost)}" }
                                             td { style: "text-align: center; color: {gd_color};", "{gd_text}" }
-                                            td { style: "text-align: center; color: var(--accent-color); font-weight: 800;", "{ns(row.points)}" }
+                                            td { style: "text-align: center; color: var(--paper); font-weight: 600;", "{ns(row.points)}" }
                                         }
                                     }
                                 }
@@ -209,10 +209,10 @@ pub fn League() -> Element {
                                             let played = truthy(get(&m, "played"));
                                             let score = if played { format!("{}-{}", to_str(get(&m, "homeGoals")), to_str(get(&m, "awayGoals"))) } else { "vs".into() };
                                             rsx! {
-                                                div { key: "{i}", style: "padding: 16px; background: {iff(mine, \"rgba(6, 182, 212, 0.05)\", \"rgba(255, 255, 255, 0.02)\")}; border: {iff(mine, \"1px solid rgba(6, 182, 212, 0.3)\", \"1px solid rgba(255, 255, 255, 0.05)\")}; border-radius: 16px; display: flex; flex-direction: column; gap: 8px;",
+                                                div { key: "{i}", style: "padding: 16px; background: {iff(mine, \"rgba(242, 181, 68, 0.05)\", \"rgba(255, 255, 255, 0.02)\")}; border: {iff(mine, \"1px solid rgba(242, 181, 68, 0.3)\", \"1px solid rgba(255, 255, 255, 0.05)\")}; border-radius: 16px; display: flex; flex-direction: column; gap: 8px;",
                                                     div { style: "display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem;",
                                                         span { style: "color: {iff(home_user, \"var(--accent-color)\", \"var(--text-color)\")}; font-weight: {iff(home_user, \"700\", \"normal\")};", "{to_str(get(&m, \"home\"))}" }
-                                                        strong { style: "font-size: 1.1rem; color: {iff(played, \"var(--text-color)\", \"var(--text-secondary)\")}; letter-spacing: 4px;", "{score}" }
+                                                        strong { style: "font-size: 1.1rem; color: {iff(played, \"var(--text-color)\", \"var(--text-secondary)\")};", "{score}" }
                                                         span { style: "color: {iff(away_user, \"var(--accent-color)\", \"var(--text-color)\")}; font-weight: {iff(away_user, \"700\", \"normal\")}; text-align: right;", "{to_str(get(&m, \"away\"))}" }
                                                     }
                                                 }

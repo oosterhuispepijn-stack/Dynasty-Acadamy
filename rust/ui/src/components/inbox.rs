@@ -98,7 +98,7 @@ pub fn Inbox() -> Element {
                                         }
                                     }
                                     if has_actions && resolved {
-                                        p { style: "margin: 0; font-size: 0.8rem; color: var(--success-color); font-weight: 700;", "Handled" }
+                                        p { style: "margin: 0; font-size: 0.8rem; color: var(--success-color); font-weight: 600;", "Handled" }
                                     }
                                 }
                             }

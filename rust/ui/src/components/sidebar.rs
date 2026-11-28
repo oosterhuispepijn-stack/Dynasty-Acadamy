@@ -87,7 +87,7 @@ pub fn Sidebar(
             nav { style: "flex-grow: 1; overflow-y: auto;",
                 for (title, entries) in NAV_SECTIONS.iter().map(|(t, e)| (*t, e.iter().filter(|(id, _, _)| available.contains(id)).copied().collect::<Vec<_>>())).filter(|(_, e)| !e.is_empty()) {
                     div { key: "{title}",
-                        p { style: "font-size: 0.62rem; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-secondary); margin: 14px 0 4px 16px;", "{title}" }
+                        p { style: "font-size: 0.62rem; font-weight: 600; color: var(--text-secondary); margin: 14px 0 4px 16px;", "{title}" }
                         ul {
                             for (id, label, icon) in entries {
                                 li { key: "{id}", class: if active_view == id { "active" } else { "" }, style: "position: relative;",
@@ -95,10 +95,7 @@ pub fn Sidebar(
                                     Icon { name: icon, size: 17.0 }
                                     "{label}"
                                     if id == "inbox" && unread_count > 0 {
-                                        span { style: "margin-left: auto; background: var(--danger-color, #ef4444); color: white; border-radius: 10px; font-size: 0.65rem; font-weight: 800; padding: 2px 8px;", "{unread_count}" }
-                                    }
-                                    if active_view == id {
-                                        div { style: "position: absolute; left: -24px; width: 4px; height: 24px; background: #0a0e17; border-radius: 0 4px 4px 0;" }
+                                        span { style: "margin-left: auto; background: var(--danger-color, #ef4444); color: white; border-radius: 10px; font-size: 0.65rem; font-weight: 600; padding: 2px 8px;", "{unread_count}" }
                                     }
                                 }
                                 if id == "league" {

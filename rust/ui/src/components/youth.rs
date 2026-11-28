@@ -10,7 +10,8 @@ use super::{Face, MatchEvent, age_of, seed_of};
 use crate::js::iff;
 use crate::state::Game;
 
-const SELECTED: &str = "background: var(--accent-color); color: #0a0e17; font-weight: 800;";
+const SELECTED: &str =
+    "background: var(--accent-color); color: var(--plate-ink); font-weight: 600;";
 const HIGHLIGHT_TYPES: [&str; 3] = ["goal", "red-card", "injury"];
 
 /// Table rows with their positions.
@@ -75,7 +76,7 @@ fn MatchReportPanel(preview: Value, mode: Signal<String>, player_team: Value) ->
                 if events.is_empty() { p { style: "color: var(--text-secondary);", "No major moments{reel}." } }
                 for (i, event) in events.iter().cloned().enumerate() {
                     div { key: "{i}", style: "display: flex; gap: 12px; margin-bottom: 10px; font-size: 0.82rem;",
-                        span { style: "min-width: 38px; font-weight: 800; color: var(--text-secondary);", "{to_str(get(&event, \"minute\"))}'" }
+                        span { style: "min-width: 38px; font-weight: 600; color: var(--text-secondary);", "{to_str(get(&event, \"minute\"))}'" }
                         span { MatchEvent { kind: to_str(get(&event, "type")) } }
                         span { style: "color: {iff(get(&event, \"team\") == \"home\", \"var(--accent-color)\", \"var(--text-color)\")};", "{to_str(get(&event, \"text\"))}" }
                     }
@@ -228,12 +229,12 @@ pub fn YouthCompetitions() -> Element {
             ""
         };
         rsx! {
-            tr { key: "{to_str(get(&r, \"name\"))}", style: "background: {iff(user, \"rgba(6,182,212,0.08)\", \"transparent\")}; font-weight: {iff(user, \"700\", \"400\")};",
+            tr { key: "{to_str(get(&r, \"name\"))}", style: "background: {iff(user, \"rgba(242, 181, 68, 0.08)\", \"transparent\")}; font-weight: {iff(user, \"700\", \"400\")};",
                 td { "{pos}" }
                 td { style: "{name_style}", "{to_str(get(&r, \"name\"))}" }
                 td { style: "text-align: center;", "{to_str(get(&r, \"played\"))}" }
                 td { style: "text-align: center;", "{ns(gd)}" }
-                td { style: "text-align: center; font-weight: 800;", "{to_str(get(&r, \"points\"))}" }
+                td { style: "text-align: center; font-weight: 600;", "{to_str(get(&r, \"points\"))}" }
             }
         }
     };
@@ -310,7 +311,7 @@ pub fn YouthCompetitions() -> Element {
                             for cup in items(get(&youth, "cups")).iter().cloned() {
                                 {
                                     let won = truthy(get(&cup, "won"));
-                                    let status = if !truthy(get(&cup, "played")) { "Upcoming".to_string() } else if won { "WON".into() } else { format!("Out (R{})", ns(num(get(&cup, "roundsWon")) + 1.0)) };
+                                    let status = if !truthy(get(&cup, "played")) { "Upcoming".to_string() } else if won { "Won".into() } else { format!("Out (R{})", ns(num(get(&cup, "roundsWon")) + 1.0)) };
                                     rsx! {
                                         div { key: "{to_str(get(&cup, \"id\"))}", class: "control-row",
                                             span { "{to_str(get(&cup, \"name\"))} " span { style: "font-size: 0.7rem; color: var(--text-secondary);", "(week {to_str(get(&cup, \"week\"))})" } }
@@ -336,7 +337,7 @@ pub fn YouthCompetitions() -> Element {
                                                 Face { seed: seed_of(&p), age: age_of(&p), size: 24.0, title: to_str(get(&p, "name")) }
                                                 span { "{to_str(get(&p, \"name\"))} " span { style: "font-size: 0.7rem; color: var(--text-secondary);", "({or0(\"matches\")} matches, {or0(\"goals\")} goals)" } }
                                             }
-                                            strong { "{avg}" span { style: "margin-left: 8px; font-size: 0.7rem; color: var(--accent-color);", "T:{grade(\"tacticalGrade\")} M:{grade(\"mentalGrade\")}" } }
+                                            strong { "{avg}" span { style: "margin-left: 8px; font-size: 0.7rem; color: var(--paper);", "T:{grade(\"tacticalGrade\")} M:{grade(\"mentalGrade\")}" } }
                                         }
                                     }
                                 }

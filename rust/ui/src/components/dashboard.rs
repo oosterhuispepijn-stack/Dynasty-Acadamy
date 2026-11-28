@@ -56,7 +56,7 @@ pub fn Dashboard() -> Element {
     let countdown = if played {
         "OK".to_string()
     } else if days_to == 0.0 {
-        "TODAY".into()
+        "Today".into()
     } else {
         format!("{}d", jsv::number_to_string(days_to))
     };
@@ -74,7 +74,7 @@ pub fn Dashboard() -> Element {
                     span { style: "opacity: 0.5; font-size: 1.5rem; margin: 0 20px;", "vs" }
                     " {opponent}"
                 }
-                div { style: "display: flex; gap: 40px; font-size: 0.875rem; font-weight: 700;",
+                div { style: "display: flex; gap: 40px; font-size: 0.875rem; font-weight: 600;",
                     p { "{date_text}" }
                     p { "{kickoff}" }
                     p { "{to_str(jsv::path(&club, &[\"stadium\", \"name\"]))}" }
@@ -106,7 +106,7 @@ pub fn Dashboard() -> Element {
                 div { class: "card",
                     h3 { "Scout Reports" }
                     p { class: "stat-value", "{reports}" }
-                    p { style: "font-size: 0.75rem; color: var(--accent-color);", if reports > 0 { "Waiting for review" } else { "None active" } }
+                    p { style: "font-size: 0.75rem; color: var(--text-secondary);", if reports > 0 { "Waiting for review" } else { "None active" } }
                 }
             }
             div { class: "dashboard-lower-grid",
@@ -119,8 +119,8 @@ pub fn Dashboard() -> Element {
                         div { style: "width: {progress}%; height: 100%; background: {iff(all_done, \"var(--success-color)\", \"var(--accent-color)\")}; transition: width 0.3s ease;" }
                     }
                     p { style: "color: var(--text-secondary); font-size: 0.875rem; line-height: 1.5; margin: 0 0 12px;", "{to_str(get(&plan, \"summary\"))}" }
-                    p { style: "color: {iff(all_done, \"var(--success-color)\", \"var(--text-secondary)\")}; font-size: 0.78rem; font-weight: 700; margin: 0 0 20px;",
-                        if all_done { "✓ Today's tasks are complete - you can advance the day." } else { "Mandatory: complete today's tasks before you can advance the day." }
+                    p { style: "color: {iff(all_done, \"var(--success-color)\", \"var(--text-secondary)\")}; font-size: 0.78rem; font-weight: 600; margin: 0 0 20px;",
+                        if all_done { "Today's tasks are done. You can advance the day." } else { "Complete today's tasks to advance the day." }
                     }
                     for task in tasks.iter().cloned() {
                         TaskItem { key: "{to_str(get(&task, \"id\"))}", done: completed.contains(&to_str(get(&task, "id"))), task }
@@ -132,7 +132,7 @@ pub fn Dashboard() -> Element {
                         span { class: "kicker", "Academy" }
                     }
                     if prospects.is_empty() {
-                        p { style: "color: var(--text-secondary); font-style: italic;", "No prospects in academy" }
+                        p { style: "color: var(--text-secondary);", "No prospects in academy" }
                     }
                     for p in prospects.iter().cloned() {
                         div { key: "{to_str(get(&p, \"id\"))}", class: "progress-item", style: "cursor: pointer;",
@@ -142,7 +142,7 @@ pub fn Dashboard() -> Element {
                                     Face { seed: seed_of(&p), age: age_of(&p), size: 22.0, title: to_str(get(&p, "name")) }
                                     "{to_str(get(&p, \"name\"))}"
                                 }
-                                span { class: "mono", style: "color: var(--paper); font-weight: 700;", "{jsv::number_to_string(jsv::min(99.0, (num(get(&p, \"skill\")) * 1.2).floor()))}%" }
+                                span { class: "mono", style: "color: var(--paper); font-weight: 600;", "{jsv::number_to_string(jsv::min(99.0, (num(get(&p, \"skill\")) * 1.2).floor()))}%" }
                             }
                             div { class: "progress-bar",
                                 div { class: "progress-fill", style: "width: {jsv::number_to_string(jsv::min(99.0, num(get(&p, \"skill\")) * 1.2))}%;" }
@@ -170,7 +170,7 @@ fn TaskItem(task: Value, done: bool) -> Element {
                     }
                 }
                 div { style: "min-width: 0;",
-                    h4 { style: "margin: 0; font-size: 0.95rem; font-weight: 700; color: {iff(done, \"var(--paper-dim)\", \"var(--paper)\")};", "{to_str(get(&task, \"title\"))}" }
+                    h4 { style: "margin: 0; font-size: 0.95rem; font-weight: 600; color: {iff(done, \"var(--paper-dim)\", \"var(--paper)\")};", "{to_str(get(&task, \"title\"))}" }
                     p { style: "margin: 3px 0 0; font-size: 0.82rem; color: var(--paper-dim); line-height: 1.45;", "{to_str(get(&task, \"description\"))}" }
                 }
             }

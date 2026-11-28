@@ -8,16 +8,6 @@ use super::{Face, age_of, seed_of};
 use crate::data::POSITION_LABELS;
 use crate::js::iff;
 
-fn role_color(role: &str) -> &'static str {
-    match role {
-        "GK" => "#f59e0b",
-        "RB" | "CB" | "LB" | "RWB" | "LWB" => "#2dd4bf",
-        "CDM" | "CM" | "CAM" | "RM" | "LM" => "#06b6d4",
-        "RW" | "LW" | "CF" | "ST" => "#ef4444",
-        _ => "undefined",
-    }
-}
-
 #[component]
 fn PlayerToken(
     slot: Value,
@@ -35,7 +25,7 @@ fn PlayerToken(
             div { class: "formation-token", style: "{token_style}",
                 div { class: "formation-token-avatar", title: "Assign a player to this slot", onclick: move |_| on_assign.call(()),
                     style: "width: 32px; height: 32px; border-radius: 50%; margin: 0 auto; cursor: pointer; background: rgba(255,255,255,0.12); border: 2px dashed rgba(255,255,255,0.35);" }
-                span { style: "font-size: 0.55rem; color: rgba(255,255,255,0.5); font-weight: 700;", "{role}" }
+                span { style: "font-size: 0.55rem; color: rgba(255,255,255,0.5); font-weight: 600;", "{role}" }
             }
         };
     }
@@ -49,8 +39,16 @@ fn PlayerToken(
         display_position(&player),
         to_str(get(&player, "skill"))
     );
-    let bg = if fit { role_color(&role) } else { "#f97316" };
-    let border = iff(fit, "2px solid rgba(255,255,255,0.55)", "2px solid #fff");
+    let (bg, color, border) = if fit {
+        (
+            "var(--spot)",
+            "var(--plate-ink)",
+            "2px solid rgba(20,20,21,0.55)",
+        )
+    } else {
+        ("var(--ink-750)", "var(--spot)", "2px dashed var(--spot)")
+    };
+    let number = super::common::shirt_number(&player);
     let cursor = if on_name.is_some() {
         "pointer"
     } else {
@@ -60,16 +58,16 @@ fn PlayerToken(
     rsx! {
         div { class: "formation-token", style: "{token_style}",
             div { class: "formation-token-avatar", title: "{title}", onclick: move |_| on_assign.call(()),
-                style: "width: 34px; height: 34px; border-radius: 50%; margin: 0 auto; cursor: pointer; background: {bg}; display: flex; align-items: center; justify-content: center; color: #0a0e17; font-weight: 900; font-size: 0.72rem; border: {border}; box-shadow: 0 4px 10px rgba(0,0,0,0.35);",
-                "{to_str(get(&player, \"skill\"))}"
+                style: "width: 34px; height: 34px; border-radius: 50%; margin: 0 auto; cursor: pointer; background: {bg}; display: flex; align-items: center; justify-content: center; color: {color}; font-family: var(--font-figure); font-weight: 600; font-size: 1.05rem; border: {border}; box-shadow: 0 4px 10px rgba(0,0,0,0.4);",
+                "{number}"
             }
             div { class: "formation-token-name", title: "View profile",
                 onclick: move |_| if let Some(h) = on_name { h.call(clicked.clone()) },
-                style: "margin-top: 3px; font-size: 0.62rem; font-weight: 800; color: white; cursor: {cursor}; text-shadow: 0 1px 3px rgba(0,0,0,0.9); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;",
+                style: "margin-top: 3px; font-size: 0.62rem; font-weight: 600; color: white; cursor: {cursor}; text-shadow: 0 1px 3px rgba(0,0,0,0.9); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;",
                 "{short}"
             }
             if !fit {
-                div { style: "font-size: 0.55rem; color: #fdba74; font-weight: 700; text-shadow: 0 1px 3px rgba(0,0,0,0.9);", "OOP" }
+                div { style: "font-size: 0.55rem; color: var(--spot-bright); font-weight: 600; text-shadow: 0 1px 3px rgba(0,0,0,0.9);", "OOP" }
             }
         }
     }
@@ -89,15 +87,19 @@ pub fn FormationPitch(
     let slots =
         engine::formation_layouts::native::formation_slots(formation_id.as_str().unwrap_or(""));
     rsx! {
-        div { style: "position: relative; width: 100%; padding-top: 145%; border-radius: 18px; overflow: hidden; background: linear-gradient(180deg, #1f7a3f 0%, #1a6b37 100%); border: 2px solid rgba(255,255,255,0.15);",
+        div { style: "position: relative; width: 100%; padding-top: 145%; border-radius: 18px; overflow: hidden; background: #17432a; border: 1px solid var(--rule-strong);",
             div { style: "position: absolute; inset: 0;",
-                div { style: "position: absolute; inset: 0; background: repeating-linear-gradient(180deg, rgba(255,255,255,0.035) 0, rgba(255,255,255,0.035) 10%, transparent 10%, transparent 20%);" }
-                div { style: "position: absolute; left: 3%; right: 3%; top: 3%; bottom: 3%; border: 2px solid rgba(255,255,255,0.28);" }
-                div { style: "position: absolute; left: 3%; right: 3%; top: 50%; height: 2px; background: rgba(255,255,255,0.28);" }
-                div { style: "position: absolute; left: 50%; top: 50%; width: 24%; padding-top: 24%; transform: translate(-50%, -50%); border: 2px solid rgba(255,255,255,0.28); border-radius: 50%;" }
-                div { style: "position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin-left: -3px; margin-top: -3px; background: rgba(255,255,255,0.4); border-radius: 50%;" }
-                div { style: "position: absolute; left: 21%; right: 21%; top: 3%; height: 15%; border: 2px solid rgba(255,255,255,0.28); border-top: none;" }
-                div { style: "position: absolute; left: 21%; right: 21%; bottom: 3%; height: 15%; border: 2px solid rgba(255,255,255,0.28); border-bottom: none;" }
+                div { style: "position: absolute; inset: 0; background: repeating-linear-gradient(180deg, rgba(255,255,255,0.045) 0, rgba(255,255,255,0.045) 10%, transparent 10%, transparent 20%);" }
+                div { style: "position: absolute; left: 3%; right: 3%; top: 3%; bottom: 3%; border: 2px solid rgba(255,255,255,0.55);" }
+                div { style: "position: absolute; left: 3%; right: 3%; top: 50%; height: 2px; background: rgba(255,255,255,0.55);" }
+                div { style: "position: absolute; left: 50%; top: 50%; width: 24%; padding-top: 24%; transform: translate(-50%, -50%); border: 2px solid rgba(255,255,255,0.55); border-radius: 50%;" }
+                div { style: "position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin-left: -3px; margin-top: -3px; background: rgba(255,255,255,0.55); border-radius: 50%;" }
+                div { style: "position: absolute; left: 37%; right: 37%; top: 3%; height: 5.5%; border: 2px solid rgba(255,255,255,0.55); border-top: none;" }
+                div { style: "position: absolute; left: 37%; right: 37%; bottom: 3%; height: 5.5%; border: 2px solid rgba(255,255,255,0.55); border-bottom: none;" }
+                div { style: "position: absolute; left: 50%; top: 12.5%; width: 4px; height: 4px; margin-left: -2px; background: rgba(255,255,255,0.55); border-radius: 50%;" }
+                div { style: "position: absolute; left: 50%; bottom: 12.5%; width: 4px; height: 4px; margin-left: -2px; background: rgba(255,255,255,0.55); border-radius: 50%;" }
+                div { style: "position: absolute; left: 21%; right: 21%; top: 3%; height: 15%; border: 2px solid rgba(255,255,255,0.55); border-top: none;" }
+                div { style: "position: absolute; left: 21%; right: 21%; bottom: 3%; height: 15%; border: 2px solid rgba(255,255,255,0.55); border-bottom: none;" }
                 for (i, slot) in items(slots).iter().cloned().enumerate() {
                     PlayerToken { key: "{i}", slot, entry: entries.get(i).cloned().unwrap_or(Value::Undefined),
                         on_assign: move |_| on_slot_click.call(i), on_name: on_player_click }
@@ -166,7 +168,7 @@ pub fn LineupPickerModal(
                             } else {
                                 None
                             };
-                            let bg = iff(here, "rgba(6,182,212,0.15)", "rgba(255,255,255,0.03)");
+                            let bg = iff(here, "rgba(242, 181, 68, 0.15)", "rgba(255,255,255,0.03)");
                             rsx! {
                                 button { key: "{to_str(&id)}", onclick: move |_| on_select.call(id.clone()),
                                     style: "display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-radius: 12px; border: none; text-align: left; cursor: pointer; background: {bg}; color: var(--text-color);",
@@ -178,8 +180,8 @@ pub fn LineupPickerModal(
                                         }
                                     }
                                     span { style: "display: flex; align-items: center; gap: 10px; font-size: 0.7rem;",
-                                        if let Some(text) = unavailable { span { style: "color: var(--danger-color); font-weight: 700;", "{text}" } }
-                                        if here { span { style: "color: var(--accent-color); font-weight: 800;", "HERE" } }
+                                        if let Some(text) = unavailable { span { style: "color: var(--danger-color); font-weight: 600;", "{text}" } }
+                                        if here { span { style: "color: var(--accent-color); font-weight: 600;", "Here" } }
                                         if elsewhere { span { style: "color: var(--text-secondary);", "starting elsewhere" } }
                                         strong { "{to_str(get(&player, \"skill\"))} OVR" }
                                     }

@@ -148,11 +148,11 @@ fn Matchday() -> Element {
                 h3 { "Matchweek {ns(week)} — {date}" }
                 h2 { class: "hero-match-teams", "{title}" }
                 if truthy(get(&next, "roundName")) {
-                    p { style: "font-weight: 800; color: var(--accent-color); margin-top: -8px;", "{to_str(get(&next, \"roundName\"))}" }
+                    p { style: "font-weight: 600; color: var(--paper); margin-top: -8px;", "{to_str(get(&next, \"roundName\"))}" }
                 }
-                p { style: "font-weight: 700;", "{status}" }
+                p { style: "font-weight: 600;", "{status}" }
                 button { disabled: blocked,
-                    style: "padding: 12px 24px; border-radius: 14px; border: none; background: #0a0e17; color: white; font-weight: 800; cursor: {iff(blocked, \"not-allowed\", \"pointer\")}; opacity: {iff(blocked, \"0.55\", \"1\")};",
+                    style: "padding: 12px 24px; border-radius: 14px; border: none; background: var(--plate-ink); color: white; font-weight: 600; cursor: {iff(blocked, \"not-allowed\", \"pointer\")}; opacity: {iff(blocked, \"0.55\", \"1\")};",
                     onclick: move |_| {
                         if !ready {
                             return;
@@ -163,7 +163,7 @@ fn Matchday() -> Element {
                     "{label}"
                 }
                 if !message.read().is_empty() {
-                    p { style: "margin-top: 24px; font-weight: 900; font-size: 1.4rem;", "{message}" }
+                    p { style: "margin-top: 24px; font-weight: 600; font-size: 1.4rem;", "{message}" }
                 }
             }
             if truthy(&report) {
@@ -190,7 +190,7 @@ fn momentum_bar(seg: f64) -> String {
     let (color, margin) = if seg >= 0.0 {
         ("var(--accent-color)", "margin-top: auto;")
     } else {
-        ("var(--danger-color, #ef4444)", "margin-bottom: auto;")
+        ("rgba(237, 237, 237, 0.35)", "margin-bottom: auto;")
     };
     format!(
         "height: {}%; background: {color}; border-radius: 3px; align-self: stretch; {margin}",
@@ -223,7 +223,7 @@ fn Report(report: Value) -> Element {
                     if events.is_empty() { p { style: "color: var(--text-secondary);", "A quiet match - no major events." } }
                     for (i, event) in events.iter().cloned().enumerate() {
                         div { key: "{i}", style: "display: flex; gap: 12px; margin-bottom: 10px; font-size: 0.85rem;",
-                            span { style: "min-width: 38px; font-weight: 800; color: var(--text-secondary);", "{to_str(get(&event, \"minute\"))}'" }
+                            span { style: "min-width: 38px; font-weight: 600; color: var(--text-secondary);", "{to_str(get(&event, \"minute\"))}'" }
                             span { MatchEvent { kind: to_str(get(&event, "type")) } }
                             span { style: "color: {iff(get(&event, \"team\") == \"home\", \"var(--accent-color)\", \"var(--text-color)\")};", "{to_str(get(&event, \"text\"))}" }
                         }
@@ -248,7 +248,7 @@ fn Report(report: Value) -> Element {
                     span { "KO" } span { "HT" } span { "FT" }
                 }
                 if truthy(&best) {
-                    p { style: "margin-top: 20px; font-weight: 700; display: flex; align-items: center; gap: 8px; justify-content: center;",
+                    p { style: "margin-top: 20px; font-weight: 600; display: flex; align-items: center; gap: 8px; justify-content: center;",
                         Icon { name: "star", size: 15.0, style: "color: var(--tier-good);" }
                         " Man of the match: "
                         Face { seed: seed_of(&best), age: age_of(&best), size: 24.0, title: to_str(get(&best, "name")) }
@@ -262,11 +262,11 @@ fn Report(report: Value) -> Element {
 
 fn fitness_color(pct: f64) -> &'static str {
     if pct >= 75.0 {
-        "#4ade80"
+        "var(--up)"
     } else if pct >= 55.0 {
-        "#fbbf24"
+        "var(--warn)"
     } else {
-        "#ef4444"
+        "var(--down)"
     }
 }
 
@@ -279,7 +279,7 @@ fn FitnessPill(value: Value) -> Element {
             span { style: "position: relative; width: 30px; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.15);",
                 span { style: "position: absolute; left: 0; top: 0; bottom: 0; width: {ns(pct)}%; border-radius: 3px; background: {color};" }
             }
-            span { style: "font-size: 0.66rem; font-weight: 800; color: {color}; min-width: 22px; text-align: right;", "{ns(pct)}%" }
+            span { style: "font-size: 0.66rem; font-weight: 600; color: {color}; min-width: 22px; text-align: right;", "{ns(pct)}%" }
         }
     }
 }
@@ -438,9 +438,9 @@ fn LiveMatch() -> Element {
             div { class: "card", style: "display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;",
                 h3 { style: "margin: 0; flex: 1;", "{to_str(path(&state, &[\"home\", \"name\"]))}" }
                 div { style: "text-align: center;",
-                    div { style: "font-size: 2rem; font-weight: 900;", "{stat(\"home\", \"goals\")} - {stat(\"away\", \"goals\")}" }
-                    div { style: "font-weight: 800; color: {iff(finished, \"var(--accent-color)\", \"var(--text-secondary)\")};",
-                        if finished { "FULL TIME" } else if kicked_off { "{ns(minute)}'" } else { "KICK-OFF" }
+                    div { style: "font-size: 2rem; font-weight: 600;", "{stat(\"home\", \"goals\")} - {stat(\"away\", \"goals\")}" }
+                    div { style: "font-weight: 600; color: {iff(finished, \"var(--accent-color)\", \"var(--text-secondary)\")};",
+                        if finished { "Full time" } else if kicked_off { "{ns(minute)}'" } else { "Kick-off" }
                     }
                 }
                 h3 { style: "margin: 0; flex: 1; text-align: right;", "{to_str(path(&state, &[\"away\", \"name\"]))}" }
@@ -458,14 +458,14 @@ fn LiveMatch() -> Element {
             }
             div { style: "display: grid; grid-template-columns: 1.6fr 1fr; gap: 20px; align-items: start;",
                 div {
-                    div { style: "position: relative; width: 100%; padding-top: 58%; border-radius: 16px; overflow: hidden; background: linear-gradient(90deg, #1f7a3f 0%, #1a6b37 50%, #1f7a3f 100%); border: 2px solid rgba(255,255,255,0.15);",
+                    div { style: "position: relative; width: 100%; padding-top: 58%; border-radius: 16px; overflow: hidden; background: #17432a; border: 1px solid var(--rule-strong);",
                         div { style: "position: absolute; inset: 0;",
-                            div { style: "position: absolute; inset: 0; background: repeating-linear-gradient(90deg, rgba(255,255,255,0.035) 0, rgba(255,255,255,0.035) 10%, transparent 10%, transparent 20%);" }
-                            div { style: "position: absolute; left: 2%; right: 2%; top: 4%; bottom: 4%; border: 2px solid rgba(255,255,255,0.28);" }
-                            div { style: "position: absolute; left: 50%; top: 4%; bottom: 4%; width: 2px; background: rgba(255,255,255,0.28);" }
-                            div { style: "position: absolute; left: 50%; top: 50%; width: 13%; padding-top: 13%; transform: translate(-50%, -50%); border: 2px solid rgba(255,255,255,0.28); border-radius: 50%;" }
-                            div { style: "position: absolute; left: 2%; top: 28%; bottom: 28%; width: 11%; border: 2px solid rgba(255,255,255,0.28); border-left: none;" }
-                            div { style: "position: absolute; right: 2%; top: 28%; bottom: 28%; width: 11%; border: 2px solid rgba(255,255,255,0.28); border-right: none;" }
+                            div { style: "position: absolute; inset: 0; background: repeating-linear-gradient(90deg, rgba(255,255,255,0.045) 0, rgba(255,255,255,0.045) 10%, transparent 10%, transparent 20%);" }
+                            div { style: "position: absolute; left: 2%; right: 2%; top: 4%; bottom: 4%; border: 2px solid rgba(255,255,255,0.55);" }
+                            div { style: "position: absolute; left: 50%; top: 4%; bottom: 4%; width: 2px; background: rgba(255,255,255,0.55);" }
+                            div { style: "position: absolute; left: 50%; top: 50%; width: 13%; padding-top: 13%; transform: translate(-50%, -50%); border: 2px solid rgba(255,255,255,0.55); border-radius: 50%;" }
+                            div { style: "position: absolute; left: 2%; top: 28%; bottom: 28%; width: 11%; border: 2px solid rgba(255,255,255,0.55); border-left: none;" }
+                            div { style: "position: absolute; right: 2%; top: 28%; bottom: 28%; width: 11%; border: 2px solid rgba(255,255,255,0.55); border-right: none;" }
                             for key in ["home", "away"] {
                                 for slot in items(path(&state, &[key, "eleven"])).iter().cloned() {
                                     {
@@ -476,12 +476,15 @@ fn LiveMatch() -> Element {
                                         let name = to_str(path(&slot, &["player", "name"]));
                                         let short = name.split(' ').next_back().unwrap_or("").to_string();
                                         let hint = if mine { " — click to substitute" } else { "" };
+                                        let number = super::common::shirt_number(get(&slot, "player"));
+                                        let kit = if mine { "var(--spot)" } else { "#e9e6dc" };
+                                        let ring = if chosen { "0 0 0 2px #fff" } else { "0 2px 5px rgba(0,0,0,0.5)" };
                                         rsx! {
                                             div { key: "{to_str(&id)}", title: "{name} ({to_str(path(&slot, &[\"player\", \"skill\"]))} OVR){hint}",
                                                 onclick: move |_| if mine { pick_out(id.clone()) },
                                                 style: "position: absolute; left: {x}%; top: {y}%; transform: translate(-50%, -50%); text-align: center; cursor: {iff(mine, \"pointer\", \"default\")}; z-index: 2; transition: left 0.4s, top 0.4s;",
-                                                div { style: "width: 18px; height: 18px; border-radius: 50%; margin: 0 auto; background: {iff(mine, \"var(--accent-color)\", \"#ef4444\")}; border: {iff(chosen, \"2px solid #fff\", \"2px solid rgba(0,0,0,0.4)\")}; box-shadow: {iff(chosen, \"0 0 8px #fff\", \"0 2px 5px rgba(0,0,0,0.5)\")};" }
-                                                span { style: "font-size: 0.55rem; font-weight: 800; color: white; text-shadow: 0 1px 3px rgba(0,0,0,0.9); white-space: nowrap;", "{short}" }
+                                                div { style: "width: 22px; height: 22px; border-radius: 50%; margin: 0 auto; background: {kit}; color: var(--plate-ink); display: flex; align-items: center; justify-content: center; font-family: var(--font-figure); font-weight: 600; font-size: 0.8rem; box-shadow: {ring};", "{number}" }
+                                                span { style: "font-size: 0.55rem; font-weight: 600; color: white; text-shadow: 0 1px 3px rgba(0,0,0,0.9); white-space: nowrap;", "{short}" }
                                             }
                                         }
                                     }
@@ -506,7 +509,7 @@ fn LiveMatch() -> Element {
                         }
                         div { style: "margin-top: 8px;",
                             div { style: "font-size: 0.72rem; color: var(--text-secondary); text-align: center; margin-bottom: 4px;", "Momentum" }
-                            div { style: "position: relative; height: 8px; border-radius: 4px; background: #ef4444; overflow: hidden;",
+                            div { style: "position: relative; height: 8px; border-radius: 4px; background: rgba(237,237,237,0.3); overflow: hidden;",
                                 div { style: "position: absolute; left: 0; top: 0; bottom: 0; width: {ns(momentum_pct)}%; background: var(--accent-color); transition: width 0.4s ease;" }
                                 div { style: "position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,0.5);" }
                             }
@@ -540,7 +543,7 @@ fn LiveMatch() -> Element {
                             for (id, preset) in MATCH_PRESETS.as_object().into_iter().flat_map(|o| o.iter()).map(|(k, v)| (k.to_string(), v.clone())) {
                                 {
                                     let active = get(&side, "preset") == id.as_str();
-                                    let style = if active { "border: 2px solid var(--accent-color); font-weight: 900;" } else { "" };
+                                    let style = if active { "border: 2px solid var(--accent-color); font-weight: 600;" } else { "" };
                                     rsx! {
                                         button { key: "{id}", class: "topbar-button", style: "{style}",
                                             onclick: move |_| g.live_match.with_mut(|l| if let Some(l) = l.as_mut() { l.engine.apply_preset(side_key, &Value::from(id.clone())); }),
@@ -576,7 +579,7 @@ fn LiveMatch() -> Element {
                                     span { style: "font-size: 0.7rem; color: var(--text-secondary); min-width: 64px;", "{label}" }
                                     input { r#type: "range", min: "0", max: "100", step: "5", style: "flex: 1;", value: "{to_str(path(&side, &[\"tactics\", field]))}",
                                         oninput: move |e| g.live_match.with_mut(|l| if let Some(l) = l.as_mut() { l.engine.set_tactic(side_key, &Value::from(field), &jsv::number(num(&Value::from(e.value())))); }) }
-                                    span { style: "font-size: 0.7rem; font-weight: 800; min-width: 26px; text-align: right;", "{to_str(path(&side, &[\"tactics\", field]))}" }
+                                    span { style: "font-size: 0.7rem; font-weight: 600; min-width: 26px; text-align: right;", "{to_str(path(&side, &[\"tactics\", field]))}" }
                                 }
                             }
                         }
@@ -586,7 +589,7 @@ fn LiveMatch() -> Element {
                         p { style: "font-size: 0.72rem; color: var(--text-secondary); margin: 0 0 10px;",
                             if truthy(&selected) { "Coming off: {coming_off.clone().unwrap_or_else(|| \"—\".into())}. Now pick from the bench." } else { "Click a player on the pitch (or below), then a bench player." }
                         }
-                        if !notice.read().is_empty() { p { style: "font-size: 0.75rem; color: #fdba74; font-weight: 700;", "{notice}" } }
+                        if !notice.read().is_empty() { p { style: "font-size: 0.75rem; color: #fdba74; font-weight: 600;", "{notice}" } }
                         div { style: "max-height: 150px; overflow-y: auto; margin-bottom: 10px;",
                             for slot in items(get(&side, "eleven")).iter().cloned() {
                                 {
@@ -595,7 +598,7 @@ fn LiveMatch() -> Element {
                                     let entered = num(get(&slot, "enteredMinute"));
                                     let on = if entered > 0.0 { format!(" (on {}')", ns(entered)) } else { String::new() };
                                     let fitness = jsv::nn_v(get(&slot, "matchFitness"), get(&player, "fitness")).clone();
-                                    let bg = iff(same(&selected, &id), "rgba(6,182,212,0.18)", "transparent");
+                                    let bg = iff(same(&selected, &id), "rgba(242, 181, 68, 0.18)", "transparent");
                                     rsx! {
                                         div { key: "{to_str(&id)}", onclick: move |_| pick_out(id.clone()),
                                             style: "display: flex; justify-content: space-between; padding: 3px 6px; font-size: 0.76rem; cursor: pointer; border-radius: 6px; background: {bg};",
@@ -650,7 +653,7 @@ fn LiveMatch() -> Element {
                             if events.is_empty() { p { style: "font-size: 0.78rem; color: var(--text-secondary);", if kicked_off { "A quiet spell…" } else { "The teams are in the tunnel." } } }
                             for (i, event) in events.iter().cloned().enumerate() {
                                 div { key: "{to_str(get(&event, \"minute\"))}-{i}", style: "display: flex; gap: 8px; margin-bottom: 8px; font-size: 0.78rem;",
-                                    span { style: "min-width: 30px; font-weight: 800; color: var(--text-secondary);", "{to_str(get(&event, \"minute\"))}'" }
+                                    span { style: "min-width: 30px; font-weight: 600; color: var(--text-secondary);", "{to_str(get(&event, \"minute\"))}'" }
                                     span { MatchEvent { kind: to_str(get(&event, "type")) } }
                                     span { style: "color: {iff(get(&event, \"team\") == side_key, \"var(--accent-color)\", \"var(--text-color)\")};", "{to_str(get(&event, \"text\"))}" }
                                 }

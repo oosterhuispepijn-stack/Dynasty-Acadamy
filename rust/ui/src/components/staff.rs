@@ -61,13 +61,13 @@ fn personality_risk(staff: &Value) -> &'static str {
 #[component]
 fn TraitList(title: String, traits: Value, positive: bool) -> Element {
     let (bg, color) = if positive {
-        ("rgba(16,185,129,0.12)", "var(--success-color)")
+        ("var(--up-wash)", "var(--success-color)")
     } else {
-        ("rgba(239,68,68,0.12)", "var(--danger-color)")
+        ("var(--down-wash)", "var(--danger-color)")
     };
     rsx! {
         div {
-            p { style: "margin: 0 0 6px; font-size: 0.68rem; color: var(--text-secondary); text-transform: uppercase; font-weight: 800;", "{title}" }
+            p { style: "margin: 0 0 6px; font-size: 0.68rem; color: var(--text-secondary); font-weight: 600;", "{title}" }
             div { style: "display: flex; flex-wrap: wrap; gap: 6px;",
                 if items(&traits).is_empty() {
                     span { style: "color: var(--text-secondary); font-size: 0.72rem;", "None known" }
@@ -140,7 +140,7 @@ fn StaffCard(staff: Value, action: Option<&'static str>, #[props(default)] muted
                 }
                 div { style: "text-align: right;",
                     p { class: "stat-value", style: "margin: 0; font-size: 1.6rem;", "{ns(rating)}" }
-                    p { style: "margin: 0; color: var(--accent-color); font-size: 0.68rem; font-weight: 900; text-transform: uppercase;", "{rating_band(rating)}" }
+                    p { style: "margin: 0; color: var(--paper); font-size: 0.68rem; font-weight: 600;", "{rating_band(rating)}" }
                 }
             }
             div { style: "display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px;",
@@ -168,7 +168,7 @@ fn StaffCard(staff: Value, action: Option<&'static str>, #[props(default)] muted
                     ("Fit", verdict.to_string(), fit_color),
                 ] {
                     div {
-                        p { style: "margin: 0; color: var(--text-secondary); font-size: 0.62rem; text-transform: uppercase; font-weight: 800;", "{label}" }
+                        p { style: "margin: 0; color: var(--text-secondary); font-size: 0.62rem; font-weight: 600;", "{label}" }
                         strong { style: "font-size: 0.78rem; color: {color};", "{value}" }
                     }
                 }

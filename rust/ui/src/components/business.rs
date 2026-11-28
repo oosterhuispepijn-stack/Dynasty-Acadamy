@@ -10,7 +10,8 @@ use super::{Face, age_of, seed_of};
 use crate::js::{self, iff};
 use crate::state::Game;
 
-const SELECTED: &str = "background: var(--accent-color); color: #0a0e17; font-weight: 800;";
+const SELECTED: &str =
+    "background: var(--accent-color); color: var(--plate-ink); font-weight: 600;";
 
 #[component]
 pub fn Transfers() -> Element {
@@ -62,17 +63,17 @@ pub fn Transfers() -> Element {
                     }
                 }
             }
-            if !message.is_empty() { p { style: "color: var(--accent-color); font-weight: 700; margin-bottom: 16px;", "{message}" } }
+            if !message.is_empty() { p { style: "color: var(--paper); font-weight: 600; margin-bottom: 16px;", "{message}" } }
             if truthy(&agent) {
                 {
                     let player = get(&agent, "player").clone();
                     let price = num(get(&agent, "askingPrice"));
                     let open = player.clone();
                     rsx! {
-                        div { class: "card", style: "margin-bottom: 24px; border-color: var(--accent-color);",
+                        div { class: "card", style: "margin-bottom: 24px; border-color: var(--rule-strong);",
                             h3 { "Agent Proposal" }
                             p { style: "color: var(--text-secondary);", "{to_str(get(&agent, \"message\"))}" }
-                            p { style: "font-weight: 700; cursor: pointer;", onclick: move |_| g.selected_player.set(open.clone()),
+                            p { style: "font-weight: 600; cursor: pointer;", onclick: move |_| g.selected_player.set(open.clone()),
                                 "{to_str(get(&player, \"name\"))} — {display_position(&player)}, {to_str(get(&player, \"age\"))}, {to_str(get(&player, \"skill\"))} OVR → {to_str(get(&player, \"potential\"))} POT — asking {js::money(price)}"
                             }
                             div { style: "display: flex; gap: 12px;",
@@ -139,7 +140,7 @@ pub fn Transfers() -> Element {
                                     td { "{to_str(get(&p, \"skill\"))}" }
                                     td { "{js::money(engine::player::native::market_value(&p))}" }
                                     td {
-                                        if is_listed { span { style: "color: var(--accent-color); font-weight: 700; font-size: 0.75rem;", "LISTED" } } else { span { style: "font-size: 0.75rem; color: var(--text-secondary);", "—" } }
+                                        if is_listed { span { style: "color: var(--paper); font-weight: 600; font-size: 0.75rem;", "Listed" } } else { span { style: "font-size: 0.75rem; color: var(--text-secondary);", "—" } }
                                     }
                                     td { onclick: move |e| e.stop_propagation(),
                                         button { class: "table-action", onclick: move |_| g.toggle_transfer_list(&id1), if is_listed { "Unlist" } else { "List" } }
@@ -160,7 +161,7 @@ pub fn Transfers() -> Element {
                     for c in clauses.iter() {
                         div { key: "{to_str(get(c, \"id\"))}", class: "control-row",
                             span { strong { "{to_str(get(c, \"playerName\"))}" } " → {to_str(get(c, \"buyer\"))} " small { style: "color: var(--text-secondary);", "(sold S{to_str(get(c, \"season\"))} for {js::money(num(get(c, \"originalFee\")))})" } }
-                            strong { style: "color: var(--accent-color);", "{to_str(get(c, \"sellOnPct\"))}% sell-on" }
+                            strong { style: "color: var(--paper);", "{to_str(get(c, \"sellOnPct\"))}% sell-on" }
                         }
                     }
                 }
@@ -176,7 +177,7 @@ pub fn Transfers() -> Element {
                                     Face { seed: seed_of(&p), age: age_of(&p), size: 26.0, title: to_str(get(&p, "name")) }
                                     span { "{to_str(get(&p, \"name\"))} — on loan at " strong { "{to_str(get(&p, \"loanedTo\"))}" } " (returns at season end, +40% development)" }
                                 }
-                                span { style: "font-size: 0.75rem; color: var(--success-color); font-weight: 700;", "DEVELOPING" }
+                                span { style: "font-size: 0.75rem; color: var(--success-color); font-weight: 600;", "Developing" }
                             }
                         }
                     }
@@ -210,7 +211,7 @@ fn Row(label: String, value: Value, #[props(default)] negative: bool) -> Element
     rsx! {
         div { style: "display: flex; justify-content: space-between; margin-bottom: 12px;",
             span { style: "color: var(--text-secondary);", "{label}" }
-            span { style: "font-weight: 700; color: {color};", "{sign}{js::money(num(&value))}" }
+            span { style: "font-weight: 600; color: {color};", "{sign}{js::money(num(&value))}" }
         }
     }
 }
@@ -245,14 +246,14 @@ fn FinanceChart(income: Value, expenses: Value) -> Element {
             h3 { style: "margin-bottom: 16px;", "Weekly Cashflow Breakdown" }
             div { style: "display: flex; align-items: flex-end; justify-content: space-around; height: 120px; padding: 12px;",
                 div { style: "display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; width: 100px;",
-                    span { style: "font-size: 0.78rem; font-weight: 800; color: var(--success-color); margin-bottom: 4px;", "+{js::money(total_income)}" }
+                    span { style: "font-size: 0.78rem; font-weight: 600; color: var(--success-color); margin-bottom: 4px;", "+{js::money(total_income)}" }
                     div { style: "width: 100%; height: {ns(inc)}%; background: var(--success-color); border-radius: 6px 6px 0 0;" }
-                    span { style: "font-size: 0.7rem; color: var(--text-secondary); margin-top: 6px; font-weight: 700;", "INCOME" }
+                    span { style: "font-size: 0.7rem; color: var(--text-secondary); margin-top: 6px; font-weight: 600;", "Income" }
                 }
                 div { style: "display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; width: 100px;",
-                    span { style: "font-size: 0.78rem; font-weight: 800; color: var(--danger-color); margin-bottom: 4px;", "-{js::money(total_expenses)}" }
+                    span { style: "font-size: 0.78rem; font-weight: 600; color: var(--danger-color); margin-bottom: 4px;", "-{js::money(total_expenses)}" }
                     div { style: "width: 100%; height: {ns(exp)}%; background: var(--danger-color); border-radius: 6px 6px 0 0;" }
-                    span { style: "font-size: 0.7rem; color: var(--text-secondary); margin-top: 6px; font-weight: 700;", "EXPENSES" }
+                    span { style: "font-size: 0.7rem; color: var(--text-secondary); margin-top: 6px; font-weight: 600;", "Expenses" }
                 }
             }
         }
@@ -359,7 +360,7 @@ pub fn Finances() -> Element {
                         "{to_str(path(&club, &[\"stadium\", \"name\"]))}: " strong { style: "color: var(--text-color);", "{js::loc(capacity)}" } " seats."
                     }
                     if truthy(&upgrade) {
-                        p { style: "color: var(--accent-color); font-weight: 700;", "+{js::loc(num(get(&upgrade, \"seats\")))} seats — {to_str(get(&upgrade, \"weeksLeft\"))} week(s) left" }
+                        p { style: "color: var(--paper); font-weight: 600;", "+{js::loc(num(get(&upgrade, \"seats\")))} seats — {to_str(get(&upgrade, \"weeksLeft\"))} week(s) left" }
                     } else {
                         button { class: "table-action", disabled: balance < cost, onclick: move |_| g.expand_stadium(), "Add {js::loc(seats)} seats — {js::money(cost)} (8 weeks)" }
                     }

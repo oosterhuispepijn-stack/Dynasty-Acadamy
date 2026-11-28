@@ -77,11 +77,11 @@ fn ScoutMissions() -> Element {
                     }
                     div { style: "font-size: 0.78rem; color: var(--text-secondary);",
                         "Expected report:" br {}
-                        strong { style: "color: var(--accent-color);", "~{ns(count)} prospect{iff(count == 1.0, \"\", \"s\")} · {quality}" }
+                        strong { style: "color: var(--paper);", "~{ns(count)} prospect{iff(count == 1.0, \"\", \"s\")} · {quality}" }
                     }
                 }
                 div {
-                    p { style: "margin: 0 0 6px; font-size: 0.72rem; color: var(--text-secondary); text-transform: uppercase; font-weight: 800;",
+                    p { style: "margin: 0 0 6px; font-size: 0.72rem; color: var(--text-secondary); font-weight: 600;",
                         "Position brief "
                         if chosen.is_empty() { span { style: "font-weight: 400; text-transform: none;", "(none selected = scout any position)" } }
                     }
@@ -91,7 +91,7 @@ fn ScoutMissions() -> Element {
                                 let on = chosen.iter().any(|p| p == pos);
                                 rsx! {
                                     button { key: "{pos}", r#type: "button", class: "stat-badge",
-                                        style: "cursor: pointer; font-size: 0.7rem; padding: 4px 10px; background: {iff(on, \"var(--accent-color)\", \"rgba(255,255,255,0.05)\")}; color: {iff(on, \"#0a0e17\", \"var(--text-secondary)\")}; font-weight: {iff(on, \"800\", \"600\")};",
+                                        style: "cursor: pointer; font-size: 0.7rem; padding: 4px 10px; background: {iff(on, \"var(--accent-color)\", \"rgba(255,255,255,0.05)\")}; color: {iff(on, \"var(--plate-ink)\", \"var(--text-secondary)\")}; font-weight: {iff(on, \"600\", \"600\")};",
                                         onclick: move |_| brief.with_mut(|b| if let Some(i) = b.iter().position(|p| p == pos) { b.remove(i); } else { b.push(pos.to_string()); }),
                                         "{pos}"
                                     }
@@ -109,12 +109,12 @@ fn ScoutMissions() -> Element {
                         },
                         if amount > balance { "Not enough funds" } else { "Send Scouts ({js::money(amount)})" }
                     }
-                    if !message.is_empty() { span { style: "color: var(--accent-color); font-weight: 700; font-size: 0.85rem;", "{message}" } }
+                    if !message.is_empty() { span { style: "color: var(--paper); font-weight: 600; font-size: 0.85rem;", "{message}" } }
                 }
             }
             if !items(&missions).is_empty() {
                 div { class: "card",
-                    p { style: "margin: 0 0 10px; font-size: 0.72rem; color: var(--text-secondary); text-transform: uppercase; font-weight: 800;", "Active missions" }
+                    p { style: "margin: 0 0 10px; font-size: 0.72rem; color: var(--text-secondary); font-weight: 600;", "Active missions" }
                     for m in items(&missions).iter().cloned() {
                         {
                             let positions = items(get(&m, "positions"));
@@ -127,7 +127,7 @@ fn ScoutMissions() -> Element {
                                         " · {js::money(num(get(&m, \"budget\")))}"
                                         span { style: "color: var(--text-secondary); font-size: 0.75rem; margin-left: 8px;", "{brief_text}" }
                                     }
-                                    strong { style: "color: var(--accent-color); font-size: 0.8rem;", "{to_str(get(&m, \"weeksRemaining\"))} week{iff(weeks == 1.0, \"\", \"s\")} to report" }
+                                    strong { style: "color: var(--paper); font-size: 0.8rem;", "{to_str(get(&m, \"weeksRemaining\"))} week{iff(weeks == 1.0, \"\", \"s\")} to report" }
                                 }
                             }
                         }
@@ -185,7 +185,7 @@ pub fn Scouting() -> Element {
                                         td { "{scouted(get(&player, \"scoutGrade\"), a)}" }
                                         td { "{scouted(get(&player, \"potential\"), a)}" }
                                         td { "{usd(num(get(&player, \"askingPrice\")))}" }
-                                        td { span { style: "color: {accuracy_color(a)}; font-weight: 700; font-size: 0.75rem;", "{engine::scouting::native::accuracy_tier(a)} ({ns(a)}%)" } }
+                                        td { span { style: "color: {accuracy_color(a)}; font-weight: 600; font-size: 0.75rem;", "{engine::scouting::native::accuracy_tier(a)} ({ns(a)}%)" } }
                                         td { onclick: move |e| e.stop_propagation(),
                                             div { style: "display: flex; gap: 6px;",
                                                 button { class: "table-action", disabled: listed, onclick: move |_| g.add_scout_target(&id1), if listed { "Shortlisted" } else { "Shortlist" } }
@@ -277,7 +277,7 @@ fn ShortlistRow(player: Value, balance: f64, window_open: bool, level: f64) -> E
             td { "{scouted(get(&player, \"skill\"), a)}" }
             td { "{scouted(get(&player, \"potential\"), a)}" }
             td { "{js::money(asking)}" }
-            td { span { style: "color: {accuracy_color(a)}; font-weight: 700; font-size: 0.75rem;", "{engine::scouting::native::accuracy_tier(a)} ({ns(a)}%)" } }
+            td { span { style: "color: {accuracy_color(a)}; font-weight: 600; font-size: 0.75rem;", "{engine::scouting::native::accuracy_tier(a)} ({ns(a)}%)" } }
             td { onclick: move |e| e.stop_propagation(),
                 div { style: "display: flex; gap: 8px; align-items: center;",
                     input { class: "text-input", style: "width: 110px; padding: 6px 10px;", r#type: "number", value: "{ns(current)}", oninput: move |e| bid.set(number_or_nan(&e.value())) }

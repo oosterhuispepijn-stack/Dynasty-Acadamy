@@ -14,6 +14,6 @@ rm -rf dist && mkdir -p dist
 wasm-bindgen --target web --no-typescript --out-dir dist \
   "target/wasm32-unknown-unknown/$PROFILE/dynasty-ui.wasm"
 cp index.html dist/
-cp "$ROOT/src/index.css" "$ROOT/src/App.css" dist/
+cp style/index.css style/App.css dist/
 cp "$ROOT/public/"* dist/
 echo "built $HERE/dist ($(du -h dist/dynasty-ui_bg.wasm | cut -f1) wasm)"

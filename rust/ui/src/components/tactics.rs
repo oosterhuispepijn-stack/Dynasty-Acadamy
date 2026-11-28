@@ -31,7 +31,8 @@ fn strength_band(strength: f64) -> &'static str {
     }
 }
 
-const SELECTED: &str = "background: var(--accent-color); color: #0a0e17; font-weight: 800;";
+const SELECTED: &str =
+    "background: var(--accent-color); color: var(--plate-ink); font-weight: 600;";
 
 #[component]
 pub fn Tactics() -> Element {
@@ -154,7 +155,7 @@ pub fn Tactics() -> Element {
         div {
             h2 { "Tactics" }
             if truthy(&opponent) {
-                div { class: "card", style: "margin-bottom: 24px; border-color: var(--accent-color);",
+                div { class: "card", style: "margin-bottom: 24px; border-color: var(--rule-strong);",
                     h3 { style: "margin-bottom: 4px;", "Opponent Analysis — {to_str(get(&opponent, \"name\"))}" }
                     p { style: "color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 16px;", "Your upcoming fixture. Use this to pick a formation and style before Saturday." }
                     div { style: "display: flex; gap: 32px; flex-wrap: wrap;",
@@ -165,8 +166,8 @@ pub fn Tactics() -> Element {
                             ("Reputation", to_str(get(&opponent, "prestige"))),
                         ] {
                             div {
-                                p { style: "color: var(--text-secondary); font-size: 0.7rem; text-transform: uppercase; margin: 0;", "{label}" }
-                                p { style: "font-weight: 800; font-size: 1.1rem; margin: 4px 0 0;", "{value}" }
+                                p { style: "color: var(--text-secondary); font-size: 0.7rem; margin: 0;", "{label}" }
+                                p { style: "font-weight: 600; font-size: 1.1rem; margin: 4px 0 0;", "{value}" }
                             }
                         }
                     }
@@ -264,7 +265,7 @@ pub fn Tactics() -> Element {
                                     let active = strands.contains(&id);
                                     let primary = id == dna_type;
                                     let style = if active {
-                                        format!("background: {}; color: {}; font-weight: 800;", if primary { "var(--accent-color)" } else { "rgba(45, 212, 191, 0.18)" }, if primary { "#0a0e17" } else { "var(--secondary-color)" })
+                                        format!("background: {}; color: {}; font-weight: 600;", if primary { "var(--accent-color)" } else { "rgba(237, 237, 237, 0.18)" }, if primary { "var(--plate-ink)" } else { "var(--secondary-color)" })
                                     } else {
                                         String::new()
                                     };

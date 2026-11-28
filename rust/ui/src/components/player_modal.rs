@@ -12,7 +12,7 @@ use crate::state::Game;
 
 #[component]
 fn SectionLabel(children: Element) -> Element {
-    rsx! { h3 { style: "font-size: 0.65rem; font-weight: 800; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px; margin: 0 0 6px;", {children} } }
+    rsx! { h3 { style: "font-size: 0.65rem; font-weight: 600; color: var(--text-secondary); margin: 0 0 6px;", {children} } }
 }
 
 /// `AttrRow`: a label and a 1-20 score (or a masked display).
@@ -25,7 +25,7 @@ fn AttrRow(label: String, score: f64, display: Option<String>) -> Element {
     rsx! {
         div { style: "display: flex; justify-content: space-between; align-items: center; padding: 2px 0; font-size: 0.76rem;",
             span { style: "color: var(--text-secondary);", "{label}" }
-            span { style: "font-weight: 800; color: {color}; min-width: 18px; text-align: right;", "{shown}" }
+            span { style: "font-weight: 600; color: {color}; min-width: 18px; text-align: right;", "{shown}" }
         }
     }
 }
@@ -34,8 +34,8 @@ fn AttrRow(label: String, score: f64, display: Option<String>) -> Element {
 fn KeyFact(label: String, value: String, #[props(default)] accent: bool) -> Element {
     rsx! {
         div { style: "text-align: center; padding: 6px 4px; background: rgba(255,255,255,0.02); border-radius: 10px;",
-            p { style: "font-size: 0.95rem; font-weight: 800; margin: 0; color: {iff(accent, \"var(--accent-color)\", \"var(--text-color)\")};", "{value}" }
-            p { style: "font-size: 0.58rem; color: var(--text-secondary); margin: 0; text-transform: uppercase; letter-spacing: 0.5px;", "{label}" }
+            p { style: "font-size: 0.95rem; font-weight: 600; margin: 0; color: {iff(accent, \"var(--accent-color)\", \"var(--text-color)\")};", "{value}" }
+            p { style: "font-size: 0.58rem; color: var(--text-secondary); margin: 0;", "{label}" }
         }
     }
 }
@@ -45,8 +45,8 @@ fn RatingDial(label: String, display: String, #[props(default)] accent: bool) ->
     let bg = iff(accent, "var(--accent-gradient)", "rgba(255,255,255,0.05)");
     rsx! {
         div { style: "width: 64px; height: 64px; border-radius: 16px; background: {bg}; display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0;",
-            span { style: "font-size: 1.3rem; font-weight: 900; color: {iff(accent, \"#0a0e17\", \"var(--text-color)\")}; line-height: 1;", "{display}" }
-            span { style: "font-size: 0.55rem; font-weight: 700; color: {iff(accent, \"#0a0e17\", \"var(--text-secondary)\")}; text-transform: uppercase; margin-top: 2px;", "{label}" }
+            span { style: "font-size: 1.3rem; font-weight: 600; color: {iff(accent, \"var(--plate-ink)\", \"var(--text-color)\")}; line-height: 1;", "{display}" }
+            span { style: "font-size: 0.55rem; font-weight: 600; color: {iff(accent, \"var(--plate-ink)\", \"var(--text-secondary)\")}; margin-top: 2px;", "{label}" }
         }
     }
 }
@@ -92,7 +92,7 @@ fn AttributeRadar(attributes: Value) -> Element {
             SectionLabel { "Hex Radar" }
             svg { width: "130", height: "130", view_box: "0 0 130 130", style: "overflow: visible;",
                 polygon { points: "{outer}", fill: "none", stroke: "rgba(255,255,255,0.15)", stroke_width: "1" }
-                polygon { points: "{points}", fill: "rgba(6, 182, 212, 0.25)", stroke: "var(--accent-color)", stroke_width: "2" }
+                polygon { points: "{points}", fill: "rgba(242, 181, 68, 0.25)", stroke: "var(--accent-color)", stroke_width: "2" }
                 for (i, label) in labels.iter().enumerate() {
                     {
                         let angle = std::f64::consts::PI / 3.0 * i as f64 - std::f64::consts::PI / 2.0;
@@ -208,13 +208,16 @@ pub fn PlayerModal() -> Element {
         Some(format!("{}-{}", ns(twenty(low)), ns(twenty(high))))
     };
     let tier = if masked {
-        format!("SCOUTING {}/3", ns(scout_level))
+        format!("Scouting {}/3", ns(scout_level))
     } else {
-        engine::player::native::potential_tier(&player).to_uppercase()
+        engine::player::native::potential_tier(&player).to_string()
     };
     let archetype = get(&player, "archetype");
     let archetype_name = if !masked && truthy(archetype) {
-        Some(to_str(path(&STORY_ARCHETYPES, &[&to_str(archetype), "name"])).to_uppercase())
+        Some(to_str(path(
+            &STORY_ARCHETYPES,
+            &[&to_str(archetype), "name"],
+        )))
     } else {
         None
     };
@@ -317,15 +320,16 @@ pub fn PlayerModal() -> Element {
             div { class: "modal-content player-modal-content", onclick: move |e| e.stop_propagation(),
                 div { style: "display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 14px;",
                     div { style: "display: flex; align-items: center; gap: 16px; min-width: 0;",
+                        span { class: "shirt-number large", "{super::common::shirt_number(&player)}" }
                         Face { seed: seed_of(&player), age: age_of(&player), size: 56.0, title: to_str(get(&player, "name")) }
                         div { style: "min-width: 0;",
-                            h2 { style: "margin: 0; font-size: 1.6rem; letter-spacing: -0.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;", "{to_str(get(&player, \"name\"))}" }
+                            h2 { style: "margin: 0; font-size: 1.6rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;", "{to_str(get(&player, \"name\"))}" }
                             div { style: "display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap;",
-                                span { class: "stat-badge", style: "padding: 2px 8px; font-size: 0.65rem; background: rgba(6,182,212,0.18); color: var(--accent-color); font-weight: 800;", "{position}" }
-                                span { class: "stat-badge", style: "padding: 2px 8px; font-size: 0.65rem;", "{to_str(get(&player, \"age\"))} YRS" }
-                                span { class: "stat-badge", style: "padding: 2px 8px; font-size: 0.65rem; background: rgba(6,182,212,0.12);", "{tier}" }
+                                span { class: "stat-badge", style: "padding: 2px 8px; font-size: 0.65rem; background: rgba(255,255,255,0.08); color: var(--paper); font-weight: 600;", "{position}" }
+                                span { class: "stat-badge", style: "padding: 2px 8px; font-size: 0.65rem;", "{to_str(get(&player, \"age\"))} yrs" }
+                                span { class: "stat-badge", style: "padding: 2px 8px; font-size: 0.65rem; background: rgba(242, 181, 68, 0.12);", "{tier}" }
                                 if let Some(name) = archetype_name {
-                                    span { class: "stat-badge", style: "padding: 2px 8px; font-size: 0.65rem; background: rgba(255,255,255,0.05); color: var(--accent-color);", "{name}" }
+                                    span { class: "stat-badge", style: "padding: 2px 8px; font-size: 0.65rem; background: rgba(255,255,255,0.05); color: var(--paper);", "{name}" }
                                 }
                             }
                         }
@@ -337,16 +341,16 @@ pub fn PlayerModal() -> Element {
                         }
                         div { style: "display: flex; flex-direction: column; gap: 8px;",
                             button { class: "compare-toggle-button",
-                                style: "background: {iff(in_compare, \"var(--accent-color)\", \"rgba(255,255,255,0.05)\")}; color: {iff(in_compare, \"#0a0e17\", \"var(--text-secondary)\")};",
+                                style: "background: {iff(in_compare, \"var(--accent-color)\", \"rgba(255,255,255,0.05)\")}; color: {iff(in_compare, \"var(--plate-ink)\", \"var(--text-secondary)\")};",
                                 onclick: move |_| g.toggle_compare(&id),
-                                if in_compare { "✓ Compare" } else { "+ Compare" }
+                                if in_compare { "In comparison" } else { "Compare" }
                             }
                             button { class: "round-close-button", style: "width: 28px; height: 28px; font-size: 16px; align-self: flex-end;", onclick: move |_| g.selected_player.set(Value::Null), "×" }
                         }
                     }
                 }
                 div { style: "display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin-bottom: 16px;",
-                    KeyFact { label: "Value", value: value_text, accent: true }
+                    KeyFact { label: "Value", value: value_text }
                     KeyFact { label: if scholarship { "Scholarship" } else { "Wage/wk" }, value: if scholarship { "—".to_string() } else { js::money(if truthy(wage) { num(wage) } else { 0.0 }) } }
                     KeyFact { label: "Contract", value: format!("{}y", or_text(get(contract, "years"), "0")) }
                     KeyFact { label: "Form", value: or_text(get(&player, "form"), "50") }
@@ -436,7 +440,7 @@ pub fn PlayerModal() -> Element {
                     }
                     div { style: "padding: 12px 16px; background: rgba(255,255,255,0.02); border-radius: 16px; border: 1px solid rgba(255,255,255,0.05);",
                         SectionLabel { "Personal Story" }
-                        p { style: "margin: 0; font-style: italic; line-height: 1.35; font-size: 0.72rem;", "\"{to_str(get(&player, \"story\"))}\"" }
+                        p { style: "margin: 0; line-height: 1.35; font-size: 0.72rem;", "\"{to_str(get(&player, \"story\"))}\"" }
                         for (i, entry) in log.iter().enumerate() {
                             p { key: "{i}", style: "margin: 6px 0 0; font-size: 0.65rem; color: var(--text-secondary); line-height: 1.3;", "• {to_str(entry)}" }
                         }

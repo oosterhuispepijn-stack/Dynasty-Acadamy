@@ -38,7 +38,7 @@ fn ContractRow(player: Value, is_academy: bool) -> Element {
                 div { style: "display: flex; align-items: center; gap: 10px;",
                     Face { seed: seed_of(&player), age: age_of(&player), size: 30.0, title: to_str(get(&player, "name")) }
                     div {
-                        div { style: "font-weight: 700; cursor: pointer;", onclick: move |_| g.selected_player.set(open.clone()), "{to_str(get(&player, \"name\"))}" }
+                        div { style: "font-weight: 600; cursor: pointer;", onclick: move |_| g.selected_player.set(open.clone()), "{to_str(get(&player, \"name\"))}" }
                         div { style: "font-size: 0.72rem; color: var(--text-secondary);", "{agent} • Goal: {to_str(get(&player, \"careerGoal\"))}" }
                     }
                 }
@@ -46,7 +46,7 @@ fn ContractRow(player: Value, is_academy: bool) -> Element {
             td { span { class: "stat-badge", "{display_position(&player)}" } }
             td { "{to_str(get(&player, \"age\"))}" }
             td {
-                if scholar { span { style: "color: var(--accent-color); font-size: 0.75rem; font-weight: 700;", "SCHOLARSHIP" } } else { "{js::money(num(path(&player, &[\"contract\", \"wage\"])))}/w" }
+                if scholar { span { style: "color: var(--paper); font-size: 0.75rem; font-weight: 600;", "Scholarship" } } else { "{js::money(num(path(&player, &[\"contract\", \"wage\"])))}/w" }
                 div { style: "font-size: 0.72rem; color: {iff(years_left <= 1.0, \"var(--danger-color)\", \"var(--text-secondary)\")};", "{ns(nn(path(&player, &[\"contract\", \"years\"]), 0.0))}y left" }
             }
             td { style: "font-size: 0.8rem;", "{js::money(demand)}/w" }
@@ -98,7 +98,7 @@ pub fn Contracts() -> Element {
                 "Wage demands reflect personality, agents, career goals, and your prestige. Aggressive agents may block renewals."
                 if expiring > 0 { strong { style: "color: var(--danger-color);", " {expiring} senior contract(s) expire this season." } }
             }
-            if !message.is_empty() { p { style: "color: var(--accent-color); font-weight: 700; margin-bottom: 16px;", "{message}" } }
+            if !message.is_empty() { p { style: "color: var(--paper); font-weight: 600; margin-bottom: 16px;", "{message}" } }
             h3 { style: "margin-bottom: 12px;", "First Team" }
             table { style: "margin-bottom: 40px;",
                 thead { tr { th { "Player" } th { "Pos" } th { "Age" } th { "Current" } th { "Demand" } th { "Offer" } } }
@@ -172,7 +172,7 @@ pub fn Facilities() -> Element {
     rsx! {
         div {
             h2 { "Club Facilities" }
-            div { class: "card", style: "margin-bottom: 32px; border-color: var(--accent-color);",
+            div { class: "card", style: "margin-bottom: 32px; border-color: var(--rule-strong);",
                 div { style: "display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px;",
                     div {
                         h3 { style: "margin: 0;", "Academy Infrastructure — Level {ns(level)}: {to_str(get(&current, \"name\"))}" }
@@ -188,7 +188,7 @@ pub fn Facilities() -> Element {
                         }
                     }
                     if truthy(&academy_upgrade) {
-                        span { style: "color: var(--accent-color); font-weight: 800;", "Upgrading — {to_str(get(&academy_upgrade, \"weeksLeft\"))} week(s) left" }
+                        span { style: "color: var(--paper); font-weight: 600;", "Upgrading — {to_str(get(&academy_upgrade, \"weeksLeft\"))} week(s) left" }
                     } else if let Some(n) = &next {
                         {
                             let cost = num(get(n, "cost"));
@@ -199,7 +199,7 @@ pub fn Facilities() -> Element {
                             }
                         }
                     } else {
-                        span { style: "color: var(--success-color); font-weight: 800;", "Global Talent Centre — maxed" }
+                        span { style: "color: var(--success-color); font-weight: 600;", "Global Talent Centre — maxed" }
                     }
                 }
                 div { class: "progress-bar", style: "margin-top: 20px;", div { class: "progress-fill", style: "width: {ns(level / 5.0 * 100.0)}%;" } }
@@ -219,7 +219,7 @@ pub fn Facilities() -> Element {
                                 p { class: "stat-value", "Level {ns(value)}" }
                                 p { style: "color: var(--text-secondary); min-height: 40px;", "{facility_description(&key)}" }
                                 if !maxed && !active { p { style: "color: var(--text-secondary); font-size: 0.78rem;", "{ns(weeks)} weeks of construction" } }
-                                if active { p { style: "color: var(--accent-color); font-weight: 800;", "{to_str(get(&facility_upgrade, \"weeksLeft\"))} week(s) remaining" } }
+                                if active { p { style: "color: var(--paper); font-weight: 600;", "{to_str(get(&facility_upgrade, \"weeksLeft\"))} week(s) remaining" } }
                                 div { class: "progress-bar", style: "margin: 20px 0;", div { class: "progress-fill", style: "width: {ns(value * 20.0)}%;" } }
                                 button { class: "table-action", disabled: maxed || balance < cost || busy, onclick: move |_| g.upgrade_facility(&k),
                                     if maxed { "Max Level" } else if active { "Construction underway" } else { "Upgrade {js::money(cost)}" }

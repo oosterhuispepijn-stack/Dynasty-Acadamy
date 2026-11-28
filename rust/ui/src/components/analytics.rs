@@ -173,7 +173,7 @@ pub fn Analytics() -> Element {
                                         Face { seed: seed_of(&p), age: age_of(&p), size: 24.0, title: to_str(get(&p, "name")) }
                                         "{to_str(get(&p, \"name\"))}"
                                     }
-                                    strong { style: "letter-spacing: 2px; font-size: 0.8rem;", "{text}" }
+                                    strong { style: " font-size: 0.8rem;", "{text}" }
                                 }
                             }
                         }

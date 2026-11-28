@@ -29,14 +29,14 @@ fn grade(v: &Value) -> &'static str {
 fn PotentialCell(player: Value) -> Element {
     let visibility = engine::player::native::visibility(num(get(&player, "age")));
     if truthy(get(&visibility, "grades")) {
-        return rsx! { span { class: "stat-badge", style: "background: rgba(6,182,212,0.1); color: var(--accent-color);", "{grade(get(&player, \"potential\"))}" } };
+        return rsx! { span { class: "stat-badge", style: "background: rgba(242, 181, 68, 0.1); color: var(--paper);", "{grade(get(&player, \"potential\"))}" } };
     }
     if get(&visibility, "showPotential") == "range" {
         let low = jsv::max(
             1.0,
             (num(get(&player, "potential")) / 10.0).floor() * 10.0 - 5.0,
         );
-        return rsx! { span { style: "color: var(--accent-color); font-weight: 700;", "{ns(low)}–{ns(jsv::min(99.0, low + 15.0))}" } };
+        return rsx! { span { style: "color: var(--paper); font-weight: 600;", "{ns(low)}–{ns(jsv::min(99.0, low + 15.0))}" } };
     }
     let potential = to_str(nn_v(
         get(&player, "dynamicPotential"),
@@ -44,8 +44,8 @@ fn PotentialCell(player: Value) -> Element {
     ));
     rsx! {
         div { style: "display: flex; align-items: center; gap: 12px;",
-            span { style: "min-width: 24px; font-weight: 800; color: var(--accent-color);", "{potential}" }
-            div { class: "progress-bar", style: "flex-grow: 1; height: 6px; background: rgba(6, 182, 212, 0.05);",
+            span { style: "min-width: 24px; font-weight: 600; color: var(--paper);", "{potential}" }
+            div { class: "progress-bar", style: "flex-grow: 1; height: 6px; background: rgba(242, 181, 68, 0.05);",
                 div { class: "progress-fill", style: "width: {potential}%; background: var(--accent-color);" }
             }
         }
@@ -56,12 +56,12 @@ fn PotentialCell(player: Value) -> Element {
 fn RatingCell(player: Value) -> Element {
     let visibility = engine::player::native::visibility(num(get(&player, "age")));
     if !truthy(get(&visibility, "showRating")) {
-        return rsx! { span { class: "stat-badge", style: "background: rgba(45, 212, 191, 0.1); color: var(--secondary-color);", "{grade(get(&player, \"skill\"))}" } };
+        return rsx! { span { class: "stat-badge", style: "background: rgba(237, 237, 237, 0.1); color: var(--secondary-color);", "{grade(get(&player, \"skill\"))}" } };
     }
     let skill = to_str(get(&player, "skill"));
     rsx! {
         div { style: "display: flex; align-items: center; gap: 12px;",
-            span { style: "min-width: 24px; font-weight: 800;", "{skill}" }
+            span { style: "min-width: 24px; font-weight: 600;", "{skill}" }
             div { class: "progress-bar", style: "flex-grow: 1; height: 6px;",
                 div { class: "progress-fill", style: "width: {skill}%; background: var(--secondary-color);" }
             }
@@ -111,9 +111,9 @@ fn AcademyRow(p: Value, selected: bool) -> Element {
                 div { style: "display: flex; align-items: center; gap: 10px;",
                     Face { seed: seed_of(&p), age: age_of(&p), size: 30.0, title: to_str(get(&p, "name")) }
                     div {
-                        div { style: "font-weight: 700;",
+                        div { style: "font-weight: 600;",
                             "{to_str(get(&p, \"name\"))}"
-                            if truthy(get(&p, "loanedTo")) { span { class: "stat-badge", style: "margin-left: 8px; font-size: 0.6rem;", "ON LOAN" } }
+                            if truthy(get(&p, "loanedTo")) { span { class: "stat-badge", style: "margin-left: 8px; font-size: 0.6rem;", "On loan" } }
                             if injured { Icon { name: "injury", size: 14.0, title: "Injured", style: "margin-left: 8px; color: var(--down); vertical-align: middle;" } }
                             if truthy(path(&p, &["protection", "wonderkidStatus"])) { Icon { name: "shield", size: 14.0, title: "Wonderkid Protection", style: "margin-left: 6px; color: var(--up); vertical-align: middle;" } }
                             if num(get(&p, "potential")) >= 88.0 { Icon { name: "star", size: 14.0, title: "Elite potential", style: "margin-left: 6px; color: var(--tier-good); vertical-align: middle;" } }
@@ -122,16 +122,16 @@ fn AcademyRow(p: Value, selected: bool) -> Element {
                     }
                 }
             }
-            td { span { class: "stat-badge", style: "background: rgba(45, 212, 191, 0.1); color: var(--secondary-color);", "{display_position(&p)}" } }
+            td { span { class: "stat-badge", style: "background: rgba(237, 237, 237, 0.1); color: var(--secondary-color);", "{display_position(&p)}" } }
             td { "{to_str(get(&p, \"age\"))}" }
             td { RatingCell { player: p.clone() } }
             td { PotentialCell { player: p.clone() } }
-            td { span { style: "font-weight: 700; color: {morale_color};", "{ns(morale)}" } }
+            td { span { style: "font-weight: 600; color: {morale_color};", "{ns(morale)}" } }
             td {
                 button { title: "{title}", disabled: !allowed,
-                    style: "background: {iff(allowed, \"var(--accent-color)\", \"rgba(255,255,255,0.06)\")}; color: {iff(allowed, \"#0a0e17\", \"var(--text-secondary)\")}; border: none; border-radius: 10px; padding: 6px 14px; font-size: 0.75rem; font-weight: 800; cursor: {iff(allowed, \"pointer\", \"not-allowed\")};",
+                    style: "background: {iff(allowed, \"var(--accent-color)\", \"rgba(255,255,255,0.06)\")}; color: {iff(allowed, \"var(--plate-ink)\", \"var(--text-secondary)\")}; border: none; border-radius: 10px; padding: 6px 14px; font-size: 0.75rem; font-weight: 600; cursor: {iff(allowed, \"pointer\", \"not-allowed\")};",
                     onclick: move |e| { e.stop_propagation(); if allowed { g.promote_player(&id2); } },
-                    if allowed { "PROMOTE" } else { "NOT READY" }
+                    if allowed { "Promote" } else { "Not ready" }
                 }
             }
         }
@@ -250,13 +250,13 @@ pub fn Training() -> Element {
                                         div { style: "display: flex; align-items: center; gap: 10px;",
                                             Face { seed: seed_of(&p), age: age_of(&p), size: 30.0, title: to_str(get(&p, "name")) }
                                             div {
-                                                div { style: "font-weight: 700; cursor: pointer;", onclick: move |_| g.selected_player.set(open.clone()), "{to_str(get(&p, \"name\"))}" }
+                                                div { style: "font-weight: 600; cursor: pointer;", onclick: move |_| g.selected_player.set(open.clone()), "{to_str(get(&p, \"name\"))}" }
                                                 div { style: "font-size: 0.72rem; color: var(--text-secondary);", "{display_position(&p)} • Work rate: {work}{last}" }
                                             }
                                         }
                                     }
                                     td { "{to_str(get(&p, \"age\"))}" }
-                                    td { class: "mono", style: "font-weight: 700;", "{to_str(get(&p, \"skill\"))} " span { style: "color: var(--paper-dim);", "→ {to_str(nn_v(get(&p, \"dynamicPotential\"), get(&p, \"potential\")))}" } }
+                                    td { class: "mono", style: "font-weight: 600;", "{to_str(get(&p, \"skill\"))} " span { style: "color: var(--paper-dim);", "→ {to_str(nn_v(get(&p, \"dynamicPotential\"), get(&p, \"potential\")))}" } }
                                     td {
                                         if injured {
                                             span { class: "status-pill status-warn", "{to_str(get(&injury, \"type\"))} ({to_str(get(&injury, \"weeksOut\"))}w)" }

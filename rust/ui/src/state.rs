@@ -1559,7 +1559,7 @@ impl Game {
         let targets = without_id(&self.transfer_targets.read(), id);
         self.transfer_targets.set(targets);
         self.transfer_message.set(format!(
-            "{name} signs for {} on {}/week!",
+            "{name} signs for {} on {}/week",
             usd(amount),
             usd(wage)
         ));

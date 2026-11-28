@@ -32,7 +32,7 @@ fn CupCard(cup: Value, club_name: Value) -> Element {
         "var(--danger-color)"
     };
     let status = if won {
-        "WON".to_string()
+        "Won".to_string()
     } else if truthy(winner) {
         format!("Winner: {}", to_str(winner))
     } else if alive {
@@ -51,7 +51,7 @@ fn CupCard(cup: Value, club_name: Value) -> Element {
         div { class: "card",
             div { style: "display: flex; justify-content: space-between; align-items: baseline;",
                 h3 { style: "margin: 0;", "{to_str(get(&cup, \"name\"))}" }
-                span { style: "font-weight: 800; color: {color};", "{status}" }
+                span { style: "font-weight: 600; color: {color};", "{status}" }
             }
             p { style: "font-size: 0.8rem; color: var(--text-secondary); margin: 8px 0 16px;", "Rounds on weeks {weeks} • Winner's prize path: {js::money(prize)}" }
             if results.is_empty() {
@@ -118,10 +118,10 @@ pub fn Competitions() -> Element {
                                 let down = if relegated > 0.0 { format!("{} relegated", ns(relegated)) } else { "No relegation below".into() };
                                 rsx! {
                                     div { key: "{to_str(get(&t, \"tier\"))}",
-                                        style: "border: {iff(mine, \"1px solid var(--accent-color)\", \"1px solid rgba(255,255,255,0.08)\")}; border-radius: 12px; padding: 14px; background: {iff(mine, \"rgba(6, 182, 212, 0.08)\", \"rgba(255,255,255,0.03)\")};",
+                                        style: "border: {iff(mine, \"1px solid var(--accent-color)\", \"1px solid rgba(255,255,255,0.08)\")}; border-radius: 12px; padding: 14px; background: {iff(mine, \"rgba(242, 181, 68, 0.08)\", \"rgba(255,255,255,0.03)\")};",
                                         div { style: "display: flex; justify-content: space-between; gap: 12px; align-items: center;",
                                             strong { "{to_str(get(&t, \"name\"))}" }
-                                            span { style: "color: var(--text-secondary); font-size: 0.78rem; font-weight: 800;", "Tier {to_str(get(&t, \"tier\"))}" }
+                                            span { style: "color: var(--text-secondary); font-size: 0.78rem; font-weight: 600;", "Tier {to_str(get(&t, \"tier\"))}" }
                                         }
                                         p { style: "color: var(--text-secondary); margin: 10px 0 0; font-size: 0.8rem; line-height: 1.5;", "{up} / {down}" }
                                         p { style: "color: var(--text-secondary); margin: 6px 0 0; font-size: 0.8rem;", "1st prize: {js::money(num(get(&t, \"prizeBase\")))}" }
@@ -157,12 +157,12 @@ pub fn Competitions() -> Element {
                         let won = truthy(get(&continental, "winner"));
                         let out = truthy(get(&continental, "eliminated"));
                         let color = if won { "var(--success-color)" } else if out { "var(--danger-color)" } else { "var(--accent-color)" };
-                        let status = if won { "CHAMPIONS" } else if out { "Eliminated" } else if get(&continental, "stage") == "group" { "Group stage" } else { "Knockouts" };
+                        let status = if won { "Champions" } else if out { "Eliminated" } else if get(&continental, "stage") == "group" { "Group stage" } else { "Knockouts" };
                         rsx! {
-                            div { class: "card", style: "border-color: var(--accent-color);",
+                            div { class: "card", style: "border-color: var(--rule-strong);",
                                 div { style: "display: flex; justify-content: space-between; align-items: baseline;",
                                     h3 { style: "margin: 0;", "{to_str(get(&continental, \"name\"))}" }
-                                    span { style: "font-weight: 800; color: {color};", "{status}" }
+                                    span { style: "font-weight: 600; color: {color};", "{status}" }
                                 }
                                 p { style: "font-size: 0.8rem; color: var(--text-secondary); margin: 8px 0 16px;", "Winner's prize: {js::money(num(get(&continental, \"prize\")))}" }
                                 for (i, r) in items(get(&continental, "groupResults")).iter().enumerate() {
@@ -235,7 +235,7 @@ pub fn Legacy() -> Element {
                 div { class: "card",
                     h3 { "Academy Standing" }
                     p { class: "stat-value", "{to_str(get(&club, \"prestige\"))}" }
-                    p { style: "font-size: 0.75rem; color: var(--accent-color);", if let Some(m) = &milestone { "{to_str(get(m, \"label\"))}" } else { "Unknown academy" } }
+                    p { style: "font-size: 0.75rem; color: var(--paper);", if let Some(m) = &milestone { "{to_str(get(m, \"label\"))}" } else { "Unknown academy" } }
                 }
                 if get(&club, "gameMode") == "founder" {
                     div { class: "card",

@@ -58,7 +58,7 @@ pub fn Recruitment() -> Element {
                 }
                 button { class: "primary-action", disabled: !unlocked, onclick: move |_| g.find_recruit_targets(), if unlocked { "Scout External Talent" } else { "Requires Academy Level 3" } }
             }
-            if !message.is_empty() { p { style: "color: var(--accent-color); font-weight: 700; margin-bottom: 16px;", "{message}" } }
+            if !message.is_empty() { p { style: "color: var(--paper); font-weight: 600; margin-bottom: 16px;", "{message}" } }
             if !unlocked {
                 div { class: "card", style: "margin-bottom: 32px;",
                     h3 { "External recruitment locked" }
@@ -108,7 +108,7 @@ pub fn Recruitment() -> Element {
                                             }
                                         }
                                         div { style: "min-width: 180px;",
-                                            div { class: "progress-label", span { "Interest" } span { style: "font-weight: 800;", "{to_str(get(&target, \"interest\"))}" } }
+                                            div { class: "progress-label", span { "Interest" } span { style: "font-weight: 600;", "{to_str(get(&target, \"interest\"))}" } }
                                             div { class: "progress-bar", div { class: "progress-fill", style: "width: {to_str(get(&target, \"interest\"))}%;" } }
                                         }
                                     }
@@ -156,7 +156,7 @@ pub fn Recruitment() -> Element {
                                     td { "{to_str(get(&p, \"potential\"))}" }
                                     td {
                                         div { style: "display: flex; align-items: center; gap: 10px;",
-                                            span { style: "font-weight: 800; color: {color};", "{ns(attachment)}" }
+                                            span { style: "font-weight: 600; color: {color};", "{ns(attachment)}" }
                                             div { class: "progress-bar", style: "flex-grow: 1; height: 6px;", div { class: "progress-fill", style: "width: {ns(attachment)}%;" } }
                                         }
                                     }

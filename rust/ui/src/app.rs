@@ -341,15 +341,15 @@ fn Shell() -> Element {
                         onclick: move |_| { let open = g.mobile_sidebar_open.cloned(); g.mobile_sidebar_open.set(!open); },
                         Icon { name: "menu", size: 16.0 } " Menu"
                     }
-                    span { style: "font-family: var(--font-display); font-weight: 800; font-size: 0.95rem; color: var(--paper);", "{to_str(get(&club, \"name\"))}" }
+                    span { style: "font-family: var(--font-display); font-weight: 600; font-size: 0.95rem; color: var(--paper);", "{to_str(get(&club, \"name\"))}" }
                 }
                 header { class: "topbar",
                     div { class: "topbar-left",
                         div { class: "manager-profile",
-                            p { style: "color: var(--text-secondary); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px;",
+                            p { style: "color: var(--text-secondary); font-size: 0.75rem; margin-bottom: 4px;",
                                 "{engine::game_modes::native::mode_label(&mode_str)} • {tier_name(get(&world, \"playerTier\"))} • Rep {to_str(&rep)}"
                             }
-                            p { style: "font-weight: 800; font-size: 1.25rem;", "{manager}" }
+                            p { style: "font-weight: 600; font-size: 1.25rem;", "{manager}" }
                             if !save_message.is_empty() { p { class: "save-message", "{save_message}" } }
                         }
                     }

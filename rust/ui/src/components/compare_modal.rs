@@ -33,7 +33,7 @@ fn pts(points: &[(f64, f64)]) -> String {
 
 #[component]
 fn SectionLabel(children: Element) -> Element {
-    rsx! { h3 { style: "font-size: 0.65rem; font-weight: 800; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px; margin: 18px 0 6px;", {children} } }
+    rsx! { h3 { style: "font-size: 0.65rem; font-weight: 600; color: var(--text-secondary); margin: 18px 0 6px;", {children} } }
 }
 
 fn group_average(p: &Value, names: &[Value]) -> f64 {
@@ -100,7 +100,7 @@ fn CompareRow(
                                     if let Some(c) = cell.color { span { style: "color: {c};", "{cell.text}" } } else { "{cell.text}" }
                                 }
                                 if i > 0 && diff != 0.0 {
-                                    span { style: "font-size: 0.65rem; font-weight: 800; color: {diff_color};", "{diff_text}" }
+                                    span { style: "font-size: 0.65rem; font-weight: 600; color: {diff_color};", "{diff_text}" }
                                 }
                             }
                             if show_bar && score.is_some() {
@@ -237,7 +237,7 @@ pub fn PlayerCompareModal(players: Vec<Value>) -> Element {
                             Face { seed: seed_of(&p), age: age_of(&p), size: 40.0, title: to_str(get(&p, "name")), style: "margin: 0 auto 6px;" }
                             div { style: "display: flex; align-items: center; justify-content: center; gap: 6px;",
                                 span { style: "width: 8px; height: 8px; border-radius: 50%; background: {colors[i]}; flex-shrink: 0;" }
-                                span { style: "font-weight: 800; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;", "{to_str(get(&p, \"name\"))}" }
+                                span { style: "font-weight: 600; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;", "{to_str(get(&p, \"name\"))}" }
                             }
                             div { style: "font-size: 0.68rem; color: var(--text-secondary); margin-top: 4px;",
                                 "{display_position(&p)} • {to_str(get(&p, \"age\"))}y • {engine::player::native::potential_tier(&p)}"

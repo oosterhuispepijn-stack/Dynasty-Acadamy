@@ -119,11 +119,11 @@ pub fn CalendarModal() -> Element {
                         div { key: "{to_str(get(&entry, \"day\"))}", title: "{to_str(get(&entry, \"focus\"))}",
                             style: "display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border-radius: 12px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05);",
                             span { style: "font-size: 1.1rem;", "{to_str(get(&entry, \"icon\"))}" }
-                            span { style: "font-size: 0.62rem; font-weight: 800; color: var(--text-secondary); text-align: center; line-height: 1.2;", "{to_str(get(&entry, \"focus\"))}" }
+                            span { style: "font-size: 0.62rem; font-weight: 600; color: var(--text-secondary); text-align: center; line-height: 1.2;", "{to_str(get(&entry, \"focus\"))}" }
                         }
                     }
                 }
-                div { style: "display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-weight: 700; font-size: 0.8rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px;",
+                div { style: "display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-weight: 600; font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 12px;",
                     for d in ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] { span { "{d}" } }
                 }
                 div { style: "display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; min-height: 400px;",
@@ -134,33 +134,33 @@ pub fn CalendarModal() -> Element {
                                 let has_match = found.is_some();
                                 let played = found.as_ref().is_some_and(|(_, m)| truthy(get(m, "played")));
                                 let (bg, border) = if today {
-                                    ("rgba(6, 182, 212, 0.05)", "2px solid var(--accent-color)")
+                                    ("rgba(242, 181, 68, 0.05)", "2px solid var(--accent-color)")
                                 } else if has_match {
-                                    ("rgba(6, 182, 212, 0.03)", "1px solid rgba(6, 182, 212, 0.2)")
+                                    ("rgba(242, 181, 68, 0.03)", "1px solid rgba(242, 181, 68, 0.2)")
                                 } else {
                                     ("rgba(255, 255, 255, 0.02)", "1px solid rgba(255, 255, 255, 0.05)")
                                 };
-                                let shadow = if today { "0 0 15px rgba(6, 182, 212, 0.2)" } else { "none" };
+                                let shadow = if today { "0 0 15px rgba(242, 181, 68, 0.2)" } else { "none" };
                                 rsx! {
                                     div { key: "{i}", style: "background: {bg}; border: {border}; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; position: relative; box-shadow: {shadow};",
                                         div { style: "display: flex; justify-content: space-between; align-items: center;",
-                                            span { style: "font-weight: 800; font-size: 1rem; color: {iff(today, \"var(--accent-color)\", \"var(--text-color)\")};", "{day}" }
+                                            span { style: "font-weight: 600; font-size: 1rem; color: {iff(today, \"var(--accent-color)\", \"var(--text-color)\")};", "{day}" }
                                             if today {
-                                                span { style: "background: var(--accent-color); color: #0a0e17; font-size: 0.6rem; font-weight: 900; padding: 2px 6px; border-radius: 6px; text-transform: uppercase;", "Today" }
+                                                span { style: "background: var(--accent-color); color: var(--plate-ink); font-size: 0.6rem; font-weight: 600; padding: 2px 6px; border-radius: 6px;", "Today" }
                                             }
                                         }
-                                        div { title: "{to_str(get(&focus, \"focus\"))}", style: "display: flex; align-items: center; gap: 4px; font-size: 0.68rem; color: var(--text-secondary); font-weight: 700; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;",
+                                        div { title: "{to_str(get(&focus, \"focus\"))}", style: "display: flex; align-items: center; gap: 4px; font-size: 0.68rem; color: var(--text-secondary); font-weight: 600; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;",
                                             span { "{to_str(get(&focus, \"icon\"))}" }
                                             span { style: "overflow: hidden; text-overflow: ellipsis;", "{to_str(get(&focus, \"focus\"))}" }
                                         }
                                         if let Some((week, m)) = found {
                                             div { style: "margin-top: 10px;",
-                                                div { style: "font-size: 0.75rem; color: var(--accent-color); font-weight: 800; margin-bottom: 2px;", "W{to_str(&week)} Match" }
-                                                div { style: "font-size: 0.8rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;",
+                                                div { style: "font-size: 0.75rem; color: var(--paper); font-weight: 600; margin-bottom: 2px;", "W{to_str(&week)} Match" }
+                                                div { style: "font-size: 0.8rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;",
                                                     title: "{to_str(get(&m, \"home\"))} vs {to_str(get(&m, \"away\"))}",
                                                     if jsv::same(get(&m, "home"), &club_name) { "vs {to_str(get(&m, \"away\"))}" } else { "@ {to_str(get(&m, \"home\"))}" }
                                                 }
-                                                div { style: "font-size: 0.75rem; font-weight: 800; margin-top: 4px; color: {iff(played, \"var(--success-color)\", \"var(--text-secondary)\")};",
+                                                div { style: "font-size: 0.75rem; font-weight: 600; margin-top: 4px; color: {iff(played, \"var(--success-color)\", \"var(--text-secondary)\")};",
                                                     if played { "FT: {to_str(get(&m, \"homeGoals\"))}-{to_str(get(&m, \"awayGoals\"))}" } else { "{day_name}" }
                                                 }
                                             }
@@ -173,11 +173,11 @@ pub fn CalendarModal() -> Element {
                 }
                 footer { style: "margin-top: 24px; display: flex; gap: 24px; font-size: 0.8rem; color: var(--text-secondary);",
                     div { style: "display: flex; align-items: center; gap: 8px;",
-                        div { style: "width: 12px; height: 12px; border-radius: 4px; border: 2px solid var(--accent-color); background: rgba(6, 182, 212, 0.05);" }
+                        div { style: "width: 12px; height: 12px; border-radius: 4px; border: 2px solid var(--accent-color); background: rgba(242, 181, 68, 0.05);" }
                         span { "Current Date (Today)" }
                     }
                     div { style: "display: flex; align-items: center; gap: 8px;",
-                        div { style: "width: 12px; height: 12px; border-radius: 4px; border: 1px solid rgba(6, 182, 212, 0.2); background: rgba(6, 182, 212, 0.03);" }
+                        div { style: "width: 12px; height: 12px; border-radius: 4px; border: 1px solid rgba(242, 181, 68, 0.2); background: rgba(242, 181, 68, 0.03);" }
                         span { "League Matchday" }
                     }
                 }

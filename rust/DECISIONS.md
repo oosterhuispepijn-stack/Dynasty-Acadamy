@@ -271,3 +271,18 @@ pins), in `rust/ui/build.sh`, into `rust/ui/dist` with a static `index.html` tha
 `#root`, plus `src/App.css`, `src/index.css` and `public/` copied unchanged.
 Consequences: Any static server serves the app (the e2e run uses Vite on port 5174). Updating
 the `wasm-bindgen` crate means installing the matching `wasm-bindgen-cli`.
+
+## ADR-025: Floodlight redesign of the Rust UI
+Status: accepted (2026-11-29)
+Context: After the faithful port (ADR-011 screenshots match React), the user chose a bold unslop
+pass over polishing the inherited "Back Page" design, and approved its direction.
+Decision: The Rust UI forks the stylesheet into `rust/ui/style` (React keeps `src/App.css` as the
+reference) and moves to "Floodlight", a youth ground at dusk: a graphite ramp, one floodlight
+amber accent (#f2b544) for the primary action, the selection and one key figure, Geist for the
+interface and Barlow Condensed for figures and scores, sentence-case labels, weights 400-600. The
+pitch (tactics and live match) is drawn in chalk lines with players as numbered kit tokens (your
+side amber, the opponent chalk white). Shirt numbers are the signature: derived from the player id
+for display only (`components::common::shirt_number`), never saved. `rust/ui/tools/floodlight*.mjs`
+applied the one-off sweeps. Engine-generated text is unchanged (it must match the recordings).
+Consequences: ADR-011's pixel comparison no longer applies after this pass; the e2e suite still
+does (classes and the texts it reads are kept).
