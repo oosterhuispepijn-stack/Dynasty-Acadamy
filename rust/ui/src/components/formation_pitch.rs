@@ -19,10 +19,17 @@ fn role_color(role: &str) -> &'static str {
 }
 
 #[component]
-fn PlayerToken(slot: Value, entry: Value, on_assign: EventHandler<()>, on_name: Option<EventHandler<Value>>) -> Element {
+fn PlayerToken(
+    slot: Value,
+    entry: Value,
+    on_assign: EventHandler<()>,
+    on_name: Option<EventHandler<Value>>,
+) -> Element {
     let (x, y) = (to_str(get(&slot, "x")), to_str(get(&slot, "y")));
     let role = to_str(get(&slot, "role"));
-    let token_style = format!("position: absolute; left: {x}%; top: {y}%; transform: translate(-50%, -50%); text-align: center; width: 72px;");
+    let token_style = format!(
+        "position: absolute; left: {x}%; top: {y}%; transform: translate(-50%, -50%); text-align: center; width: 72px;"
+    );
     if !truthy(&entry) {
         return rsx! {
             div { class: "formation-token", style: "{token_style}",
@@ -37,10 +44,18 @@ fn PlayerToken(slot: Value, entry: Value, on_assign: EventHandler<()>, on_name: 
     let name = to_str(get(&player, "name"));
     let short = name.split(' ').next_back().unwrap_or("").to_string();
     let oop = if fit { "" } else { " - out of position" };
-    let title = format!("{name} ({}) - {} OVR{oop}. Click to change.", display_position(&player), to_str(get(&player, "skill")));
+    let title = format!(
+        "{name} ({}) - {} OVR{oop}. Click to change.",
+        display_position(&player),
+        to_str(get(&player, "skill"))
+    );
     let bg = if fit { role_color(&role) } else { "#f97316" };
     let border = iff(fit, "2px solid rgba(255,255,255,0.55)", "2px solid #fff");
-    let cursor = if on_name.is_some() { "pointer" } else { "default" };
+    let cursor = if on_name.is_some() {
+        "pointer"
+    } else {
+        "default"
+    };
     let clicked = player.clone();
     rsx! {
         div { class: "formation-token", style: "{token_style}",
@@ -62,9 +77,17 @@ fn PlayerToken(slot: Value, entry: Value, on_assign: EventHandler<()>, on_name: 
 
 /// `FormationPitch`: the formation's slots with the resolved lineup on them.
 #[component]
-pub fn FormationPitch(squad: Value, formation_id: Value, lineup_ids: Value, on_slot_click: EventHandler<usize>, on_player_click: Option<EventHandler<Value>>) -> Element {
-    let entries = engine::lineup::native::resolve_lineup_entries(&squad, &formation_id, &lineup_ids);
-    let slots = engine::formation_layouts::native::formation_slots(formation_id.as_str().unwrap_or(""));
+pub fn FormationPitch(
+    squad: Value,
+    formation_id: Value,
+    lineup_ids: Value,
+    on_slot_click: EventHandler<usize>,
+    on_player_click: Option<EventHandler<Value>>,
+) -> Element {
+    let entries =
+        engine::lineup::native::resolve_lineup_entries(&squad, &formation_id, &lineup_ids);
+    let slots =
+        engine::formation_layouts::native::formation_slots(formation_id.as_str().unwrap_or(""));
     rsx! {
         div { style: "position: relative; width: 100%; padding-top: 145%; border-radius: 18px; overflow: hidden; background: linear-gradient(180deg, #1f7a3f 0%, #1a6b37 100%); border: 2px solid rgba(255,255,255,0.15);",
             div { style: "position: absolute; inset: 0;",
@@ -86,12 +109,24 @@ pub fn FormationPitch(squad: Value, formation_id: Value, lineup_ids: Value, on_s
 
 /// `LineupPickerModal`: the squad sorted by fit for one role.
 #[component]
-pub fn LineupPickerModal(squad: Value, role: Value, lineup_ids: Value, current_player_id: Value, on_select: EventHandler<Value>, on_clear: EventHandler<()>, on_close: EventHandler<()>) -> Element {
+pub fn LineupPickerModal(
+    squad: Value,
+    role: Value,
+    lineup_ids: Value,
+    current_player_id: Value,
+    on_select: EventHandler<Value>,
+    on_clear: EventHandler<()>,
+    on_close: EventHandler<()>,
+) -> Element {
     let fit = |p: &Value| engine::player::native::fit_score(get(p, "position"), &role);
     let mut sorted: Vec<Value> = items(&squad).to_vec();
     sorted.sort_by(|a, b| {
         let (fa, fb) = (fit(a), fit(b));
-        let d = if fa != fb { fb - fa } else { num(get(b, "skill")) - num(get(a, "skill")) };
+        let d = if fa != fb {
+            fb - fa
+        } else {
+            num(get(b, "skill")) - num(get(a, "skill"))
+        };
         d.partial_cmp(&0.0).unwrap_or(std::cmp::Ordering::Equal)
     });
     let role_label = {

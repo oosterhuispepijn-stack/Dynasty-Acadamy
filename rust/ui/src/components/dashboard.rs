@@ -18,14 +18,29 @@ pub fn Dashboard() -> Element {
     let completed = g.completed_task_ids.read().clone();
     let form = g.recent_form();
     let reports = items(&g.scout_reports.read()).len();
-    let prospects: Vec<Value> = items(get(&club, "academy")).iter().take(3).cloned().collect();
-    let match_day = if truthy(&next) { num(get(&next, "matchDay")) } else { 6.0 };
+    let prospects: Vec<Value> = items(get(&club, "academy"))
+        .iter()
+        .take(3)
+        .cloned()
+        .collect();
+    let match_day = if truthy(&next) {
+        num(get(&next, "matchDay"))
+    } else {
+        6.0
+    };
     let days_to = jsv::max(0.0, match_day - day);
     let wins = form.iter().filter(|r| **r == "W").count();
-    let done = tasks.iter().filter(|t| completed.contains(&to_str(get(t, "id")))).count();
+    let done = tasks
+        .iter()
+        .filter(|t| completed.contains(&to_str(get(t, "id"))))
+        .count();
     let all_done = !tasks.is_empty() && done == tasks.len();
     let date = js::date_for(week, match_day);
-    let date_text = js::locale_date(&date, "en-US", &[("weekday", "long"), ("month", "long"), ("day", "numeric")]);
+    let date_text = js::locale_date(
+        &date,
+        "en-US",
+        &[("weekday", "long"), ("month", "long"), ("day", "numeric")],
+    );
     let kickoff = match match_day as i64 {
         5 => "20:30",
         6 => "15:30",
@@ -33,7 +48,11 @@ pub fn Dashboard() -> Element {
         _ => "20:15",
     };
     let played = truthy(get(&next, "played"));
-    let opponent = if truthy(&next) { to_str(get(&next, "opponent")) } else { "No Fixture".into() };
+    let opponent = if truthy(&next) {
+        to_str(get(&next, "opponent"))
+    } else {
+        "No Fixture".into()
+    };
     let countdown = if played {
         "OK".to_string()
     } else if days_to == 0.0 {
@@ -41,7 +60,11 @@ pub fn Dashboard() -> Element {
     } else {
         format!("{}d", jsv::number_to_string(days_to))
     };
-    let progress = if tasks.is_empty() { 0.0 } else { done as f64 / tasks.len() as f64 * 100.0 };
+    let progress = if tasks.is_empty() {
+        0.0
+    } else {
+        done as f64 / tasks.len() as f64 * 100.0
+    };
     rsx! {
         div { class: "dashboard-view",
             div { class: "hero-card",

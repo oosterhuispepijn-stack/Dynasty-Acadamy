@@ -17,11 +17,18 @@ const RADAR_RADIUS: f64 = 84.0;
 
 fn polar(angle_deg: f64, radius: f64) -> (f64, f64) {
     let a = std::f64::consts::PI / 180.0 * (angle_deg - 90.0);
-    (RADAR_CENTER + radius * a.cos(), RADAR_CENTER + radius * a.sin())
+    (
+        RADAR_CENTER + radius * a.cos(),
+        RADAR_CENTER + radius * a.sin(),
+    )
 }
 
 fn pts(points: &[(f64, f64)]) -> String {
-    points.iter().map(|(x, y)| format!("{},{}", ns(*x), ns(*y))).collect::<Vec<_>>().join(" ")
+    points
+        .iter()
+        .map(|(x, y)| format!("{},{}", ns(*x), ns(*y)))
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 #[component]
@@ -31,10 +38,13 @@ fn SectionLabel(children: Element) -> Element {
 
 fn group_average(p: &Value, names: &[Value]) -> f64 {
     let attrs = get(p, "attributes");
-    let sum: f64 = names.iter().map(|n| {
-        let v = get(attrs, &to_str(n));
-        twenty(if truthy(v) { num(v) } else { 1.0 })
-    }).sum();
+    let sum: f64 = names
+        .iter()
+        .map(|n| {
+            let v = get(attrs, &to_str(n));
+            twenty(if truthy(v) { num(v) } else { 1.0 })
+        })
+        .sum();
     sum / names.len() as f64
 }
 
@@ -46,7 +56,16 @@ struct Cell {
 }
 
 #[component]
-fn CompareRow(label: String, ids: Vec<String>, scores: Vec<Option<f64>>, displays: Vec<Cell>, #[props(default = true)] higher_is_better: bool, #[props(default)] show_bar: bool, #[props(default = 20.0)] bar_max: f64, #[props(default)] colors: Vec<&'static str>) -> Element {
+fn CompareRow(
+    label: String,
+    ids: Vec<String>,
+    scores: Vec<Option<f64>>,
+    displays: Vec<Cell>,
+    #[props(default = true)] higher_is_better: bool,
+    #[props(default)] show_bar: bool,
+    #[props(default = 20.0)] bar_max: f64,
+    #[props(default)] colors: Vec<&'static str>,
+) -> Element {
     let known: Vec<f64> = scores.iter().flatten().copied().collect();
     let best = if known.is_empty() {
         None
@@ -55,7 +74,8 @@ fn CompareRow(label: String, ids: Vec<String>, scores: Vec<Option<f64>>, display
     } else {
         Some(known.iter().copied().fold(f64::INFINITY, f64::min))
     };
-    let tie = !known.is_empty() && known.iter().filter(|s| Some(**s) == best).count() == known.len();
+    let tie =
+        !known.is_empty() && known.iter().filter(|s| Some(**s) == best).count() == known.len();
     let base = scores.first().copied().flatten();
     rsx! {
         div { class: "compare-row", style: "display: grid; grid-template-columns: 170px repeat({ids.len()}, 1fr); align-items: center; padding: 5px 0; font-size: 0.78rem; border-bottom: 1px solid rgba(255,255,255,0.03); border-radius: 6px;",
@@ -106,21 +126,51 @@ pub fn PlayerCompareModal(players: Vec<Value>) -> Element {
     if players.len() < 2 {
         return rsx! {};
     }
-    let colors: Vec<&'static str> = (0..players.len()).map(|i| PLAYER_COLORS[i % PLAYER_COLORS.len()]).collect();
-    let any_gk = players.iter().any(|p| engine::player::native::is_goalkeeper(get(p, "position")));
-    let mut columns: Vec<(&str, Vec<Value>)> = ["technical", "physical", "mental"].iter().map(|g| (*g, items(get(&ATTRIBUTE_GROUPS, g)).to_vec())).collect();
+    let colors: Vec<&'static str> = (0..players.len())
+        .map(|i| PLAYER_COLORS[i % PLAYER_COLORS.len()])
+        .collect();
+    let any_gk = players
+        .iter()
+        .any(|p| engine::player::native::is_goalkeeper(get(p, "position")));
+    let mut columns: Vec<(&str, Vec<Value>)> = ["technical", "physical", "mental"]
+        .iter()
+        .map(|g| (*g, items(get(&ATTRIBUTE_GROUPS, g)).to_vec()))
+        .collect();
     if any_gk {
-        columns.push(("goalkeeping", items(get(&ATTRIBUTE_GROUPS, "goalkeeping")).to_vec()));
+        columns.push((
+            "goalkeeping",
+            items(get(&ATTRIBUTE_GROUPS, "goalkeeping")).to_vec(),
+        ));
     }
     let step = 360.0 / columns.len() as f64;
     let ids: Vec<String> = players.iter().map(|p| to_str(get(p, "id"))).collect();
     let vis = |p: &Value| engine::player::native::visibility(num(get(p, "age")));
     let potential = |p: &Value| nn_v(get(p, "dynamicPotential"), get(p, "potential")).clone();
-    let row = |scores: Vec<Option<f64>>| -> Vec<Cell> { scores.iter().map(|s| plain(s.map_or_else(|| "—".to_string(), ns))).collect() };
+    let row = |scores: Vec<Option<f64>>| -> Vec<Cell> {
+        scores
+            .iter()
+            .map(|s| plain(s.map_or_else(|| "—".to_string(), ns)))
+            .collect()
+    };
     let stat = |p: &Value, k: &str| nn(path(p, &["stats", k]), 0.0);
-    let overall_scores: Vec<Option<f64>> = players.iter().map(|p| truthy(get(&vis(p), "showRating")).then(|| num(get(p, "skill")))).collect();
-    let overall_cells: Vec<Cell> = players.iter().map(|p| plain(if truthy(get(&vis(p), "showRating")) { to_str(get(p, "skill")) } else { "?".into() })).collect();
-    let potential_scores: Vec<Option<f64>> = players.iter().map(|p| (get(&vis(p), "showPotential") == &json!(true)).then(|| num(&potential(p)))).collect();
+    let overall_scores: Vec<Option<f64>> = players
+        .iter()
+        .map(|p| truthy(get(&vis(p), "showRating")).then(|| num(get(p, "skill"))))
+        .collect();
+    let overall_cells: Vec<Cell> = players
+        .iter()
+        .map(|p| {
+            plain(if truthy(get(&vis(p), "showRating")) {
+                to_str(get(p, "skill"))
+            } else {
+                "?".into()
+            })
+        })
+        .collect();
+    let potential_scores: Vec<Option<f64>> = players
+        .iter()
+        .map(|p| (get(&vis(p), "showPotential") == &json!(true)).then(|| num(&potential(p))))
+        .collect();
     let potential_cells: Vec<Cell> = players
         .iter()
         .map(|p| {
@@ -134,16 +184,45 @@ pub fn PlayerCompareModal(players: Vec<Value>) -> Element {
             })
         })
         .collect();
-    let values: Vec<f64> = players.iter().map(engine::player::native::market_value).collect();
-    let wages: Vec<Option<f64>> = players.iter().map(|p| Some(jsv::or(path(p, &["contract", "wage"]), 0.0))).collect();
+    let values: Vec<f64> = players
+        .iter()
+        .map(engine::player::native::market_value)
+        .collect();
+    let wages: Vec<Option<f64>> = players
+        .iter()
+        .map(|p| Some(jsv::or(path(p, &["contract", "wage"]), 0.0)))
+        .collect();
     let wage_cells: Vec<Cell> = players
         .iter()
-        .map(|p| plain(if path(p, &["contract", "type"]) == "youth-scholarship" { "—".into() } else { js::money(jsv::or(path(p, &["contract", "wage"]), 0.0)) }))
+        .map(|p| {
+            plain(if path(p, &["contract", "type"]) == "youth-scholarship" {
+                "—".into()
+            } else {
+                js::money(jsv::or(path(p, &["contract", "wage"]), 0.0))
+            })
+        })
         .collect();
-    let years: Vec<Option<f64>> = players.iter().map(|p| Some(nn(path(p, &["contract", "years"]), 0.0))).collect();
-    let avg: Vec<Option<f64>> = players.iter().map(|p| { let v = path(p, &["stats", "avgRating"]); truthy(v).then(|| num(v)) }).collect();
-    let avg_cells: Vec<Cell> = players.iter().map(|p| { let v = path(p, &["stats", "avgRating"]); plain(if truthy(v) { to_str(v) } else { "—".into() }) }).collect();
-    let field = |k: &str, d: f64| -> Vec<Option<f64>> { players.iter().map(|p| Some(nn(get(p, k), d))).collect() };
+    let years: Vec<Option<f64>> = players
+        .iter()
+        .map(|p| Some(nn(path(p, &["contract", "years"]), 0.0)))
+        .collect();
+    let avg: Vec<Option<f64>> = players
+        .iter()
+        .map(|p| {
+            let v = path(p, &["stats", "avgRating"]);
+            truthy(v).then(|| num(v))
+        })
+        .collect();
+    let avg_cells: Vec<Cell> = players
+        .iter()
+        .map(|p| {
+            let v = path(p, &["stats", "avgRating"]);
+            plain(if truthy(v) { to_str(v) } else { "—".into() })
+        })
+        .collect();
+    let field = |k: &str, d: f64| -> Vec<Option<f64>> {
+        players.iter().map(|p| Some(nn(get(p, k), d))).collect()
+    };
     rsx! {
         div { class: "modal", onclick: move |_| g.show_compare_modal.set(false),
             div { class: "modal-content compare-modal-content", onclick: move |e| e.stop_propagation(),

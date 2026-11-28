@@ -2,7 +2,7 @@
 
 use dioxus::prelude::*;
 use engine::constants::{CONTINENTAL, CUPS, LEAGUE_TIERS, PRESTIGE_MILESTONES};
-use jsv::{Value, get, items, nn_v, num, path, same, to_str, truthy, json};
+use jsv::{Value, get, items, json, nn_v, num, path, same, to_str, truthy};
 
 use super::common::ns;
 use crate::js::{self, iff, j, s};
@@ -13,7 +13,9 @@ fn tier_name(tier: &Value) -> Value {
     if index < 0.0 || index.fract() != 0.0 {
         return Value::Undefined;
     }
-    items(&LEAGUE_TIERS).get(index as usize).map_or(Value::Undefined, |t| get(t, "name").clone())
+    items(&LEAGUE_TIERS)
+        .get(index as usize)
+        .map_or(Value::Undefined, |t| get(t, "name").clone())
 }
 
 #[component]
@@ -38,7 +40,11 @@ fn CupCard(cup: Value, club_name: Value) -> Element {
     } else {
         "Eliminated".into()
     };
-    let weeks = items(get(&config, "weeks")).iter().map(to_str).collect::<Vec<_>>().join(", ");
+    let weeks = items(get(&config, "weeks"))
+        .iter()
+        .map(to_str)
+        .collect::<Vec<_>>()
+        .join(", ");
     let prize: f64 = items(get(&config, "prize")).iter().map(num).sum();
     let results = items(get(&cup, "playerResults")).to_vec();
     rsx! {
@@ -76,9 +82,17 @@ pub fn Competitions() -> Element {
     let tier_n = num(&tier);
     let continental = get(&world, "continental").clone();
     let your_tier = tier_name(&tier);
-    let your_tier = if truthy(&your_tier) { to_str(&your_tier) } else { "Unknown".into() };
+    let your_tier = if truthy(&your_tier) {
+        to_str(&your_tier)
+    } else {
+        "Unknown".into()
+    };
     let cups: Vec<Value> = jsv::values(get(&world, "cups")).cloned().collect();
-    let europe = if tier_n == 1.0 { " A top-5 finish qualifies for Europe." } else { "" };
+    let europe = if tier_n == 1.0 {
+        " A top-5 finish qualifies for Europe."
+    } else {
+        ""
+    };
     rsx! {
         div {
             h2 { style: "margin-bottom: 8px;", "Competitions" }
@@ -184,7 +198,11 @@ pub fn Legacy() -> Element {
     let legacy = get(&world, "legacy").clone();
     let score = engine::legacy::native::score(&legacy, &club);
     let prestige = jsv::or(get(&club, "prestige"), 0.0);
-    let milestone = items(&PRESTIGE_MILESTONES).iter().rev().find(|m| prestige >= num(get(m, "at"))).cloned();
+    let milestone = items(&PRESTIGE_MILESTONES)
+        .iter()
+        .rev()
+        .find(|m| prestige >= num(get(m, "at")))
+        .cloned();
     let progress = j(engine::objectives::founder_objective_progress(s(&club)));
     let objective = get(&world, "founderObjective").clone();
     let records = get(&legacy, "records").clone();
@@ -192,9 +210,20 @@ pub fn Legacy() -> Element {
     let hall = items(get(&legacy, "hallOfFame")).to_vec();
     let ballon = items(get(&legacy, "ballonDorWinners")).to_vec();
     let intakes = items(get(&legacy, "bestIntakes")).to_vec();
-    let history: Vec<Value> = items(get(&legacy, "seasonHistory")).iter().rev().cloned().collect();
+    let history: Vec<Value> = items(get(&legacy, "seasonHistory"))
+        .iter()
+        .rev()
+        .cloned()
+        .collect();
     let founder_done = truthy(get(&objective, "completed"));
-    let founder_text = if founder_done { "Complete".to_string() } else { format!("{}%", ns(jsv::round(num(get(&progress, "percentage")) * 100.0))) };
+    let founder_text = if founder_done {
+        "Complete".to_string()
+    } else {
+        format!(
+            "{}%",
+            ns(jsv::round(num(get(&progress, "percentage")) * 100.0))
+        )
+    };
     rsx! {
         div {
             h2 { style: "margin-bottom: 8px;", "Legacy & History" }

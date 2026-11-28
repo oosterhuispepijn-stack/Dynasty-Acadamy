@@ -12,7 +12,9 @@ fn group_description(id: &str) -> &'static str {
     match id {
         "U13" => "Ages 13-14. Partial visibility: raw grades only. Potential unknown.",
         "U15" => "Ages 15-16. Potential revealed as a range. Personalities are emerging.",
-        "U17" => "Ages 17-18. Mentoring, loans, professional contracts, and first-team promotion unlock here.",
+        "U17" => {
+            "Ages 17-18. Mentoring, loans, professional contracts, and first-team promotion unlock here."
+        }
         "U19" => "Ages 19-20. Polished prospects on the cusp of senior football.",
         "U21" => "Age 21. Reserve bridge to senior football.",
         _ => "",
@@ -30,10 +32,16 @@ fn PotentialCell(player: Value) -> Element {
         return rsx! { span { class: "stat-badge", style: "background: rgba(6,182,212,0.1); color: var(--accent-color);", "{grade(get(&player, \"potential\"))}" } };
     }
     if get(&visibility, "showPotential") == "range" {
-        let low = jsv::max(1.0, (num(get(&player, "potential")) / 10.0).floor() * 10.0 - 5.0);
+        let low = jsv::max(
+            1.0,
+            (num(get(&player, "potential")) / 10.0).floor() * 10.0 - 5.0,
+        );
         return rsx! { span { style: "color: var(--accent-color); font-weight: 700;", "{ns(low)}–{ns(jsv::min(99.0, low + 15.0))}" } };
     }
-    let potential = to_str(nn_v(get(&player, "dynamicPotential"), get(&player, "potential")));
+    let potential = to_str(nn_v(
+        get(&player, "dynamicPotential"),
+        get(&player, "potential"),
+    ));
     rsx! {
         div { style: "display: flex; align-items: center; gap: 12px;",
             span { style: "min-width: 24px; font-weight: 800; color: var(--accent-color);", "{potential}" }
@@ -74,14 +82,26 @@ fn AcademyRow(p: Value, selected: bool) -> Element {
     } else {
         "var(--text-color)"
     };
-    let contract = if path(&p, &["contract", "type"]) == "professional" { "Pro contract" } else { "Scholarship" };
+    let contract = if path(&p, &["contract", "type"]) == "professional" {
+        "Pro contract"
+    } else {
+        "Scholarship"
+    };
     let last = path(&p, &["development", "lastMatchRating"]);
-    let last = if truthy(last) { format!(" • Last match: {}", to_str(last)) } else { String::new() };
+    let last = if truthy(last) {
+        format!(" • Last match: {}", to_str(last))
+    } else {
+        String::new()
+    };
     let injury = get(&p, "injury");
     let injured = truthy(injury) && num(get(injury, "weeksOut")) > 0.0;
     let id = get(&p, "id").clone();
     let (id1, id2, open) = (id.clone(), id.clone(), p.clone());
-    let title = if allowed { "Promote to first team".to_string() } else { to_str(get(&check, "reason")) };
+    let title = if allowed {
+        "Promote to first team".to_string()
+    } else {
+        to_str(get(&check, "reason"))
+    };
     rsx! {
         tr { onclick: move |_| g.selected_player.set(open.clone()),
             td { onclick: move |e| e.stop_propagation(),
@@ -164,7 +184,11 @@ const FOCUS_OPTIONS: [(&str, &str); 9] = [
 
 /// The select's value as the handler's `e.target.value || null`.
 fn or_null(v: String) -> Value {
-    if v.is_empty() { Value::Null } else { Value::from(v) }
+    if v.is_empty() {
+        Value::Null
+    } else {
+        Value::from(v)
+    }
 }
 
 #[component]
@@ -172,13 +196,29 @@ pub fn Training() -> Element {
     let mut g = use_context::<Game>();
     let club = g.club.read().clone();
     let squad = items(get(&club, "squad")).to_vec();
-    let trainees: Vec<Value> = items(get(&club, "academy")).iter().cloned().chain(squad.iter().filter(|p| num(get(p, "age")) <= 23.0).cloned()).collect();
-    let mut mentors: Vec<(String, String)> = items(get(&club, "staffList")).iter().filter(|s| get(s, "role") == "mentor").map(|s| (to_str(get(s, "id")), to_str(get(s, "name")))).collect();
+    let trainees: Vec<Value> = items(get(&club, "academy"))
+        .iter()
+        .cloned()
+        .chain(squad.iter().filter(|p| num(get(p, "age")) <= 23.0).cloned())
+        .collect();
+    let mut mentors: Vec<(String, String)> = items(get(&club, "staffList"))
+        .iter()
+        .filter(|s| get(s, "role") == "mentor")
+        .map(|s| (to_str(get(s, "id")), to_str(get(s, "name"))))
+        .collect();
     mentors.extend(
         squad
             .iter()
-            .filter(|p| nn(path(p, &["personality", "leadership"]), 0.0) >= 13.0 && num(get(p, "age")) >= 28.0)
-            .map(|p| (format!("player-{}", to_str(get(p, "id"))), format!("{} (senior player)", to_str(get(p, "name"))))),
+            .filter(|p| {
+                nn(path(p, &["personality", "leadership"]), 0.0) >= 13.0
+                    && num(get(p, "age")) >= 28.0
+            })
+            .map(|p| {
+                (
+                    format!("player-{}", to_str(get(p, "id"))),
+                    format!("{} (senior player)", to_str(get(p, "name"))),
+                )
+            }),
     );
     rsx! {
         div {

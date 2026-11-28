@@ -2,7 +2,7 @@
 //! `JSON.stringify`/`JSON.parse` with JS's rules, localStorage, dialogs, ids. Formatting goes
 //! through the browser's own `Intl`, so numbers and dates read exactly as they did in React.
 
-use jsv::{Value, get, items, num, truthy};
+use jsv::{Value, get, items};
 
 /// Engine bridge: a jsv value as the `serde_json::Value` the bridged functions take.
 pub fn s(v: &Value) -> serde_json::Value {
@@ -15,7 +15,9 @@ pub fn j(r: Result<serde_json::Value, String>) -> Value {
 }
 
 fn locale() -> String {
-    web_sys::window().and_then(|w| w.navigator().language()).unwrap_or_else(|| "en-US".into())
+    web_sys::window()
+        .and_then(|w| w.navigator().language())
+        .unwrap_or_else(|| "en-US".into())
 }
 
 /// `n.toLocaleString()`.
@@ -36,11 +38,6 @@ pub fn money(n: f64) -> String {
 /// `${x}` for a value.
 pub fn text(v: &Value) -> String {
     jsv::to_str(v)
-}
-
-/// `Math.floor`/`Math.min` style helpers on values, for templates.
-pub fn n(v: &Value) -> f64 {
-    num(v)
 }
 
 /// `JSON.stringify(v)`: `undefined` members dropped, `undefined` in arrays and non-finite
@@ -106,7 +103,9 @@ fn from_json(v: serde_json::Value) -> Value {
         serde_json::Value::Bool(b) => Value::Bool(b),
         serde_json::Value::Number(n) => Value::Number(n.as_f64().unwrap_or(f64::NAN)),
         serde_json::Value::String(s) => Value::from(s),
-        serde_json::Value::Array(list) => Value::from(list.into_iter().map(from_json).collect::<Vec<_>>()),
+        serde_json::Value::Array(list) => {
+            Value::from(list.into_iter().map(from_json).collect::<Vec<_>>())
+        }
         serde_json::Value::Object(map) => {
             let mut out = jsv::Map::new();
             for (k, x) in map {
@@ -147,12 +146,16 @@ pub fn alert(message: &str) {
 
 /// `window.confirm(message)`.
 pub fn confirm(message: &str) -> bool {
-    web_sys::window().and_then(|w| w.confirm_with_message(message).ok()).unwrap_or(false)
+    web_sys::window()
+        .and_then(|w| w.confirm_with_message(message).ok())
+        .unwrap_or(false)
 }
 
 /// `window.prompt(message, default)`.
 pub fn prompt(message: &str, default: &str) -> Option<String> {
-    web_sys::window()?.prompt_with_message_and_default(message, default).ok()?
+    web_sys::window()?
+        .prompt_with_message_and_default(message, default)
+        .ok()?
 }
 
 /// `crypto.randomUUID()`, else `save-${Date.now()}`.
@@ -176,7 +179,8 @@ pub fn time_of(iso: &Value) -> f64 {
 /// `new Date(iso).toLocaleString()`.
 pub fn locale_date_time(iso: &Value) -> String {
     let d = js_sys::Date::new(&wasm_bindgen::JsValue::from_str(&text(iso)));
-    d.to_locale_string(&locale(), &wasm_bindgen::JsValue::UNDEFINED).into()
+    d.to_locale_string(&locale(), &wasm_bindgen::JsValue::UNDEFINED)
+        .into()
 }
 
 /// `getDateForWeekAndDay(week, day)`: a local date from 1 September 2026, with the breaks.
@@ -218,11 +222,6 @@ pub fn date_string(date: &js_sys::Date) -> String {
 /// `list.find(p => p.id === id)`.
 pub fn find_by_id<'a>(list: &'a Value, id: &Value) -> Option<&'a Value> {
     items(list).iter().find(|p| jsv::same(get(p, "id"), id))
-}
-
-/// `!!v`.
-pub fn b(v: &Value) -> bool {
-    truthy(v)
 }
 
 /// `cond ? a : b` for strings inside rsx templates.

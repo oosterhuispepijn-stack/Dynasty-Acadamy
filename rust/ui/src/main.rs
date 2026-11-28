@@ -7,5 +7,7 @@ mod js;
 mod state;
 
 fn main() {
-    dioxus::LaunchBuilder::web().with_cfg(dioxus::web::Config::new().rootname("root")).launch(app::App);
+    dioxus::LaunchBuilder::web()
+        .with_cfg(dioxus::web::Config::new().rootname("root"))
+        .launch(app::App);
 }

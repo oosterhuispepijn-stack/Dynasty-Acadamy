@@ -3,9 +3,14 @@
 //! and write the next ones, as the React closures did.
 
 use dioxus::prelude::*;
-use engine::constants::{ACADEMY_LEVELS, DEFAULT_TACTICS, FORMATIONS, LEAGUE_TIERS, PLAYING_STYLES};
+use engine::constants::{
+    ACADEMY_LEVELS, DEFAULT_TACTICS, FORMATIONS, LEAGUE_TIERS, PLAYING_STYLES,
+};
 use engine::r#match::native::match_engine::Live;
-use jsv::{Map, Value, get, is_nullish, items, json, nn, num, number, or, path, same, spread, to_str, truthy};
+use jsv::{
+    Map, Value, get, is_nullish, items, json, nn, num, number, or, path, same, spread, to_str,
+    truthy,
+};
 
 use crate::js::{self, j, s, usd};
 
@@ -62,25 +67,39 @@ pub static WEEKLY_GAMEPLAY_LOOP: std::sync::LazyLock<Value> = std::sync::LazyLoc
 /// `getDayPlan(day)`.
 pub fn day_plan(day: f64) -> Value {
     let list = items(&WEEKLY_GAMEPLAY_LOOP);
-    list.iter().find(|p| num(get(p, "day")) == day).unwrap_or(&list[0]).clone()
+    list.iter()
+        .find(|p| num(get(p, "day")) == day)
+        .unwrap_or(&list[0])
+        .clone()
 }
 
 /// `getEffectiveTasksForDay(day, gameMode)`.
 pub fn tasks_for_day(day: f64, game_mode: &Value) -> Vec<Value> {
     let plan = day_plan(day);
     let fallback = json!({ "id": "coach-default", "title": "Match Preparation", "description": "Review the squad and tune attacking style before matchday.", "view": "tactics", "action": "Review Tactics" });
-    let filtered = j(engine::game_modes::filter_tasks_for_mode(s(get(&plan, "activities")), s(game_mode), s(&fallback)));
+    let filtered = j(engine::game_modes::filter_tasks_for_mode(
+        s(get(&plan, "activities")),
+        s(game_mode),
+        s(&fallback),
+    ));
     items(&filtered).to_vec()
 }
 
 /// `initialCompletedTaskIds(day, gameMode, currentView)`.
 pub fn initial_completed(day: f64, game_mode: &Value, view: &str) -> Vec<String> {
-    tasks_for_day(day, game_mode).iter().filter(|t| get(t, "view") == view).map(|t| to_str(get(t, "id"))).collect()
+    tasks_for_day(day, game_mode)
+        .iter()
+        .filter(|t| get(t, "view") == view)
+        .map(|t| to_str(get(t, "id")))
+        .collect()
 }
 
 /// `getSafeView(view, gameMode)`.
 pub fn safe_view(view: &str, game_mode: &Value) -> String {
-    to_str(&j(engine::game_modes::get_safe_view(s(&json!(view)), s(game_mode))))
+    to_str(&j(engine::game_modes::get_safe_view(
+        s(&json!(view)),
+        s(game_mode),
+    )))
 }
 
 /// `defaultNewSaveForm`.
@@ -107,8 +126,13 @@ pub fn read_saved_games() -> Value {
         return json!([]);
     };
     let name = path(&data, &["club", "name"]);
-    let slot = if truthy(name) { name.clone() } else { json!("Legacy Save") };
-    let migrated = json!({ "id": "legacy-save", "slotName": slot, "savedAt": js::now_iso(), "data": data });
+    let slot = if truthy(name) {
+        name.clone()
+    } else {
+        json!("Legacy Save")
+    };
+    let migrated =
+        json!({ "id": "legacy-save", "slotName": slot, "savedAt": js::now_iso(), "data": data });
     let list = json!([migrated]);
     js::set_item(SAVE_LIST_KEY, &js::stringify(&list));
     js::remove_item(LEGACY_SAVE_KEY);
@@ -156,8 +180,6 @@ pub struct Game {
     pub transfer_targets: Signal<Value>,
     pub last_match_report: Signal<Value>,
     pub live_match: Signal<Option<LiveMatch>>,
-    /// Bumped on every live-match change, so the screen re-renders.
-    pub live_tick: Signal<u64>,
     pub completed_task_ids: Signal<Vec<String>>,
     pub transfer_message: Signal<String>,
     pub contract_message: Signal<String>,
@@ -192,14 +214,20 @@ pub fn use_game() -> Game {
         transfer_targets: use_signal(|| json!([])),
         last_match_report: use_signal(|| Value::Null),
         live_match: use_signal(|| None),
-        live_tick: use_signal(|| 0),
         completed_task_ids: use_signal(Vec::new),
         transfer_message: use_signal(String::new),
         contract_message: use_signal(String::new),
         recruit_message: use_signal(String::new),
         scout_mission_message: use_signal(String::new),
         settings: use_signal(|| default_settings("dynasty")),
-        world: use_signal(|| engine::game::native::create_world(&json!("Dynasty FC"), 2.0, json!("academy-director"), "dynasty")),
+        world: use_signal(|| {
+            engine::game::native::create_world(
+                &json!("Dynasty FC"),
+                2.0,
+                json!("academy-director"),
+                "dynasty",
+            )
+        }),
         club: use_signal(default_club),
         schedule: use_signal(|| json!([])),
     };
@@ -207,7 +235,12 @@ pub fn use_game() -> Game {
     use_hook(move || {
         let mut g = game;
         let (squad, academy, next_id) = starting_squads("technique");
-        let world = engine::game::native::create_world(&json!("Dynasty FC"), 2.0, json!("academy-director"), "dynasty");
+        let world = engine::game::native::create_world(
+            &json!("Dynasty FC"),
+            2.0,
+            json!("academy-director"),
+            "dynasty",
+        );
         g.player_id_counter.set(next_id);
         g.world.set(world.clone());
         g.club.with_mut(|c| {
@@ -224,25 +257,58 @@ fn starting_squads(dna_type: &str) -> (Value, Value, f64) {
     let mut id = 1.0;
     let mut squad = Vec::new();
     for _ in 0..20 {
-        squad.push(engine::player::native::random_player(number(id), 18.0, 32.0, false, &json!({})));
+        squad.push(engine::player::native::random_player(
+            number(id),
+            18.0,
+            32.0,
+            false,
+            &json!({}),
+        ));
         id += 1.0;
     }
-    let academy = j(engine::player::generate_starting_academy(s(&number(id)), s(&json!(8)), Some(dna_type.to_string())));
+    let academy = j(engine::player::generate_starting_academy(
+        s(&number(id)),
+        s(&json!(8)),
+        Some(dna_type.to_string()),
+    ));
     id += items(&academy).len() as f64;
     (Value::from(squad), academy, id)
 }
 
 fn league_name(tier: &Value) -> Value {
-    get(items(&LEAGUE_TIERS).get((num(tier) - 1.0) as usize).unwrap_or(&Value::Null), "name").clone()
+    get(
+        items(&LEAGUE_TIERS)
+            .get((num(tier) - 1.0) as usize)
+            .unwrap_or(&Value::Null),
+        "name",
+    )
+    .clone()
 }
 
 /// `ourGoals > theirGoals` style comparison of possibly-null values.
 fn with_id(list: &Value, id: &Value, f: impl Fn(&Value) -> Value) -> Value {
-    Value::from(items(list).iter().map(|p| if same(get(p, "id"), id) { f(p) } else { p.clone() }).collect::<Vec<_>>())
+    Value::from(
+        items(list)
+            .iter()
+            .map(|p| {
+                if same(get(p, "id"), id) {
+                    f(p)
+                } else {
+                    p.clone()
+                }
+            })
+            .collect::<Vec<_>>(),
+    )
 }
 
 fn without_id(list: &Value, id: &Value) -> Value {
-    Value::from(items(list).iter().filter(|p| !same(get(p, "id"), id)).cloned().collect::<Vec<_>>())
+    Value::from(
+        items(list)
+            .iter()
+            .filter(|p| !same(get(p, "id"), id))
+            .cloned()
+            .collect::<Vec<_>>(),
+    )
 }
 
 fn merged(base: &Value, fields: Value) -> Value {
@@ -254,13 +320,27 @@ fn merged(base: &Value, fields: Value) -> Value {
 impl Game {
     /// `generateSchedule(season, playerClubName, worldState)`: a double round robin with
     /// shuffled kick-off days.
-    pub fn generate_schedule(&mut self, season: f64, player_club_name: &Value, world: &Value) -> Value {
+    pub fn generate_schedule(
+        &mut self,
+        season: f64,
+        player_club_name: &Value,
+        world: &Value,
+    ) -> Value {
         let tier = or(get(world, "playerTier"), 2.0);
         let league = league_name(&number(tier));
         let teams: Vec<Value> = if truthy(world) {
-            engine::league::native::teams_for_tier(get(world, "aiClubs"), &number(tier), player_club_name, &number(tier))
+            engine::league::native::teams_for_tier(
+                get(world, "aiClubs"),
+                &number(tier),
+                player_club_name,
+                &number(tier),
+            )
         } else {
-            vec![if truthy(player_club_name) { player_club_name.clone() } else { json!("Dynasty FC") }]
+            vec![if truthy(player_club_name) {
+                player_club_name.clone()
+            } else {
+                json!("Dynasty FC")
+            }]
         };
         if teams.len() < 2 {
             return json!([]);
@@ -272,7 +352,13 @@ impl Game {
             let mut matches = Vec::new();
             for i in 0..n.div_ceil(2) {
                 if (i as f64) < n as f64 / 2.0 {
-                    matches.push((round_teams[i].clone(), round_teams.get(n - 1 - i).cloned().unwrap_or_else(jsv::undefined)));
+                    matches.push((
+                        round_teams[i].clone(),
+                        round_teams
+                            .get(n - 1 - i)
+                            .cloned()
+                            .unwrap_or_else(jsv::undefined),
+                    ));
                 }
             }
             rounds.push(matches);
@@ -281,13 +367,41 @@ impl Game {
         }
         let mut all: Vec<Vec<(Value, Value)>> = Vec::new();
         for (r, matches) in rounds.iter().enumerate() {
-            all.push(matches.iter().enumerate().map(|(m, (h, a))| if (r + m) % 2 == 0 { (a.clone(), h.clone()) } else { (h.clone(), a.clone()) }).collect());
+            all.push(
+                matches
+                    .iter()
+                    .enumerate()
+                    .map(|(m, (h, a))| {
+                        if (r + m) % 2 == 0 {
+                            (a.clone(), h.clone())
+                        } else {
+                            (h.clone(), a.clone())
+                        }
+                    })
+                    .collect(),
+            );
         }
         for (r, matches) in rounds.iter().enumerate() {
-            all.push(matches.iter().enumerate().map(|(m, (h, a))| if (r + m) % 2 == 0 { (h.clone(), a.clone()) } else { (a.clone(), h.clone()) }).collect());
+            all.push(
+                matches
+                    .iter()
+                    .enumerate()
+                    .map(|(m, (h, a))| {
+                        if (r + m) % 2 == 0 {
+                            (h.clone(), a.clone())
+                        } else {
+                            (a.clone(), h.clone())
+                        }
+                    })
+                    .collect(),
+            );
         }
         let player_id = get(world, "playerClubId");
-        let player_id = if truthy(player_id) { player_id.clone() } else { json!("player-club") };
+        let player_id = if truthy(player_id) {
+            player_id.clone()
+        } else {
+            json!("player-club")
+        };
         let mut schedule = Vec::new();
         for (index, matches) in all.into_iter().enumerate() {
             let mut days = [5.0, 6.0, 6.0, 6.0, 6.0, 6.0, 7.0, 7.0, 1.0];
@@ -311,7 +425,10 @@ impl Game {
                     x.insert("played", json!(false));
                     x.insert("homeGoals", Value::Null);
                     x.insert("awayGoals", Value::Null);
-                    x.insert("matchDay", days.get(m).map_or_else(jsv::undefined, |d| number(*d)));
+                    x.insert(
+                        "matchDay",
+                        days.get(m).map_or_else(jsv::undefined, |d| number(*d)),
+                    );
                     Value::from(x)
                 })
                 .collect();
@@ -328,10 +445,18 @@ impl Game {
         let field = |k: &str| to_str(get(&form, k));
         let defaults = default_new_save_form();
         let trimmed = |k: &str| engine::save_compatibility::native::js_trim(&field(k)).to_string();
-        let club_name = Some(trimmed("clubName")).filter(|n| !n.is_empty()).unwrap_or_else(|| field_of(&defaults, "clubName"));
-        let manager_name = Some(trimmed("managerName")).filter(|n| !n.is_empty()).unwrap_or_else(|| field_of(&defaults, "managerName"));
-        let game_mode = Some(field("gameMode")).filter(|m| !m.is_empty()).unwrap_or_else(|| "dynasty".into());
-        let dna_type = Some(field("dnaType")).filter(|m| !m.is_empty()).unwrap_or_else(|| "technique".into());
+        let club_name = Some(trimmed("clubName"))
+            .filter(|n| !n.is_empty())
+            .unwrap_or_else(|| field_of(&defaults, "clubName"));
+        let manager_name = Some(trimmed("managerName"))
+            .filter(|n| !n.is_empty())
+            .unwrap_or_else(|| field_of(&defaults, "managerName"));
+        let game_mode = Some(field("gameMode"))
+            .filter(|m| !m.is_empty())
+            .unwrap_or_else(|| "dynasty".into());
+        let dna_type = Some(field("dnaType"))
+            .filter(|m| !m.is_empty())
+            .unwrap_or_else(|| "technique".into());
         let (squad, academy, next_id) = starting_squads(&dna_type);
         let founder = game_mode == "founder";
         let stadium = trimmed("stadiumName");
@@ -346,10 +471,19 @@ impl Game {
             let n = num(get(&form, k));
             if n != 0.0 && !n.is_nan() { n } else { d }
         };
-        let budget = if founder { 0.0 } else { number_or("startingBudget", 1_000_000.0) };
+        let budget = if founder {
+            0.0
+        } else {
+            number_or("startingBudget", 1_000_000.0)
+        };
         let tier = if founder { 4.0 } else { 2.0 };
         let name_v = Value::from(club_name.clone());
-        let world = engine::game::native::create_world(&name_v, tier, get(&form, "difficulty").clone(), &game_mode);
+        let world = engine::game::native::create_world(
+            &name_v,
+            tier,
+            get(&form, "difficulty").clone(),
+            &game_mode,
+        );
         let staff = if founder {
             json!({ "headOfYouth": { "name": "Part-Time Youth Lead", "skill": 42, "wage": 1200 }, "coach": { "name": "Local First-Team Coach", "skill": 46, "wage": 1500 } })
         } else {
@@ -370,7 +504,8 @@ impl Game {
         self.active_save_id.set(None);
         self.save_message.set(String::new());
         self.settings.set(default_settings(&game_mode));
-        self.completed_task_ids.set(initial_completed(1.0, &json!(game_mode), "dashboard"));
+        self.completed_task_ids
+            .set(initial_completed(1.0, &json!(game_mode), "dashboard"));
         self.world.set(world.clone());
         let mut tactics = spread(&DEFAULT_TACTICS);
         tactics.insert("tempo", number(number_or("attackingStyle", 65.0)));
@@ -406,15 +541,26 @@ impl Game {
         let world = self.world.read().clone();
         let slot_name = match &active {
             Some(id) => {
-                let found = items(&saved).iter().find(|x| get(x, "id") == id.as_str()).map(|x| get(x, "slotName").clone());
+                let found = items(&saved)
+                    .iter()
+                    .find(|x| get(x, "id") == id.as_str())
+                    .map(|x| get(x, "slotName").clone());
                 match found {
                     Some(n) if truthy(&n) => n,
                     _ => get(&club, "name").clone(),
                 }
             }
             None => {
-                let typed = engine::save_compatibility::native::js_trim(&to_str(get(&self.new_save_form.read(), "slotName"))).to_string();
-                if typed.is_empty() { get(&club, "name").clone() } else { Value::from(typed) }
+                let typed = engine::save_compatibility::native::js_trim(&to_str(get(
+                    &self.new_save_form.read(),
+                    "slotName",
+                )))
+                .to_string();
+                if typed.is_empty() {
+                    get(&club, "name").clone()
+                } else {
+                    Value::from(typed)
+                }
             }
         };
         let (week, season, day) = (*self.week.read(), *self.season.read(), *self.day.read());
@@ -437,21 +583,32 @@ impl Game {
             "data": data
         });
         let mut next = vec![record];
-        next.extend(items(&saved).iter().filter(|x| get(x, "id") != save_id.as_str()).cloned());
+        next.extend(
+            items(&saved)
+                .iter()
+                .filter(|x| get(x, "id") != save_id.as_str())
+                .cloned(),
+        );
         let next = Value::from(next);
         if !js::set_item(SAVE_LIST_KEY, &js::stringify(&next)) {
-            self.save_message.set("Save failed: storage is full. Delete an old save and try again.".into());
+            self.save_message
+                .set("Save failed: storage is full. Delete an old save and try again.".into());
             return;
         }
         self.saved_games.set(next);
         self.active_save_id.set(Some(save_id));
-        self.save_message.set(format!("{prefix} {}", to_str(&slot_name)));
+        self.save_message
+            .set(format!("{prefix} {}", to_str(&slot_name)));
     }
 
     /// `loadSavedGame(saveId)`.
     pub fn load_saved_game(&mut self, save_id: &str) {
         let saved = self.saved_games.read().clone();
-        let Some(record) = items(&saved).iter().find(|x| get(x, "id") == save_id).cloned() else {
+        let Some(record) = items(&saved)
+            .iter()
+            .find(|x| get(x, "id") == save_id)
+            .cloned()
+        else {
             return;
         };
         match engine::save_compatibility::native::migrate_save_data(get(&record, "data")) {
@@ -461,17 +618,28 @@ impl Game {
                 self.season.set(d("season", 1.0));
                 self.day.set(d("day", 1.0));
                 let mode = path(&data, &["club", "gameMode"]);
-                let mode = if truthy(mode) { mode.clone() } else { json!("dynasty") };
+                let mode = if truthy(mode) {
+                    mode.clone()
+                } else {
+                    json!("dynasty")
+                };
                 let view = get(&data, "view");
-                let view = if is_nullish(view) { "dashboard".to_string() } else { to_str(view) };
+                let view = if is_nullish(view) {
+                    "dashboard".to_string()
+                } else {
+                    to_str(view)
+                };
                 self.view.set(safe_view(&view, &mode));
                 self.selected_player.set(Value::Null);
                 self.compare_ids.set(Vec::new());
                 self.show_compare_modal.set(false);
-                self.player_id_counter.set(num(get(&data, "playerIdCounter")));
+                self.player_id_counter
+                    .set(num(get(&data, "playerIdCounter")));
                 self.show_calendar_modal.set(false);
-                self.scout_reports.set(jsv::nn_v(get(&data, "scoutReports"), &json!([])).clone());
-                self.transfer_targets.set(jsv::nn_v(get(&data, "transferTargets"), &json!([])).clone());
+                self.scout_reports
+                    .set(jsv::nn_v(get(&data, "scoutReports"), &json!([])).clone());
+                self.transfer_targets
+                    .set(jsv::nn_v(get(&data, "transferTargets"), &json!([])).clone());
                 self.last_match_report.set(Value::Null);
                 let mut ids: Vec<String> = Vec::new();
                 for id in items(get(&data, "completedTaskIds")) {
@@ -492,9 +660,18 @@ impl Game {
                 self.save_message.set(String::new());
             }
             Err(error) => {
-                let message = error.split_once(": ").map_or(error.as_str(), |(_, m)| m).to_string();
-                let message = if message.is_empty() { "invalid save data".to_string() } else { message };
-                js::alert(&format!("Could not load this save: {message}. The save was kept."));
+                let message = error
+                    .split_once(": ")
+                    .map_or(error.as_str(), |(_, m)| m)
+                    .to_string();
+                let message = if message.is_empty() {
+                    "invalid save data".to_string()
+                } else {
+                    message
+                };
+                js::alert(&format!(
+                    "Could not load this save: {message}. The save was kept."
+                ));
             }
         }
     }
@@ -502,17 +679,29 @@ impl Game {
     /// `deleteSavedGame(saveId)`.
     pub fn delete_saved_game(&mut self, save_id: &str) {
         let saved = self.saved_games.read().clone();
-        let Some(record) = items(&saved).iter().find(|x| get(x, "id") == save_id).cloned() else {
+        let Some(record) = items(&saved)
+            .iter()
+            .find(|x| get(x, "id") == save_id)
+            .cloned()
+        else {
             return;
         };
-        let name = [get(&record, "slotName"), get(&record, "clubName"), path(&record, &["data", "club", "name"])]
-            .into_iter()
-            .find(|v| truthy(v))
-            .map_or_else(|| "this save".to_string(), to_str);
+        let name = [
+            get(&record, "slotName"),
+            get(&record, "clubName"),
+            path(&record, &["data", "club", "name"]),
+        ]
+        .into_iter()
+        .find(|v| truthy(v))
+        .map_or_else(|| "this save".to_string(), to_str);
         if !js::confirm(&format!("Delete \"{name}\"? This cannot be undone.")) {
             return;
         }
-        let next: Vec<Value> = items(&saved).iter().filter(|x| get(x, "id") != save_id).cloned().collect();
+        let next: Vec<Value> = items(&saved)
+            .iter()
+            .filter(|x| get(x, "id") != save_id)
+            .cloned()
+            .collect();
         let empty = next.is_empty();
         let next = Value::from(next);
         js::set_item(SAVE_LIST_KEY, &js::stringify(&next));
@@ -556,28 +745,55 @@ impl Game {
     /// `renameSavedGame(saveId)`.
     pub fn rename_saved_game(&mut self, save_id: &str) {
         let saved = self.saved_games.read().clone();
-        let Some(record) = items(&saved).iter().find(|x| get(x, "id") == save_id).cloned() else {
+        let Some(record) = items(&saved)
+            .iter()
+            .find(|x| get(x, "id") == save_id)
+            .cloned()
+        else {
             return;
         };
         let current = get(&record, "slotName");
-        let Some(name) = js::prompt("New save name:", &if truthy(current) { to_str(current) } else { String::new() }) else {
+        let Some(name) = js::prompt(
+            "New save name:",
+            &if truthy(current) {
+                to_str(current)
+            } else {
+                String::new()
+            },
+        ) else {
             return;
         };
         let name = engine::save_compatibility::native::js_trim(&name).to_string();
         if name.is_empty() {
             return;
         }
-        let next = items(&saved).iter().map(|x| if get(x, "id") == save_id { merged(x, json!({ "slotName": name.clone() })) } else { x.clone() }).collect::<Vec<_>>();
+        let next = items(&saved)
+            .iter()
+            .map(|x| {
+                if get(x, "id") == save_id {
+                    merged(x, json!({ "slotName": name.clone() }))
+                } else {
+                    x.clone()
+                }
+            })
+            .collect::<Vec<_>>();
         self.persist_saved_games(Value::from(next));
     }
 
     /// `duplicateSavedGame(saveId)`.
     pub fn duplicate_saved_game(&mut self, save_id: &str) {
         let saved = self.saved_games.read().clone();
-        let Some(record) = items(&saved).iter().find(|x| get(x, "id") == save_id).cloned() else {
+        let Some(record) = items(&saved)
+            .iter()
+            .find(|x| get(x, "id") == save_id)
+            .cloned()
+        else {
             return;
         };
-        let copy = merged(&record, json!({ "id": js::random_id(), "slotName": format!("{} (copy)", to_str(get(&record, "slotName"))), "savedAt": js::now_iso() }));
+        let copy = merged(
+            &record,
+            json!({ "id": js::random_id(), "slotName": format!("{} (copy)", to_str(get(&record, "slotName"))), "savedAt": js::now_iso() }),
+        );
         let mut next = vec![copy];
         next.extend(items(&saved).iter().cloned());
         self.persist_saved_games(Value::from(next));
@@ -586,11 +802,19 @@ impl Game {
     /// `exportSavedGame(saveId)`: downloads the record as `<slot>.dynasty.json`.
     pub fn export_saved_game(&self, save_id: &str) {
         let saved = self.saved_games.read().clone();
-        let Some(record) = items(&saved).iter().find(|x| get(x, "id") == save_id).cloned() else {
+        let Some(record) = items(&saved)
+            .iter()
+            .find(|x| get(x, "id") == save_id)
+            .cloned()
+        else {
             return;
         };
         let slot = get(&record, "slotName");
-        let slot = if truthy(slot) { to_str(slot) } else { "save".into() };
+        let slot = if truthy(slot) {
+            to_str(slot)
+        } else {
+            "save".into()
+        };
         let mut file = String::new();
         let mut in_run = false;
         for c in slot.chars() {
@@ -608,7 +832,9 @@ impl Game {
     /// `importSavedGame(text)` after the file is read.
     pub fn import_saved_game(&mut self, text: &str) {
         let outcome = js::parse(text).and_then(|parsed| {
-            engine::save_compatibility::native::validate_imported_save(&parsed).map(|data| (parsed, data)).map_err(|e| e.split_once(": ").map_or(e.clone(), |(_, m)| m.to_string()))
+            engine::save_compatibility::native::validate_imported_save(&parsed)
+                .map(|data| (parsed, data))
+                .map_err(|e| e.split_once(": ").map_or(e.clone(), |(_, m)| m.to_string()))
         });
         match outcome {
             Ok((parsed, data)) => {
@@ -632,8 +858,14 @@ impl Game {
                 self.persist_saved_games(Value::from(next));
             }
             Err(message) => {
-                let message = if message.is_empty() { "invalid save data".to_string() } else { message };
-                js::alert(&format!("Could not import save: {message}. Existing saves were not changed."));
+                let message = if message.is_empty() {
+                    "invalid save data".to_string()
+                } else {
+                    message
+                };
+                js::alert(&format!(
+                    "Could not import save: {message}. Existing saves were not changed."
+                ));
             }
         }
     }
@@ -641,22 +873,48 @@ impl Game {
     /// `calculateWageBill()`.
     pub fn wage_bill(&self) -> f64 {
         let club = self.club.read();
-        let squad: f64 = items(get(&club, "squad")).iter().map(|p| num(path(p, &["contract", "wage"]))).sum();
-        let staff: f64 = jsv::values(get(&club, "staff")).map(|s| or(get(s, "wage"), 0.0)).sum::<f64>()
-            + items(get(&club, "staffList")).iter().map(|s| or(get(s, "wage"), 0.0)).sum::<f64>();
+        let squad: f64 = items(get(&club, "squad"))
+            .iter()
+            .map(|p| num(path(p, &["contract", "wage"])))
+            .sum();
+        let staff: f64 = jsv::values(get(&club, "staff"))
+            .map(|s| or(get(s, "wage"), 0.0))
+            .sum::<f64>()
+            + items(get(&club, "staffList"))
+                .iter()
+                .map(|s| or(get(s, "wage"), 0.0))
+                .sum::<f64>();
         squad + staff
     }
 
     /// `advanceWeek(base)`.
     fn advance_week(&mut self, base: Option<(Value, Value, Value)>) {
-        let (club, world, schedule) = base.unwrap_or_else(|| (self.club.read().clone(), self.world.read().clone(), self.schedule.read().clone()));
+        let (club, world, schedule) = base.unwrap_or_else(|| {
+            (
+                self.club.read().clone(),
+                self.world.read().clone(),
+                self.schedule.read().clone(),
+            )
+        });
         let (week, season) = (*self.week.read(), *self.season.read());
-        let tick = engine::game::native::weekly_tick(&club, &world, &number(week), &number(season), &number(*self.player_id_counter.read()));
+        let tick = engine::game::native::weekly_tick(
+            &club,
+            &world,
+            &number(week),
+            &number(season),
+            &number(*self.player_id_counter.read()),
+        );
         let mut next_club = get(&tick, "club").clone();
         let mut next_world = get(&tick, "world").clone();
         let mut id_counter = get(&tick, "playerIdCounter").clone();
         if week >= 34.0 {
-            let rollover = engine::game::native::season_end(&next_club, &next_world, &number(season), &schedule, &id_counter);
+            let rollover = engine::game::native::season_end(
+                &next_club,
+                &next_world,
+                &number(season),
+                &schedule,
+                &id_counter,
+            );
             next_club = get(&rollover, "club").clone();
             next_world = get(&rollover, "world").clone();
             id_counter = get(&rollover, "playerIdCounter").clone();
@@ -675,12 +933,18 @@ impl Game {
         self.world.set(next_world);
         let progress = engine::club_systems::native::scouting_progress_per_week(&next_club);
         let mission_reports = get(&tick, "scoutMissionReports");
-        let reports = j(engine::scouting::progress_scouting(s(&self.scout_reports.read()), Some(progress)));
+        let reports = j(engine::scouting::progress_scouting(
+            s(&self.scout_reports.read()),
+            Some(progress),
+        ));
         let mut all = items(&reports).to_vec();
         all.extend(items(mission_reports).iter().cloned());
         let start = all.len().saturating_sub(MAX_TRACKED_SCOUT_REPORTS);
         self.scout_reports.set(Value::from(all[start..].to_vec()));
-        let targets = j(engine::scouting::progress_scouting(s(&self.transfer_targets.read()), Some(progress)));
+        let targets = j(engine::scouting::progress_scouting(
+            s(&self.transfer_targets.read()),
+            Some(progress),
+        ));
         self.transfer_targets.set(targets);
     }
 
@@ -696,7 +960,8 @@ impl Game {
         }
         let mode = get(&self.club.read(), "gameMode").clone();
         let view = self.view.read().clone();
-        self.completed_task_ids.set(initial_completed(next_day, &mode, &view));
+        self.completed_task_ids
+            .set(initial_completed(next_day, &mode, &view));
     }
 
     /// `promotePlayer(id)`.
@@ -727,7 +992,8 @@ impl Game {
 
     /// `removeFromCompare(id)`.
     pub fn remove_from_compare(&mut self, id: &Value) {
-        self.compare_ids.with_mut(|ids| ids.retain(|x| !same(x, id)));
+        self.compare_ids
+            .with_mut(|ids| ids.retain(|x| !same(x, id)));
         if self.compare_ids.read().len() < 2 {
             self.show_compare_modal.set(false);
         }
@@ -765,7 +1031,10 @@ impl Game {
             m.insert("opponent", opponent.clone());
             m.insert("home", if home { name.clone() } else { opponent.clone() });
             m.insert("away", if home { opponent } else { name });
-            m.insert(if home { "homeClubId" } else { "awayClubId" }, get(&club, "id").clone());
+            m.insert(
+                if home { "homeClubId" } else { "awayClubId" },
+                get(&club, "id").clone(),
+            );
             m.insert("played", json!(false));
             m.insert("isCup", json!(true));
             return Value::from(m);
@@ -776,26 +1045,52 @@ impl Game {
     /// `buildOpponentTeam(name)`: the opponent's persistent squad, scaled for difficulty.
     fn build_opponent_team(&self, opponent: &Value) -> Value {
         let world = self.world.read();
-        let opponent_club = items(get(&world, "aiClubs")).iter().find(|c| same(get(c, "name"), opponent)).cloned().unwrap_or(Value::Undefined);
+        let opponent_club = items(get(&world, "aiClubs"))
+            .iter()
+            .find(|c| same(get(c, "name"), opponent))
+            .cloned()
+            .unwrap_or(Value::Undefined);
         let config = engine::difficulty::native::config(&world);
         let base_strength = nn(get(&opponent_club, "strength"), 60.0);
-        let strength = engine::difficulty::native::scale_ai_strength(&number(base_strength), config);
+        let strength =
+            engine::difficulty::native::scale_ai_strength(&number(base_strength), config);
         let squad = get(&opponent_club, "squad");
         let base_squad = if items(squad).len() >= 11 {
             squad.clone()
         } else {
-            Value::from((0..14).map(|i| engine::player::native::random_player(number(-(f64::from(i) + 1.0)), 20.0, 32.0, false, &json!({ "qualityBonus": number(base_strength - 60.0) }))).collect::<Vec<_>>())
+            Value::from(
+                (0..14)
+                    .map(|i| {
+                        engine::player::native::random_player(
+                            number(-(f64::from(i) + 1.0)),
+                            20.0,
+                            32.0,
+                            false,
+                            &json!({ "qualityBonus": number(base_strength - 60.0) }),
+                        )
+                    })
+                    .collect::<Vec<_>>(),
+            )
         };
         let squad = engine::difficulty::native::scale_ai_squad(&base_squad, config);
         let formation = get(&opponent_club, "formation");
         let formation = if truthy(formation) && truthy(get(&FORMATIONS, &to_str(formation))) {
             formation.clone()
         } else {
-            let keys: Vec<Value> = FORMATIONS.as_object().map(|o| o.keys().map(|k| Value::from(k.to_string())).collect()).unwrap_or_default();
-            engine::rng::native::pick(&keys).cloned().unwrap_or_else(jsv::undefined)
+            let keys: Vec<Value> = FORMATIONS
+                .as_object()
+                .map(|o| o.keys().map(|k| Value::from(k.to_string())).collect())
+                .unwrap_or_default();
+            engine::rng::native::pick(&keys)
+                .cloned()
+                .unwrap_or_else(jsv::undefined)
         };
         let profile = get(&opponent_club, "tacticalProfile");
-        let style = if truthy(profile) && truthy(get(&PLAYING_STYLES, &to_str(profile))) { profile.clone() } else { json!("possession") };
+        let style = if truthy(profile) && truthy(get(&PLAYING_STYLES, &to_str(profile))) {
+            profile.clone()
+        } else {
+            json!("possession")
+        };
         let mut tactics = spread(&DEFAULT_TACTICS);
         tactics.insert("formation", formation);
         tactics.insert("style", style);
@@ -809,15 +1104,27 @@ impl Game {
         let (week, day) = (*self.week.read(), *self.day.read());
         let config = engine::difficulty::native::config(&world);
         let base_injury = engine::difficulty::native::match_injury_multiplier(config, 1.0);
-        let player_injury = engine::difficulty::native::match_injury_multiplier(config, engine::club_systems::native::medical_injury_multiplier(&club));
+        let player_injury = engine::difficulty::native::match_injury_multiplier(
+            config,
+            engine::club_systems::native::medical_injury_multiplier(&club),
+        );
         let with_medical = |home: bool| {
             let mut m = Map::new();
             m.insert("injuryMultiplier", number(base_injury));
-            m.insert(if home { "homeInjuryMultiplier" } else { "awayInjuryMultiplier" }, number(player_injury));
+            m.insert(
+                if home {
+                    "homeInjuryMultiplier"
+                } else {
+                    "awayInjuryMultiplier"
+                },
+                number(player_injury),
+            );
             m
         };
         let player_team = json!({ "name": get(&club, "name"), "squad": get(&club, "squad"), "tactics": get(&club, "tactics"), "dna": get(&club, "dna"), "academyLevel": get(&club, "academyLevel") });
-        let fixture_team = |m: &Value, side: &str| engine::save_compatibility::native::is_player_fixture_team(m, &json!(side), &club);
+        let fixture_team = |m: &Value, side: &str| {
+            engine::save_compatibility::native::is_player_fixture_team(m, &json!(side), &club)
+        };
         let cup_match = self.cup_match_for_week(week);
         if truthy(&cup_match) {
             if day < num(get(&cup_match, "matchDay")) {
@@ -839,10 +1146,18 @@ impl Game {
             });
         }
         let schedule = self.schedule.read().clone();
-        let Some(current) = items(&schedule).iter().find(|w| num(get(w, "week")) == week).cloned() else {
+        let Some(current) = items(&schedule)
+            .iter()
+            .find(|w| num(get(w, "week")) == week)
+            .cloned()
+        else {
             return json!({ "ok": false, "message": "No match scheduled this week." });
         };
-        let Some(player_match) = items(get(&current, "matches")).iter().find(|m| fixture_team(m, "home") || fixture_team(m, "away")).cloned() else {
+        let Some(player_match) = items(get(&current, "matches"))
+            .iter()
+            .find(|m| fixture_team(m, "home") || fixture_team(m, "away"))
+            .cloned()
+        else {
             return json!({ "ok": false, "message": "No fixture for your club this week." });
         };
         if truthy(get(&player_match, "played")) {
@@ -853,7 +1168,8 @@ impl Game {
             return json!({ "ok": false, "message": format!("The match is scheduled for {date}. Please advance the day first.") });
         }
         let home = fixture_team(&player_match, "home");
-        let rival = self.build_opponent_team(get(&player_match, if home { "away" } else { "home" }));
+        let rival =
+            self.build_opponent_team(get(&player_match, if home { "away" } else { "home" }));
         json!({
             "ok": true, "type": "league", "playerMatch": player_match, "currentWeekSchedule": current, "isPlayerHome": home,
             "homeTeam": if home { player_team.clone() } else { rival.clone() }, "awayTeam": if home { rival } else { player_team },
@@ -870,10 +1186,17 @@ impl Game {
             .filter(|(id, _)| items(squad).iter().any(|p| to_str(get(p, "id")) == **id))
             .map(|(id, r)| (id.to_string(), num(r)))
             .collect();
-        ours.sort_by(|a, b| (b.1 - a.1).partial_cmp(&0.0).unwrap_or(std::cmp::Ordering::Equal));
+        ours.sort_by(|a, b| {
+            (b.1 - a.1)
+                .partial_cmp(&0.0)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
         match ours.first() {
             Some((id, rating)) => {
-                let name = items(squad).iter().find(|p| to_str(get(p, "id")) == *id).map_or_else(jsv::undefined, |p| get(p, "name").clone());
+                let name = items(squad)
+                    .iter()
+                    .find(|p| to_str(get(p, "id")) == *id)
+                    .map_or_else(jsv::undefined, |p| get(p, "name").clone());
                 json!({ "name": name, "rating": number(*rating) })
             }
             None => Value::Null,
@@ -883,13 +1206,16 @@ impl Game {
     fn todays_tasks_visited(&self) -> bool {
         let mode = get(&self.club.read(), "gameMode").clone();
         let done = self.completed_task_ids.read();
-        tasks_for_day(*self.day.read(), &mode).iter().all(|t| done.contains(&to_str(get(t, "id"))))
+        tasks_for_day(*self.day.read(), &mode)
+            .iter()
+            .all(|t| done.contains(&to_str(get(t, "id"))))
     }
 
     /// `completeCupMatch(result, prep)`.
     fn complete_cup_match(&mut self, result: &Value, prep: &Value) -> Value {
         let args = json!({ "club": self.club.read().clone(), "world": self.world.read().clone(), "week": number(*self.week.read()), "season": number(*self.season.read()), "result": result, "prep": prep });
-        let applied = engine::match_flow::native::apply_cup_result(&args).unwrap_or_else(|e| json!({ "ok": false, "message": e }));
+        let applied = engine::match_flow::native::apply_cup_result(&args)
+            .unwrap_or_else(|e| json!({ "ok": false, "message": e }));
         if !truthy(get(&applied, "ok")) {
             return json!({ "ok": false, "message": get(&applied, "message") });
         }
@@ -906,12 +1232,18 @@ impl Game {
             "momentum": get(result, "momentum"), "bestPlayer": Self::best_player(get(&next_club, "squad"), get(result, "ratings")),
             "competition": cup_name.clone()
         }));
-        if truthy(get(&self.settings.read(), "autoAdvanceAfterMatch")) && self.todays_tasks_visited() {
+        if truthy(get(&self.settings.read(), "autoAdvanceAfterMatch"))
+            && self.todays_tasks_visited()
+        {
             let schedule = self.schedule.read().clone();
             self.advance_day(Some((next_club, next_world, schedule)));
             self.save_game("Autosaved");
         }
-        let pens = if truthy(path(outcome, &["playerTie", "penalties"])) { " (pens)" } else { "" };
+        let pens = if truthy(path(outcome, &["playerTie", "penalties"])) {
+            " (pens)"
+        } else {
+            ""
+        };
         json!({ "ok": true, "message": format!("{}: {} {} - {} {}{pens}", to_str(&cup_name), to_str(get(cup_match, "home")), to_str(get(result, "homeGoals")), to_str(get(result, "awayGoals")), to_str(get(cup_match, "away"))) })
     }
 
@@ -931,7 +1263,9 @@ impl Game {
             "awayGoals": get(result, "awayGoals"), "events": get(result, "events"), "stats": get(result, "stats"),
             "momentum": get(result, "momentum"), "bestPlayer": Self::best_player(get(&next_club, "squad"), get(result, "ratings"))
         }));
-        if truthy(get(&self.settings.read(), "autoAdvanceAfterMatch")) && self.todays_tasks_visited() {
+        if truthy(get(&self.settings.read(), "autoAdvanceAfterMatch"))
+            && self.todays_tasks_visited()
+        {
             self.advance_day(Some((next_club, next_world, next_schedule)));
             self.save_game("Autosaved");
         }
@@ -948,8 +1282,19 @@ impl Game {
             return prep;
         }
         let mut options = spread(get(&prep, "options"));
-        options.insert("aiSides", json!([if truthy(get(&prep, "isPlayerHome")) { "away" } else { "home" }]));
-        let engine = Live::create(get(&prep, "homeTeam"), get(&prep, "awayTeam"), &Value::from(options));
+        options.insert(
+            "aiSides",
+            json!([if truthy(get(&prep, "isPlayerHome")) {
+                "away"
+            } else {
+                "home"
+            }]),
+        );
+        let engine = Live::create(
+            get(&prep, "homeTeam"),
+            get(&prep, "awayTeam"),
+            &Value::from(options),
+        );
         self.live_match.set(Some(LiveMatch { engine, prep }));
         json!({ "ok": true, "message": "" })
     }
@@ -960,8 +1305,11 @@ impl Game {
             return json!({ "ok": false, "message": "No live match in progress." });
         };
         let result = live.engine.finalize();
-        let outcome = if get(&live.prep, "type") == "cup" { self.complete_cup_match(&result, &live.prep) } else { self.complete_league_match(&result, &live.prep) };
-        outcome
+        if get(&live.prep, "type") == "cup" {
+            self.complete_cup_match(&result, &live.prep)
+        } else {
+            self.complete_league_match(&result, &live.prep)
+        }
     }
 
     /// `generateScoutReports()`.
@@ -972,7 +1320,11 @@ impl Game {
             return;
         }
         let count = capacity.min(4);
-        let academy_bias = if truthy(get(&self.settings.read(), "youthFocus")) { count.min(3) } else { count.min(1) };
+        let academy_bias = if truthy(get(&self.settings.read(), "youthFocus")) {
+            count.min(3)
+        } else {
+            count.min(1)
+        };
         let club = self.club.read().clone();
         let reveal = f64::from(engine::staff::native::reveal_level(&club));
         let quality = engine::club_systems::native::scouting_prospect_quality_bonus(&club);
@@ -998,14 +1350,18 @@ impl Game {
         let amount = jsv::round(or(&number(num(budget)), 0.0));
         let min = engine::scouting_missions::MIN_SCOUT_BUDGET;
         if amount < min {
-            self.scout_mission_message.set(format!("Minimum scouting budget is {}.", js::money(min)));
+            self.scout_mission_message
+                .set(format!("Minimum scouting budget is {}.", js::money(min)));
             return;
         }
         if num(get(&self.club.read(), "balance")) < amount {
-            self.scout_mission_message.set("Not enough funds for that scouting budget.".into());
+            self.scout_mission_message
+                .set("Not enough funds for that scouting budget.".into());
             return;
         }
-        let mission = engine::scouting_missions::native::create(&json!({ "country": country, "budget": number(amount), "positions": positions, "week": number(*self.week.read()), "season": number(*self.season.read()) }));
+        let mission = engine::scouting_missions::native::create(
+            &json!({ "country": country, "budget": number(amount), "positions": positions, "week": number(*self.week.read()), "season": number(*self.season.read()) }),
+        );
         self.club.with_mut(|c| {
             let b = num(get(c, "balance")) - amount;
             jsv::set(c, "balance", number(b));
@@ -1015,8 +1371,14 @@ impl Game {
             list.push(mission);
             jsv::set(w, "scoutMissions", Value::from(list));
         });
-        let country_name = to_str(get(engine::scouting_missions::native::scout_country(country), "name"));
-        self.scout_mission_message.set(format!("Scouts dispatched to {country_name} with a {} budget — report due in 4 weeks.", js::money(amount)));
+        let country_name = to_str(get(
+            engine::scouting_missions::native::scout_country(country),
+            "name",
+        ));
+        self.scout_mission_message.set(format!(
+            "Scouts dispatched to {country_name} with a {} budget — report due in 4 weeks.",
+            js::money(amount)
+        ));
     }
 
     /// `dismissScoutedPlayer(id)`.
@@ -1029,7 +1391,13 @@ impl Game {
 
     /// The due, unplayed senior fixture (`getDueUnplayedFixture`).
     pub fn due_unplayed_fixture(&self) -> Value {
-        engine::match_flow::native::due_unplayed_fixture(&self.schedule.read(), &self.world.read(), &self.club.read(), &number(*self.week.read()), &number(*self.day.read()))
+        engine::match_flow::native::due_unplayed_fixture(
+            &self.schedule.read(),
+            &self.world.read(),
+            &self.club.read(),
+            &number(*self.week.read()),
+            &number(*self.day.read()),
+        )
     }
 
     /// (today's tasks, all visited, matchday blocked, due fixture).
@@ -1053,8 +1421,15 @@ impl Game {
             return;
         }
         if truthy(&due) {
-            let label = if truthy(get(&due, "isCup")) { format!("{} tie", to_str(get(&due, "competition"))) } else { "league fixture".into() };
-            self.save_message.set(format!("Play your {label} vs {} in Matchday before advancing.", to_str(get(&due, "opponent"))));
+            let label = if truthy(get(&due, "isCup")) {
+                format!("{} tie", to_str(get(&due, "competition")))
+            } else {
+                "league fixture".into()
+            };
+            self.save_message.set(format!(
+                "Play your {label} vs {} in Matchday before advancing.",
+                to_str(get(&due, "opponent"))
+            ));
             let mode = get(&self.club.read(), "gameMode").clone();
             self.view.set(safe_view("matchday", &mode));
             return;
@@ -1078,14 +1453,21 @@ impl Game {
     pub fn navigate(&mut self, target: &str) {
         if target == "inbox" {
             self.world.with_mut(|w| {
-                let inbox: Vec<Value> = items(get(w, "inbox")).iter().map(|i| merged(i, json!({ "read": true }))).collect();
+                let inbox: Vec<Value> = items(get(w, "inbox"))
+                    .iter()
+                    .map(|i| merged(i, json!({ "read": true })))
+                    .collect();
                 jsv::set(w, "inbox", Value::from(inbox));
             });
         }
         let mode = get(&self.club.read(), "gameMode").clone();
         let view = safe_view(target, &mode);
         self.view.set(view.clone());
-        let matching: Vec<String> = tasks_for_day(*self.day.read(), &mode).iter().filter(|t| get(t, "view") == view.as_str()).map(|t| to_str(get(t, "id"))).collect();
+        let matching: Vec<String> = tasks_for_day(*self.day.read(), &mode)
+            .iter()
+            .filter(|t| get(t, "view") == view.as_str())
+            .map(|t| to_str(get(t, "id")))
+            .collect();
         if !matching.is_empty() {
             self.completed_task_ids.with_mut(|ids| {
                 for id in matching {
@@ -1122,7 +1504,8 @@ impl Game {
             return;
         }
         if !engine::constants::native::transfer_window_open(*self.week.read()) {
-            self.transfer_message.set("The transfer window is closed.".into());
+            self.transfer_message
+                .set("The transfer window is closed.".into());
             return;
         }
         let name = to_str(get(&target, "name"));
@@ -1131,23 +1514,41 @@ impl Game {
         let kind = to_str(get(&verdict, "verdict"));
         if kind == "reject" || kind == "counter" {
             self.transfer_message.set(if kind == "reject" {
-                format!("{name}: bid rejected as far too low. They want around {}.", usd(num(&counter)))
+                format!(
+                    "{name}: bid rejected as far too low. They want around {}.",
+                    usd(num(&counter))
+                )
             } else {
                 format!("{name}: counter-offer of {}.", usd(num(&counter)))
             });
-            let targets = with_id(&self.transfer_targets.read(), id, |p| merged(p, json!({ "askingPrice": counter.clone() })));
+            let targets = with_id(&self.transfer_targets.read(), id, |p| {
+                merged(p, json!({ "askingPrice": counter.clone() }))
+            });
             self.transfer_targets.set(targets);
             return;
         }
         let wage = engine::player::native::wage_demand(&target, nn(get(&club, "prestige"), 50.0));
-        let (accepts, _) = engine::transfers::native::accepts_move(&target, &club, &json!({ "tier": get(&self.world.read(), "playerTier"), "wageOffer": number(wage), "playingTime": true }));
+        let (accepts, _) = engine::transfers::native::accepts_move(
+            &target,
+            &club,
+            &json!({ "tier": get(&self.world.read(), "playerTier"), "wageOffer": number(wage), "playingTime": true }),
+        );
         if !accepts {
-            self.transfer_message.set(format!("Fee agreed, but {name} rejected the move - it doesn't fit his career goal ({}).", to_str(get(&target, "careerGoal"))));
+            self.transfer_message.set(format!(
+                "Fee agreed, but {name} rejected the move - it doesn't fit his career goal ({}).",
+                to_str(get(&target, "careerGoal"))
+            ));
             return;
         }
         let morale = engine::transfers::native::settling_in_morale(&target);
-        let contract = merged(get(&target, "contract"), json!({ "wage": number(wage), "years": 3, "type": "professional" }));
-        let signed = merged(&target, json!({ "morale": number(morale), "contract": contract }));
+        let contract = merged(
+            get(&target, "contract"),
+            json!({ "wage": number(wage), "years": 3, "type": "professional" }),
+        );
+        let signed = merged(
+            &target,
+            json!({ "morale": number(morale), "contract": contract }),
+        );
         self.club.with_mut(|c| {
             let b = num(get(c, "balance")) - amount;
             jsv::set(c, "balance", number(b));
@@ -1157,12 +1558,18 @@ impl Game {
         });
         let targets = without_id(&self.transfer_targets.read(), id);
         self.transfer_targets.set(targets);
-        self.transfer_message.set(format!("{name} signs for {} on {}/week!", usd(amount), usd(wage)));
+        self.transfer_message.set(format!(
+            "{name} signs for {} on {}/week!",
+            usd(amount),
+            usd(wage)
+        ));
     }
 
     /// `respondToOffer(offerId, accept)`.
     pub fn respond_to_offer(&mut self, offer_id: &Value, accept: bool) {
-        let Some(offer) = js::find_by_id(get(&self.world.read(), "incomingOffers"), offer_id).cloned() else {
+        let Some(offer) =
+            js::find_by_id(get(&self.world.read(), "incomingOffers"), offer_id).cloned()
+        else {
             return;
         };
         if accept {
@@ -1176,14 +1583,30 @@ impl Game {
                 jsv::set(c, "balance", number(b));
                 let squad = without_id(get(c, "squad"), &player_id);
                 jsv::set(c, "squad", squad);
-                let list: Vec<Value> = items(get(c, "transferList")).iter().filter(|x| !same(x, &player_id)).cloned().collect();
+                let list: Vec<Value> = items(get(c, "transferList"))
+                    .iter()
+                    .filter(|x| !same(x, &player_id))
+                    .cloned()
+                    .collect();
                 jsv::set(c, "transferList", Value::from(list));
             });
             let sell_on = get(&offer, "sellOn");
-            let clause = if truthy(sell_on) { format!(" with a {}% sell-on clause", to_str(sell_on)) } else { String::new() };
-            self.transfer_message.set(format!("{} sold to {} for {}{clause}.", to_str(get(&offer, "playerName")), to_str(get(&offer, "from")), usd(amount)));
+            let clause = if truthy(sell_on) {
+                format!(" with a {}% sell-on clause", to_str(sell_on))
+            } else {
+                String::new()
+            };
+            self.transfer_message.set(format!(
+                "{} sold to {} for {}{clause}.",
+                to_str(get(&offer, "playerName")),
+                to_str(get(&offer, "from")),
+                usd(amount)
+            ));
         } else {
-            self.transfer_message.set(format!("Offer from {} rejected.", to_str(get(&offer, "from"))));
+            self.transfer_message.set(format!(
+                "Offer from {} rejected.",
+                to_str(get(&offer, "from"))
+            ));
         }
         self.world.with_mut(|w| {
             let offers = without_id(get(w, "incomingOffers"), offer_id);
@@ -1207,7 +1630,8 @@ impl Game {
     /// `sellPlayer(id, sellOnPct)`.
     pub fn sell_player(&mut self, id: &Value, sell_on_pct: f64) {
         if !engine::constants::native::transfer_window_open(*self.week.read()) {
-            self.transfer_message.set("The transfer window is closed.".into());
+            self.transfer_message
+                .set("The transfer window is closed.".into());
             return;
         }
         let club = self.club.read().clone();
@@ -1215,10 +1639,12 @@ impl Game {
             return;
         };
         if items(get(&club, "squad")).len() <= 11 {
-            self.transfer_message.set("You cannot sell below a minimum squad of 11 players.".into());
+            self.transfer_message
+                .set("You cannot sell below a minimum squad of 11 players.".into());
             return;
         }
-        let valuation = engine::transfers::native::sale_valuation(&player, sell_on_pct, &self.world.read());
+        let valuation =
+            engine::transfers::native::sale_valuation(&player, sell_on_pct, &self.world.read());
         let fee = num(get(&valuation, "fee"));
         let pct = num(get(&valuation, "sellOnPct"));
         self.club.with_mut(|c| {
@@ -1226,19 +1652,34 @@ impl Game {
             jsv::set(c, "balance", number(b));
             let squad = without_id(get(c, "squad"), id);
             jsv::set(c, "squad", squad);
-            let list: Vec<Value> = items(get(c, "transferList")).iter().filter(|x| !same(x, id)).cloned().collect();
+            let list: Vec<Value> = items(get(c, "transferList"))
+                .iter()
+                .filter(|x| !same(x, id))
+                .cloned()
+                .collect();
             jsv::set(c, "transferList", Value::from(list));
         });
         if pct > 0.0 {
-            let clause = engine::transfers::native::sell_on_clause(&json!({ "player": player, "buyer": get(&valuation, "buyer"), "sellOnPct": number(pct), "fee": number(fee), "season": number(*self.season.read()) }));
+            let clause = engine::transfers::native::sell_on_clause(
+                &json!({ "player": player, "buyer": get(&valuation, "buyer"), "sellOnPct": number(pct), "fee": number(fee), "season": number(*self.season.read()) }),
+            );
             self.world.with_mut(|w| {
                 let mut list = items(get(w, "sellOnClauses")).to_vec();
                 list.push(clause);
                 jsv::set(w, "sellOnClauses", Value::from(list));
             });
         }
-        let clause = if pct > 0.0 { format!(" with a {}% sell-on clause", jsv::number_to_string(pct)) } else { String::new() };
-        self.transfer_message.set(format!("{} sold to {} for {}{clause}.", to_str(get(&player, "name")), to_str(get(&valuation, "buyer")), usd(fee)));
+        let clause = if pct > 0.0 {
+            format!(" with a {}% sell-on clause", jsv::number_to_string(pct))
+        } else {
+            String::new()
+        };
+        self.transfer_message.set(format!(
+            "{} sold to {} for {}{clause}.",
+            to_str(get(&player, "name")),
+            to_str(get(&valuation, "buyer")),
+            usd(fee)
+        ));
     }
 
     /// `respondToAgentOffer(accept)`.
@@ -1248,7 +1689,10 @@ impl Game {
             return;
         }
         let price = num(get(&offer, "askingPrice"));
-        if accept && num(get(&self.club.read(), "balance")) >= price && engine::constants::native::transfer_window_open(*self.week.read()) {
+        if accept
+            && num(get(&self.club.read(), "balance")) >= price
+            && engine::constants::native::transfer_window_open(*self.week.read())
+        {
             let player = get(&offer, "player").clone();
             let morale = engine::transfers::native::settling_in_morale(&player);
             self.club.with_mut(|c| {
@@ -1258,9 +1702,14 @@ impl Game {
                 squad.push(merged(&player, json!({ "morale": number(morale) })));
                 jsv::set(c, "squad", Value::from(squad));
             });
-            self.transfer_message.set(format!("{} signed via his agent for {}.", to_str(get(&player, "name")), usd(price)));
+            self.transfer_message.set(format!(
+                "{} signed via his agent for {}.",
+                to_str(get(&player, "name")),
+                usd(price)
+            ));
         }
-        self.world.with_mut(|w| jsv::set(w, "agentOffer", Value::Null));
+        self.world
+            .with_mut(|w| jsv::set(w, "agentOffer", Value::Null));
     }
 
     /// `loanOutPlayer(id)`.
@@ -1275,10 +1724,19 @@ impl Game {
         }
         let destination = engine::transfers::native::loan_destination(&self.world.read());
         self.club.with_mut(|c| {
-            let academy = with_id(get(c, "academy"), id, |p| merged(p, json!({ "loanedTo": destination.clone(), "hasBeenLoaned": true })));
+            let academy = with_id(get(c, "academy"), id, |p| {
+                merged(
+                    p,
+                    json!({ "loanedTo": destination.clone(), "hasBeenLoaned": true }),
+                )
+            });
             jsv::set(c, "academy", academy);
         });
-        self.transfer_message.set(format!("{} joins {} on loan until the end of the season (+40% development).", to_str(get(&player, "name")), to_str(&destination)));
+        self.transfer_message.set(format!(
+            "{} joins {} on loan until the end of the season (+40% development).",
+            to_str(get(&player, "name")),
+            to_str(&destination)
+        ));
     }
 
     /// `offerContract(id, wage, years, isAcademy)`.
@@ -1288,7 +1746,12 @@ impl Game {
         let Some(player) = js::find_by_id(get(&club, list), id).cloned() else {
             return;
         };
-        let verdict = j(engine::transfers::evaluate_contract_offer(s(&player), s(&club), s(&number(wage)), s(&number(years))));
+        let verdict = j(engine::transfers::evaluate_contract_offer(
+            s(&player),
+            s(&club),
+            s(&number(wage)),
+            s(&number(years)),
+        ));
         let kind = to_str(get(&verdict, "verdict"));
         let name = to_str(get(&player, "name"));
         if kind == "agent-block" {
@@ -1296,17 +1759,30 @@ impl Game {
             return;
         }
         if kind == "reject" || kind == "counter" {
-            self.contract_message.set(format!("{name}: {} (demand ~{}/w)", to_str(get(&verdict, "message")), usd(num(get(&verdict, "demand")))));
+            self.contract_message.set(format!(
+                "{name}: {} (demand ~{}/w)",
+                to_str(get(&verdict, "message")),
+                usd(num(get(&verdict, "demand")))
+            ));
             return;
         }
         let fee = or(get(&verdict, "agentFee"), 0.0);
         if num(get(&club, "balance")) < fee {
-            self.contract_message.set(format!("Deal agreed but you cannot afford the {} agent fee.", usd(fee)));
+            self.contract_message.set(format!(
+                "Deal agreed but you cannot afford the {} agent fee.",
+                usd(fee)
+            ));
             return;
         }
         let update = |p: &Value| {
-            let contract = merged(get(p, "contract"), json!({ "wage": number(wage), "years": number(years), "type": "professional" }));
-            merged(p, json!({ "contract": contract, "morale": number(jsv::min(100.0, nn(get(p, "morale"), 75.0) + 8.0)) }))
+            let contract = merged(
+                get(p, "contract"),
+                json!({ "wage": number(wage), "years": number(years), "type": "professional" }),
+            );
+            merged(
+                p,
+                json!({ "contract": contract, "morale": number(jsv::min(100.0, nn(get(p, "morale"), 75.0) + 8.0)) }),
+            )
         };
         self.club.with_mut(|c| {
             let b = num(get(c, "balance")) - fee;
@@ -1314,14 +1790,27 @@ impl Game {
             let updated = with_id(get(c, list), id, update);
             jsv::set(c, list, updated);
         });
-        let kind_text = if path(&player, &["contract", "type"]) == "professional" { "renewal" } else { "professional contract" };
-        let fee_text = if fee != 0.0 { format!(" (agent fee {})", usd(fee)) } else { String::new() };
-        self.contract_message.set(format!("{name} signed a {}-year {kind_text} at {}/week{fee_text}.", jsv::number_to_string(years), usd(wage)));
+        let kind_text = if path(&player, &["contract", "type"]) == "professional" {
+            "renewal"
+        } else {
+            "professional contract"
+        };
+        let fee_text = if fee != 0.0 {
+            format!(" (agent fee {})", usd(fee))
+        } else {
+            String::new()
+        };
+        self.contract_message.set(format!(
+            "{name} signed a {}-year {kind_text} at {}/week{fee_text}.",
+            jsv::number_to_string(years),
+            usd(wage)
+        ));
     }
 
     /// `hireStaff(id)`.
     pub fn hire_staff(&mut self, id: &Value) {
-        let Some(candidate) = js::find_by_id(get(&self.world.read(), "staffMarket"), id).cloned() else {
+        let Some(candidate) = js::find_by_id(get(&self.world.read(), "staffMarket"), id).cloned()
+        else {
             return;
         };
         self.club.with_mut(|c| {
@@ -1350,27 +1839,45 @@ impl Game {
             return;
         }
         let start = *self.player_id_counter.read();
-        let targets: Vec<Value> = (0..3).map(|i| engine::recruitment::native::create_target(number(start + f64::from(i)), &club, &json!({}))).collect();
+        let targets: Vec<Value> = (0..3)
+            .map(|i| {
+                engine::recruitment::native::create_target(
+                    number(start + f64::from(i)),
+                    &club,
+                    &json!({}),
+                )
+            })
+            .collect();
         self.player_id_counter.set(start + 3.0);
         self.world.with_mut(|w| {
-            let mut list: Vec<Value> = items(get(w, "recruitmentTargets")).iter().filter(|t| get(t, "status") == "monitoring" || get(t, "status") == "battle").cloned().collect();
+            let mut list: Vec<Value> = items(get(w, "recruitmentTargets"))
+                .iter()
+                .filter(|t| get(t, "status") == "monitoring" || get(t, "status") == "battle")
+                .cloned()
+                .collect();
             list.extend(targets);
             jsv::set(w, "recruitmentTargets", Value::from(list));
         });
-        self.recruit_message.set("3 new external prospects identified by your youth scouts.".into());
+        self.recruit_message
+            .set("3 new external prospects identified by your youth scouts.".into());
     }
 
     /// `handleRecruitAction(playerId, actionId)`.
     pub fn recruit_action(&mut self, player_id: &Value, action_id: &Value) {
         let world = self.world.read().clone();
-        let Some(target) = items(get(&world, "recruitmentTargets")).iter().find(|t| same(path(t, &["player", "id"]), player_id)).cloned() else {
+        let Some(target) = items(get(&world, "recruitmentTargets"))
+            .iter()
+            .find(|t| same(path(t, &["player", "id"]), player_id))
+            .cloned()
+        else {
             return;
         };
         let club = self.club.read().clone();
         let outcome = engine::recruitment::native::apply_recruit_action(&target, action_id, &club);
         let cost = get(&outcome, "cost");
         if truthy(cost) && num(get(&club, "balance")) < num(cost) {
-            self.recruit_message.set("Not enough funds for that action.".into());
+            self.recruit_message
+                .set("Not enough funds for that action.".into());
             return;
         }
         if truthy(cost) {
@@ -1382,19 +1889,35 @@ impl Game {
         }
         let next = get(&outcome, "target").clone();
         if get(&next, "status") == "signed" {
-            let signed = merged(get(&next, "player"), json!({ "scoutedLevel": 3, "homegrown": true }));
+            let signed = merged(
+                get(&next, "player"),
+                json!({ "scoutedLevel": 3, "homegrown": true }),
+            );
             self.club.with_mut(|c| {
                 let mut academy = items(get(c, "academy")).to_vec();
                 academy.push(signed);
                 jsv::set(c, "academy", Value::from(academy));
             });
             self.world.with_mut(|w| {
-                let list: Vec<Value> = items(get(w, "recruitmentTargets")).iter().filter(|t| !same(path(t, &["player", "id"]), player_id)).cloned().collect();
+                let list: Vec<Value> = items(get(w, "recruitmentTargets"))
+                    .iter()
+                    .filter(|t| !same(path(t, &["player", "id"]), player_id))
+                    .cloned()
+                    .collect();
                 jsv::set(w, "recruitmentTargets", Value::from(list));
             });
         } else {
             self.world.with_mut(|w| {
-                let list: Vec<Value> = items(get(w, "recruitmentTargets")).iter().map(|t| if same(path(t, &["player", "id"]), player_id) { next.clone() } else { t.clone() }).collect();
+                let list: Vec<Value> = items(get(w, "recruitmentTargets"))
+                    .iter()
+                    .map(|t| {
+                        if same(path(t, &["player", "id"]), player_id) {
+                            next.clone()
+                        } else {
+                            t.clone()
+                        }
+                    })
+                    .collect();
                 jsv::set(w, "recruitmentTargets", Value::from(list));
             });
         }
@@ -1408,7 +1931,8 @@ impl Game {
             return;
         };
         let has_mentor = truthy(&j(engine::staff::has_staff(s(&club), s(&json!("mentor")))));
-        let slots = engine::recruitment::native::wonderkid_slots(&club) - engine::recruitment::native::wonderkid_count(get(&club, "academy")) as f64;
+        let slots = engine::recruitment::native::wonderkid_slots(&club)
+            - engine::recruitment::native::wonderkid_count(get(&club, "academy")) as f64;
         let context = json!({
             "hasMentor": has_mentor, "week": number(*self.week.read()), "season": number(*self.season.read()), "mentorId": "club-mentor",
             "mentorMultiplier": number(engine::club_systems::native::mentor_action_multiplier(&club)), "wonderkidSlotsAvailable": number(slots)
@@ -1420,7 +1944,8 @@ impl Game {
         }
         let cost = get(&outcome, "cost");
         if truthy(cost) && num(get(&club, "balance")) < num(cost) {
-            self.recruit_message.set("Not enough funds for that action.".into());
+            self.recruit_message
+                .set("Not enough funds for that action.".into());
             return;
         }
         let cost = or(cost, 0.0);
@@ -1431,24 +1956,36 @@ impl Game {
             let academy = with_id(get(c, "academy"), player_id, |_| updated.clone());
             jsv::set(c, "academy", academy);
         });
-        self.recruit_message.set(format!("{}: {}", to_str(get(&player, "name")), to_str(get(&outcome, "message"))));
+        self.recruit_message.set(format!(
+            "{}: {}",
+            to_str(get(&player, "name")),
+            to_str(get(&outcome, "message"))
+        ));
     }
 
     /// `handleInboxAction(item, actionId)`.
     pub fn inbox_action(&mut self, item: &Value, action_id: &Value) {
-        let outcome = engine::game::native::inbox_action(&self.club.read(), &self.world.read(), item, action_id);
+        let outcome = engine::game::native::inbox_action(
+            &self.club.read(),
+            &self.world.read(),
+            item,
+            action_id,
+        );
         self.club.set(get(&outcome, "club").clone());
         self.world.set(get(&outcome, "world").clone());
     }
 
     /// `acceptSponsor(offerId)`.
     pub fn accept_sponsor(&mut self, offer_id: &Value) {
-        let Some(offer) = js::find_by_id(get(&self.world.read(), "sponsorOffers"), offer_id).cloned() else {
+        let Some(offer) =
+            js::find_by_id(get(&self.world.read(), "sponsorOffers"), offer_id).cloned()
+        else {
             return;
         };
         let expires = *self.season.read() + num(get(&offer, "seasons"));
         self.club.with_mut(|c| jsv::set(c, "sponsorDeal", json!({ "name": get(&offer, "name"), "weekly": get(&offer, "weekly"), "expiresSeason": number(expires) })));
-        self.world.with_mut(|w| jsv::set(w, "sponsorOffers", Value::Null));
+        self.world
+            .with_mut(|w| jsv::set(w, "sponsorOffers", Value::Null));
     }
 
     /// `expandStadium()`.
@@ -1456,14 +1993,22 @@ impl Game {
         let capacity = num(path(&self.club.read(), &["stadium", "capacity"]));
         let cost = engine::economy::native::expansion_cost(capacity);
         let seats = engine::economy::native::expansion_seats(capacity);
-        if num(get(&self.club.read(), "balance")) < cost || truthy(get(&self.world.read(), "stadiumUpgrade")) {
+        if num(get(&self.club.read(), "balance")) < cost
+            || truthy(get(&self.world.read(), "stadiumUpgrade"))
+        {
             return;
         }
         self.club.with_mut(|c| {
             let b = num(get(c, "balance")) - cost;
             jsv::set(c, "balance", number(b));
         });
-        self.world.with_mut(|w| jsv::set(w, "stadiumUpgrade", json!({ "seats": number(seats), "weeksLeft": 8 })));
+        self.world.with_mut(|w| {
+            jsv::set(
+                w,
+                "stadiumUpgrade",
+                json!({ "seats": number(seats), "weeksLeft": 8 }),
+            )
+        });
     }
 
     /// `upgradeAcademy()`.
@@ -1474,7 +2019,9 @@ impl Game {
             return;
         };
         let cost = num(get(&next, "cost"));
-        if num(get(&self.club.read(), "balance")) < cost || truthy(get(&self.world.read(), "academyUpgrade")) {
+        if num(get(&self.club.read(), "balance")) < cost
+            || truthy(get(&self.world.read(), "academyUpgrade"))
+        {
             return;
         }
         self.club.with_mut(|c| {
@@ -1492,9 +2039,19 @@ impl Game {
             if field == "formation" {
                 let prev = get(&tactics, "lineup");
                 let manual = prev.is_array()
-                    && items(prev).len() == engine::lineup::native::lineup_size(get(&tactics, "formation"))
+                    && items(prev).len()
+                        == engine::lineup::native::lineup_size(get(&tactics, "formation"))
                     && items(prev).iter().any(|id| !id.is_null());
-                let next = if manual { Value::from(engine::lineup::native::remap_lineup_for_formation(prev, get(&tactics, "formation"), &value, get(c, "squad"))) } else { json!([]) };
+                let next = if manual {
+                    Value::from(engine::lineup::native::remap_lineup_for_formation(
+                        prev,
+                        get(&tactics, "formation"),
+                        &value,
+                        get(c, "squad"),
+                    ))
+                } else {
+                    json!([])
+                };
                 t.insert("formation", value);
                 t.insert("lineup", next);
             } else {
@@ -1517,16 +2074,33 @@ impl Game {
     pub fn update_youth_tactics(&mut self, group_id: &str, field: &str, value: Value) {
         self.club.with_mut(|c| {
             let group = get(get(c, "youthTactics"), group_id);
-            let group = if truthy(group) { group.clone() } else { json!({ "formation": "4-3-3", "lineup": [] }) };
+            let group = if truthy(group) {
+                group.clone()
+            } else {
+                json!({ "formation": "4-3-3", "lineup": [] })
+            };
             let mut g = spread(&group);
             if field == "formation" {
                 let lineup = get(&group, "lineup");
                 let manual = lineup.is_array()
-                    && items(lineup).len() == engine::lineup::native::lineup_size(get(&group, "formation"))
+                    && items(lineup).len()
+                        == engine::lineup::native::lineup_size(get(&group, "formation"))
                     && items(lineup).iter().any(|id| !id.is_null());
                 let split = engine::youth::native::split_by_age_group(get(c, "academy"));
-                let squad = split.get(group_id.to_uppercase().as_str()).cloned().unwrap_or_else(|| json!([]));
-                let next = if manual { Value::from(engine::lineup::native::remap_lineup_for_formation(lineup, get(&group, "formation"), &value, &squad)) } else { json!([]) };
+                let squad = split
+                    .get(group_id.to_uppercase().as_str())
+                    .cloned()
+                    .unwrap_or_else(|| json!([]));
+                let next = if manual {
+                    Value::from(engine::lineup::native::remap_lineup_for_formation(
+                        lineup,
+                        get(&group, "formation"),
+                        &value,
+                        &squad,
+                    ))
+                } else {
+                    json!([])
+                };
                 g.insert("formation", value);
                 g.insert("lineup", next);
             } else {
@@ -1543,9 +2117,23 @@ impl Game {
         let club = self.club.read().clone();
         let world = self.world.read().clone();
         let tactics = get(&club, "youthTactics");
-        let tactics = if truthy(tactics) { tactics.clone() } else { json!({}) };
-        let ai = num(get(engine::difficulty::native::config(&world), "aiStrength"));
-        let result = engine::youth::native::preview_fixture(group_id, get(&club, "academy"), get(&world, "youth"), &number(*self.week.read()), &tactics, ai);
+        let tactics = if truthy(tactics) {
+            tactics.clone()
+        } else {
+            json!({})
+        };
+        let ai = num(get(
+            engine::difficulty::native::config(&world),
+            "aiStrength",
+        ));
+        let result = engine::youth::native::preview_fixture(
+            group_id,
+            get(&club, "academy"),
+            get(&world, "youth"),
+            &number(*self.week.read()),
+            &tactics,
+            ai,
+        );
         if !truthy(get(&result, "error")) {
             let youth = get(&result, "youth").clone();
             self.world.with_mut(|w| jsv::set(w, "youth", youth));
@@ -1576,13 +2164,21 @@ impl Game {
     pub fn upgrade_facility(&mut self, key: &str) {
         let club = self.club.read().clone();
         let level = num(path(&club, &["facilities", key]));
-        let multiplier = if truthy(path(&club, &["hardcoreRules", "expensiveFacilityUpgrades"])) { 150_000.0 } else { 75_000.0 };
+        let multiplier = if truthy(path(&club, &["hardcoreRules", "expensiveFacilityUpgrades"])) {
+            150_000.0
+        } else {
+            75_000.0
+        };
         let cost = level * multiplier;
-        if num(get(&club, "balance")) < cost || level >= 5.0 || truthy(get(&self.world.read(), "facilityUpgrade")) {
+        if num(get(&club, "balance")) < cost
+            || level >= 5.0
+            || truthy(get(&self.world.read(), "facilityUpgrade"))
+        {
             return;
         }
         let target = level + 1.0;
-        let weeks = engine::club_systems::native::facility_upgrade_weeks(&json!(key), &number(target));
+        let weeks =
+            engine::club_systems::native::facility_upgrade_weeks(&json!(key), &number(target));
         self.club.with_mut(|c| {
             let b = num(get(c, "balance")) - cost;
             jsv::set(c, "balance", number(b));
@@ -1592,7 +2188,12 @@ impl Game {
 
     /// `updateClubName(name)`.
     pub fn update_club_name(&mut self, name: &str) {
-        let renamed = engine::save_compatibility::native::rename_player_club(&self.club.read(), &self.world.read(), &self.schedule.read(), &json!(name));
+        let renamed = engine::save_compatibility::native::rename_player_club(
+            &self.club.read(),
+            &self.world.read(),
+            &self.schedule.read(),
+            &json!(name),
+        );
         if let Ok((club, world, schedule)) = renamed {
             self.club.set(club);
             self.world.set(world);
@@ -1604,15 +2205,31 @@ impl Game {
     pub fn player_match_for_week(&self, week: f64) -> Value {
         let schedule = self.schedule.read();
         let club = self.club.read();
-        let Some(w) = items(&schedule).iter().find(|m| num(get(m, "week")) == week) else {
+        let Some(w) = items(&schedule)
+            .iter()
+            .find(|m| num(get(m, "week")) == week)
+        else {
             return Value::Null;
         };
-        let fixture = |m: &Value, side: &str| engine::save_compatibility::native::is_player_fixture_team(m, &json!(side), &club);
-        let Some(m) = items(get(w, "matches")).iter().find(|m| fixture(m, "home") || fixture(m, "away")) else {
+        let fixture = |m: &Value, side: &str| {
+            engine::save_compatibility::native::is_player_fixture_team(m, &json!(side), &club)
+        };
+        let Some(m) = items(get(w, "matches"))
+            .iter()
+            .find(|m| fixture(m, "home") || fixture(m, "away"))
+        else {
             return Value::Null;
         };
         let opponent = get(m, if fixture(m, "home") { "away" } else { "home" }).clone();
-        let result = if truthy(get(m, "played")) { Value::from(format!("{} - {}", to_str(get(m, "homeGoals")), to_str(get(m, "awayGoals")))) } else { Value::Null };
+        let result = if truthy(get(m, "played")) {
+            Value::from(format!(
+                "{} - {}",
+                to_str(get(m, "homeGoals")),
+                to_str(get(m, "awayGoals"))
+            ))
+        } else {
+            Value::Null
+        };
         merged(m, json!({ "opponent": opponent, "result": result }))
     }
 
@@ -1620,14 +2237,20 @@ impl Game {
     pub fn current_week_match(&self) -> Value {
         let week = *self.week.read();
         let cup = self.cup_match_for_week(week);
-        if truthy(&cup) { cup } else { self.player_match_for_week(week) }
+        if truthy(&cup) {
+            cup
+        } else {
+            self.player_match_for_week(week)
+        }
     }
 
     /// `playerSchedule`: one row per week from the player's point of view.
     pub fn player_schedule(&self) -> Value {
         let schedule = self.schedule.read();
         let club = self.club.read();
-        let fixture = |m: &Value, side: &str| engine::save_compatibility::native::is_player_fixture_team(m, &json!(side), &club);
+        let fixture = |m: &Value, side: &str| {
+            engine::save_compatibility::native::is_player_fixture_team(m, &json!(side), &club)
+        };
         Value::from(
             items(&schedule)
                 .iter()
@@ -1658,10 +2281,19 @@ impl Game {
         }
         let world = self.world.read();
         let club = self.club.read();
-        match items(get(&world, "aiClubs")).iter().find(|c| same(get(c, "name"), get(&current, "opponent"))) {
+        match items(get(&world, "aiClubs"))
+            .iter()
+            .find(|c| same(get(c, "name"), get(&current, "opponent")))
+        {
             Some(opponent) => {
-                let scaled = engine::difficulty::native::scale_ai_strength(get(opponent, "strength"), engine::difficulty::native::config(&world));
-                merged(opponent, json!({ "strength": number(engine::club_systems::native::opponent_strength_estimate(scaled, &club)) }))
+                let scaled = engine::difficulty::native::scale_ai_strength(
+                    get(opponent, "strength"),
+                    engine::difficulty::native::config(&world),
+                );
+                merged(
+                    opponent,
+                    json!({ "strength": number(engine::club_systems::native::opponent_strength_estimate(scaled, &club)) }),
+                )
             }
             None => Value::Null,
         }
@@ -1670,14 +2302,21 @@ impl Game {
     /// `recentForm`: the last five results, newest first.
     pub fn recent_form(&self) -> Vec<&'static str> {
         let schedule = self.player_schedule();
-        let played: Vec<&Value> = items(&schedule).iter().filter(|m| truthy(get(m, "played")) && truthy(get(m, "result"))).collect();
+        let played: Vec<&Value> = items(&schedule)
+            .iter()
+            .filter(|m| truthy(get(m, "played")) && truthy(get(m, "result")))
+            .collect();
         let start = played.len().saturating_sub(5);
         played[start..]
             .iter()
             .rev()
             .map(|m| {
                 let home = truthy(get(m, "isHome"));
-                let (ours, theirs) = if home { (get(m, "homeGoals"), get(m, "awayGoals")) } else { (get(m, "awayGoals"), get(m, "homeGoals")) };
+                let (ours, theirs) = if home {
+                    (get(m, "homeGoals"), get(m, "awayGoals"))
+                } else {
+                    (get(m, "awayGoals"), get(m, "homeGoals"))
+                };
                 if gt(ours, theirs) {
                     "W"
                 } else if gt(theirs, ours) {
@@ -1695,7 +2334,11 @@ impl Game {
             "club": self.club.read().clone(), "scoutReports": self.scout_reports.read().clone(),
             "transferTargets": self.transfer_targets.read().clone(), "world": self.world.read().clone()
         }));
-        self.compare_ids.read().iter().filter_map(|id| all.iter().find(|p| same(get(p, "id"), id)).cloned()).collect()
+        self.compare_ids
+            .read()
+            .iter()
+            .filter_map(|id| all.iter().find(|p| same(get(p, "id"), id)).cloned())
+            .collect()
     }
 
     /// `scoutRevealLevel(club)`.
@@ -1705,7 +2348,10 @@ impl Game {
 
     /// `hasStaff(club, role)`.
     pub fn has_staff(&self, role: &str) -> bool {
-        truthy(&j(engine::staff::has_staff(s(&self.club.read()), s(&json!(role)))))
+        truthy(&j(engine::staff::has_staff(
+            s(&self.club.read()),
+            s(&json!(role)),
+        )))
     }
 }
 
@@ -1725,7 +2371,11 @@ fn download(name: &str, contents: &str) {
     let Ok(url) = web_sys::Url::create_object_url_with_blob(&blob) else {
         return;
     };
-    if let Some(link) = web_sys::window().and_then(|w| w.document()).and_then(|d| d.create_element("a").ok()).and_then(|e| e.dyn_into::<web_sys::HtmlAnchorElement>().ok()) {
+    if let Some(link) = web_sys::window()
+        .and_then(|w| w.document())
+        .and_then(|d| d.create_element("a").ok())
+        .and_then(|e| e.dyn_into::<web_sys::HtmlAnchorElement>().ok())
+    {
         link.set_href(&url);
         link.set_download(name);
         link.click();

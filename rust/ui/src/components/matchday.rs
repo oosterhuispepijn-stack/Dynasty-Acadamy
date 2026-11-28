@@ -12,7 +12,11 @@ use crate::state::Game;
 
 #[component]
 fn StatBar(label: String, home: f64, away: f64, #[props(default)] suffix: String) -> Element {
-    let total = if home + away == 0.0 || (home + away).is_nan() { 1.0 } else { home + away };
+    let total = if home + away == 0.0 || (home + away).is_nan() {
+        1.0
+    } else {
+        home + away
+    };
     rsx! {
         div { style: "margin-bottom: 16px;",
             div { style: "display: flex; justify-content: space-between; font-size: 0.8rem; margin-bottom: 6px;",
@@ -39,7 +43,15 @@ pub fn MatchdayView() -> Element {
     }
 }
 
-const DAY_NAMES: [&str; 7] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const DAY_NAMES: [&str; 7] = [
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday",
+];
 
 #[component]
 fn Matchday() -> Element {
@@ -50,32 +62,76 @@ fn Matchday() -> Element {
     let (week, day) = (g.week.cloned(), g.day.cloned());
     let schedule = g.player_schedule();
     let played: Vec<Value> = {
-        let all: Vec<&Value> = items(&schedule).iter().filter(|m| truthy(get(m, "played"))).collect();
-        all[all.len().saturating_sub(5)..].iter().rev().map(|m| (*m).clone()).collect()
+        let all: Vec<&Value> = items(&schedule)
+            .iter()
+            .filter(|m| truthy(get(m, "played")))
+            .collect();
+        all[all.len().saturating_sub(5)..]
+            .iter()
+            .rev()
+            .map(|m| (*m).clone())
+            .collect()
     };
     let already = truthy(get(&next, "played"));
-    let match_day = if truthy(&next) { num(get(&next, "matchDay")) } else { 6.0 };
+    let match_day = if truthy(&next) {
+        num(get(&next, "matchDay"))
+    } else {
+        6.0
+    };
     let ready = truthy(&next) && day >= match_day;
     let days_to = match_day - day;
-    let day_name = DAY_NAMES.get((match_day - 1.0) as usize).copied().unwrap_or("undefined");
-    let date = js::locale_date(&js::date_for(week, match_day), "en-US", &[("weekday", "long"), ("month", "long"), ("day", "numeric")]);
+    let day_name = DAY_NAMES
+        .get((match_day - 1.0) as usize)
+        .copied()
+        .unwrap_or("undefined");
+    let date = js::locale_date(
+        &js::date_for(week, match_day),
+        "en-US",
+        &[("weekday", "long"), ("month", "long"), ("day", "numeric")],
+    );
     let auto = truthy(get(&g.settings.read(), "autoAdvanceAfterMatch"));
     let report = g.last_match_report.read().clone();
     let title = if truthy(&next) {
         let home = get(&next, "home");
         let away = get(&next, "away");
-        format!("{} vs {}", if truthy(home) { to_str(home) } else { to_str(get(&club, "name")) }, if truthy(away) { to_str(away) } else { to_str(get(&next, "opponent")) })
+        format!(
+            "{} vs {}",
+            if truthy(home) {
+                to_str(home)
+            } else {
+                to_str(get(&club, "name"))
+            },
+            if truthy(away) {
+                to_str(away)
+            } else {
+                to_str(get(&next, "opponent"))
+            }
+        )
     } else {
         format!("{} vs Season Complete", to_str(get(&club, "name")))
     };
     let formation = path(&club, &["tactics", "formation"]);
-    let formation = if truthy(formation) { to_str(formation) } else { "4-3-3".into() };
+    let formation = if truthy(formation) {
+        to_str(formation)
+    } else {
+        "4-3-3".into()
+    };
     let status = if already {
         "This fixture has been played.".to_string()
     } else if !ready {
-        format!("The match is scheduled on {day_name}. Please advance {} more day(s) to play.", ns(days_to))
+        format!(
+            "The match is scheduled on {day_name}. Please advance {} more day(s) to play.",
+            ns(days_to)
+        )
     } else {
-        format!("Formation {formation} • {}", if auto { "Auto advance is on." } else { "Set your tactics, then play." })
+        format!(
+            "Formation {formation} • {}",
+            if auto {
+                "Auto advance is on."
+            } else {
+                "Set your tactics, then play."
+            }
+        )
     };
     let blocked = !ready || already;
     let label = if already {
@@ -131,15 +187,27 @@ fn Matchday() -> Element {
 
 /// One momentum segment's bar: up for the home side, down for the away side.
 fn momentum_bar(seg: f64) -> String {
-    let (color, margin) = if seg >= 0.0 { ("var(--accent-color)", "margin-top: auto;") } else { ("var(--danger-color, #ef4444)", "margin-bottom: auto;") };
-    format!("height: {}%; background: {color}; border-radius: 3px; align-self: stretch; {margin}", ns(seg.abs() * 45.0 + 5.0))
+    let (color, margin) = if seg >= 0.0 {
+        ("var(--accent-color)", "margin-top: auto;")
+    } else {
+        ("var(--danger-color, #ef4444)", "margin-bottom: auto;")
+    };
+    format!(
+        "height: {}%; background: {color}; border-radius: 3px; align-self: stretch; {margin}",
+        ns(seg.abs() * 45.0 + 5.0)
+    )
 }
 
 #[component]
 fn Report(report: Value) -> Element {
     let events = items(get(&report, "events")).to_vec();
     let stats = get(&report, "stats").clone();
-    let pair = |k: &str| (num(&items(get(&stats, k)).first().cloned().unwrap_or_default()), num(&items(get(&stats, k)).get(1).cloned().unwrap_or_default()));
+    let pair = |k: &str| {
+        (
+            num(&items(get(&stats, k)).first().cloned().unwrap_or_default()),
+            num(&items(get(&stats, k)).get(1).cloned().unwrap_or_default()),
+        )
+    };
     let (ph, pa) = pair("possession");
     let (sh, sa) = pair("shots");
     let (oh, oa) = pair("onTarget");
@@ -223,10 +291,20 @@ fn pitch_xy(slot: &Value, side: &str) -> (f64, f64) {
         return (50.0, 50.0);
     }
     let (depth, lateral) = (num(get(pitch, "y")), num(get(pitch, "x")));
-    if side == "home" { ((100.0 - depth) / 2.0, lateral) } else { ((100.0 + depth) / 2.0, 100.0 - lateral) }
+    if side == "home" {
+        ((100.0 - depth) / 2.0, lateral)
+    } else {
+        ((100.0 + depth) / 2.0, 100.0 - lateral)
+    }
 }
 
-const LIVE_SLIDERS: [(&str, &str); 5] = [("tempo", "Tempo"), ("pressingHeight", "Pressing"), ("defensiveLine", "Def. Line"), ("teamWidth", "Width"), ("passRisk", "Pass Risk")];
+const LIVE_SLIDERS: [(&str, &str); 5] = [
+    ("tempo", "Tempo"),
+    ("pressingHeight", "Pressing"),
+    ("defensiveLine", "Def. Line"),
+    ("teamWidth", "Width"),
+    ("passRisk", "Pass Risk"),
+];
 
 #[component]
 fn LiveMatch() -> Element {
@@ -262,22 +340,39 @@ fn LiveMatch() -> Element {
         loop {
             js::sleep(400).await;
             let current = speed.cloned();
-            let finished = g.live_match.read().as_ref().is_none_or(|l| truthy(get(&l.engine.to_value(), "finished")));
+            let finished = g
+                .live_match
+                .read()
+                .as_ref()
+                .is_none_or(|l| truthy(get(&l.engine.to_value(), "finished")));
             if current <= 0.0 || finished {
                 continue;
             }
             let stopped = step_capped(current);
-            let finished = g.live_match.read().as_ref().is_none_or(|l| truthy(get(&l.engine.to_value(), "finished")));
+            let finished = g
+                .live_match
+                .read()
+                .as_ref()
+                .is_none_or(|l| truthy(get(&l.engine.to_value(), "finished")));
             if stopped || finished {
                 speed.set(0.0);
             }
         }
     });
 
-    let Some((state, prep)) = g.live_match.read().as_ref().map(|l| (l.engine.to_value(), l.prep.clone())) else {
+    let Some((state, prep)) = g
+        .live_match
+        .read()
+        .as_ref()
+        .map(|l| (l.engine.to_value(), l.prep.clone()))
+    else {
         return rsx! {};
     };
-    let side_key = if truthy(get(&prep, "isPlayerHome")) { "home" } else { "away" };
+    let side_key = if truthy(get(&prep, "isPlayerHome")) {
+        "home"
+    } else {
+        "away"
+    };
     let side = get(&state, side_key).clone();
     let minute = num(get(&state, "minute"));
     let finished = truthy(get(&state, "finished"));
@@ -285,28 +380,56 @@ fn LiveMatch() -> Element {
     let at_half_time = (44.0..=46.0).contains(&minute) && !finished;
     let events: Vec<Value> = {
         let all = items(get(&state, "events"));
-        all[all.len().saturating_sub(14)..].iter().rev().cloned().collect()
+        all[all.len().saturating_sub(14)..]
+            .iter()
+            .rev()
+            .cloned()
+            .collect()
     };
     let strength = |k: &str| {
         let s = path(&state, &[k, "strength"]);
         if truthy(s) { num(s) } else { 1.0 }
     };
     let home_share = strength("home") / (strength("home") + strength("away"));
-    let edge = nn(path(&state, &["home", "mods", "control"]), 0.0) - nn(path(&state, &["away", "mods", "control"]), 0.0);
-    let poss_home = if kicked_off { jsv::max(25.0, jsv::min(75.0, jsv::round(50.0 + edge * 30.0 + (home_share - 0.5) * 40.0))) } else { 50.0 };
+    let edge = nn(path(&state, &["home", "mods", "control"]), 0.0)
+        - nn(path(&state, &["away", "mods", "control"]), 0.0);
+    let poss_home = if kicked_off {
+        jsv::max(
+            25.0,
+            jsv::min(
+                75.0,
+                jsv::round(50.0 + edge * 30.0 + (home_share - 0.5) * 40.0),
+            ),
+        )
+    } else {
+        50.0
+    };
     let momentum_list = items(get(&state, "momentum"));
     let last = momentum_list.last().map_or(0.0, num);
-    let momentum = jsv::max(-1.0, jsv::min(1.0, jsv::or(get(&state, "segmentSwing"), 0.0) * 0.5 + last * 0.5));
+    let momentum = jsv::max(
+        -1.0,
+        jsv::min(
+            1.0,
+            jsv::or(get(&state, "segmentSwing"), 0.0) * 0.5 + last * 0.5,
+        ),
+    );
     let momentum_pct = jsv::round((momentum + 1.0) * 50.0);
     let current_speed = speed.cloned();
     let selected = sub_out.read().clone();
     let talk_given = truthy(get(&side, "halfTimeTalk"));
-    let coming_off = items(get(&side, "eleven")).iter().find(|s| same(path(s, &["player", "id"]), &selected)).map(|s| to_str(path(s, &["player", "name"])));
+    let coming_off = items(get(&side, "eleven"))
+        .iter()
+        .find(|s| same(path(s, &["player", "id"]), &selected))
+        .map(|s| to_str(path(s, &["player", "name"])));
     let stat = |k: &str, key: &str| to_str(path(&state, &[k, key]));
     let xg = |k: &str| ns(jsv::round(num(path(&state, &[k, "xg"])) * 100.0) / 100.0);
 
     let mut pick_out = move |id: Value| {
-        let next = if same(&sub_out.read(), &id) { Value::Null } else { id };
+        let next = if same(&sub_out.read(), &id) {
+            Value::Null
+        } else {
+            id
+        };
         sub_out.set(next);
         notice.set(String::new());
     };

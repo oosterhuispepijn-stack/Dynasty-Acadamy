@@ -37,7 +37,9 @@ fn tier_name(tier: &Value) -> String {
     if index < 0.0 || index.fract() != 0.0 {
         return "undefined".into();
     }
-    items(&LEAGUE_TIERS).get(index as usize).map_or_else(|| "undefined".into(), |t| to_str(get(t, "name")))
+    items(&LEAGUE_TIERS)
+        .get(index as usize)
+        .map_or_else(|| "undefined".into(), |t| to_str(get(t, "name")))
 }
 
 #[component]
@@ -131,18 +133,44 @@ fn SaveSlot(save: Value) -> Element {
     let tier = get(&summary, "tier");
     let league = if truthy(tier) {
         let index = num(tier) - 1.0;
-        items(&LEAGUE_TIERS).get(index as usize).filter(|_| index >= 0.0 && index.fract() == 0.0).map(|t| get(t, "name").clone()).unwrap_or(Value::Undefined)
+        items(&LEAGUE_TIERS)
+            .get(index as usize)
+            .filter(|_| index >= 0.0 && index.fract() == 0.0)
+            .map(|t| get(t, "name").clone())
+            .unwrap_or(Value::Undefined)
     } else {
         Value::Null
     };
-    let club_name = [get(&save, "clubName"), path(data, &["club", "name"])].into_iter().find(|v| truthy(v)).map_or_else(|| "Unknown Club".into(), to_str);
+    let club_name = [get(&save, "clubName"), path(data, &["club", "name"])]
+        .into_iter()
+        .find(|v| truthy(v))
+        .map_or_else(|| "Unknown Club".into(), to_str);
     let mode = get(&summary, "mode");
-    let mode_text = if truthy(mode) { format!(" • {}", engine::game_modes::native::mode_label(mode.as_str().unwrap_or(""))) } else { String::new() };
-    let league_text = if truthy(&league) { format!(" • {}", to_str(&league)) } else { String::new() };
+    let mode_text = if truthy(mode) {
+        format!(
+            " • {}",
+            engine::game_modes::native::mode_label(mode.as_str().unwrap_or(""))
+        )
+    } else {
+        String::new()
+    };
+    let league_text = if truthy(&league) {
+        format!(" • {}", to_str(&league))
+    } else {
+        String::new()
+    };
     let balance = get(&summary, "balance");
-    let balance_text = if balance.is_number() { format!(" • {}", usd(num(balance))) } else { String::new() };
+    let balance_text = if balance.is_number() {
+        format!(" • {}", usd(num(balance)))
+    } else {
+        String::new()
+    };
     let level = get(&summary, "academyLevel");
-    let level_text = if truthy(level) { format!(" • Academy Lv {}", to_str(level)) } else { String::new() };
+    let level_text = if truthy(level) {
+        format!(" • Academy Lv {}", to_str(level))
+    } else {
+        String::new()
+    };
     let id = to_str(get(&save, "id"));
     let (id1, id2, id3, id4, id5) = (id.clone(), id.clone(), id.clone(), id.clone(), id);
     rsx! {
@@ -171,7 +199,8 @@ fn NewSavePanel() -> Element {
     let mode = f("gameMode");
     let dynasty = engine::game_modes::native::has_dynasty_scope(&mode);
     let founder = mode == "founder";
-    let mut set = move |k: &'static str, v: Value| g.new_save_form.with_mut(|form| jsv::set(form, k, v));
+    let mut set =
+        move |k: &'static str, v: Value| g.new_save_form.with_mut(|form| jsv::set(form, k, v));
     rsx! {
         div { class: "home-panel",
             div { class: "home-panel-header",
@@ -263,25 +292,44 @@ fn Shell() -> Element {
     let (tasks, visited, blocked, due) = g.task_status();
     let all_done = visited && !blocked;
     let done = g.completed_task_ids.read().clone();
-    let remaining = tasks.iter().filter(|t| !done.contains(&to_str(get(t, "id")))).count();
+    let remaining = tasks
+        .iter()
+        .filter(|t| !done.contains(&to_str(get(t, "id"))))
+        .count();
     let title = if all_done {
         None
     } else if blocked {
-        Some(format!("Play your fixture vs {} first", to_str(get(&due, "opponent"))))
+        Some(format!(
+            "Play your fixture vs {} first",
+            to_str(get(&due, "opponent"))
+        ))
     } else {
-        Some(format!("Complete today's tasks first ({remaining} remaining)"))
+        Some(format!(
+            "Complete today's tasks first ({remaining} remaining)"
+        ))
     };
     let mode = get(&club, "gameMode").clone();
     let mode_str = to_str(&mode);
     let rep = jsv::nn_v(get(&world, "managerRep"), &json!(40)).clone();
     let manager = get(&club, "managerName");
-    let manager = if truthy(manager) { to_str(manager) } else { "Academy Director".into() };
+    let manager = if truthy(manager) {
+        to_str(manager)
+    } else {
+        "Academy Director".into()
+    };
     let save_message = g.save_message.read().clone();
     let compare_ids = g.compare_ids.read().clone();
     let show_compare = g.show_compare_modal.cloned();
-    let compare_players = if compare_ids.is_empty() { Vec::new() } else { g.compare_players() };
+    let compare_players = if compare_ids.is_empty() {
+        Vec::new()
+    } else {
+        g.compare_players()
+    };
     let mobile_open = g.mobile_sidebar_open.cloned();
-    let unread = items(get(&world, "inbox")).iter().filter(|i| !truthy(get(i, "read"))).count();
+    let unread = items(get(&world, "inbox"))
+        .iter()
+        .filter(|i| !truthy(get(i, "read")))
+        .count();
     rsx! {
         div { id: "app",
             Sidebar {

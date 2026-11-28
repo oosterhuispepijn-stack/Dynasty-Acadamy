@@ -3,10 +3,20 @@
 
 use dioxus::prelude::*;
 
-const SKIN: [&str; 8] = ["#f7d2ac", "#f0bd87", "#e3a76b", "#cf9057", "#b4753f", "#8a5a33", "#6b4426", "#513220"];
-const HAIR: [&str; 11] = ["#1b120d", "#2b2b2b", "#3b2a1d", "#5a3a22", "#7a4a24", "#8a5a2b", "#b07a3c", "#d8b56a", "#e7c98a", "#dfe3ea", "#b0453a"];
-const JERSEY: [&str; 11] = ["#06b6d4", "#0ea5e9", "#1e293b", "#334155", "#475569", "#0891b2", "#b45309", "#155e75", "#7c3aed", "#be123c", "#047857"];
-const BG: [&str; 6] = ["#0f1726", "#131d31", "#162238", "#101a2c", "#182a3f", "#14243a"];
+const SKIN: [&str; 8] = [
+    "#f7d2ac", "#f0bd87", "#e3a76b", "#cf9057", "#b4753f", "#8a5a33", "#6b4426", "#513220",
+];
+const HAIR: [&str; 11] = [
+    "#1b120d", "#2b2b2b", "#3b2a1d", "#5a3a22", "#7a4a24", "#8a5a2b", "#b07a3c", "#d8b56a",
+    "#e7c98a", "#dfe3ea", "#b0453a",
+];
+const JERSEY: [&str; 11] = [
+    "#06b6d4", "#0ea5e9", "#1e293b", "#334155", "#475569", "#0891b2", "#b45309", "#155e75",
+    "#7c3aed", "#be123c", "#047857",
+];
+const BG: [&str; 6] = [
+    "#0f1726", "#131d31", "#162238", "#101a2c", "#182a3f", "#14243a",
+];
 const BAND: [&str; 5] = ["#06b6d4", "#ef4444", "#f8fafc", "#facc15", "#22d3ee"];
 const COLS: usize = 16;
 const ROWS: usize = 16;
@@ -91,7 +101,18 @@ fn build_grid(seed: &str, age: Option<f64>) -> (Vec<Vec<String>>, String) {
     };
 
     let bg_bot = shade(bg_top, -12);
-    let mut grid: Vec<Vec<String>> = (0..ROWS).map(|r| vec![if r < 8 { bg_top.to_string() } else { bg_bot.clone() }; COLS]).collect();
+    let mut grid: Vec<Vec<String>> = (0..ROWS)
+        .map(|r| {
+            vec![
+                if r < 8 {
+                    bg_top.to_string()
+                } else {
+                    bg_bot.clone()
+                };
+                COLS
+            ]
+        })
+        .collect();
     let mut set = |c: i32, r: i32, color: &str| {
         if (0..ROWS as i32).contains(&r) && (0..COLS as i32).contains(&c) {
             grid[r as usize][c as usize] = color.to_string();
@@ -133,7 +154,17 @@ fn build_grid(seed: &str, age: Option<f64>) -> (Vec<Vec<String>>, String) {
         row!(14, 1, 14, &collar_col);
     }
 
-    for (r, c0, c1) in [(3, 6, 9), (4, 5, 10), (5, 4, 11), (6, 4, 11), (7, 4, 11), (8, 4, 11), (9, 4, 11), (10, 5, 10), (11, 6, 9)] {
+    for (r, c0, c1) in [
+        (3, 6, 9),
+        (4, 5, 10),
+        (5, 4, 11),
+        (6, 4, 11),
+        (7, 4, 11),
+        (8, 4, 11),
+        (9, 4, 11),
+        (10, 5, 10),
+        (11, 6, 9),
+    ] {
         row!(r, c0, c1, skin);
     }
     for r in 5..=9 {
@@ -329,11 +360,15 @@ pub fn face_svg(seed: &str, age: Option<f64>, title: &str) -> String {
         out.push_str(&title.replace('&', "&amp;").replace('<', "&lt;"));
         out.push_str("</title>");
     }
-    out.push_str(&format!(r#"<rect x="0" y="0" width="16" height="16" fill="{base}"></rect>"#));
+    out.push_str(&format!(
+        r#"<rect x="0" y="0" width="16" height="16" fill="{base}"></rect>"#
+    ));
     for (r, cells) in grid.iter().enumerate() {
         for (c, color) in cells.iter().enumerate() {
             if *color != base {
-                out.push_str(&format!(r#"<rect x="{c}" y="{r}" width="1" height="1" fill="{color}"></rect>"#));
+                out.push_str(&format!(
+                    r#"<rect x="{c}" y="{r}" width="1" height="1" fill="{color}"></rect>"#
+                ));
             }
         }
     }
@@ -342,9 +377,22 @@ pub fn face_svg(seed: &str, age: Option<f64>, title: &str) -> String {
 
 /// `<Face seed age size title />`.
 #[component]
-pub fn Face(seed: String, #[props(default = 40.0)] size: f64, #[props(default)] age: Option<f64>, #[props(default)] title: String, #[props(default)] style: String, #[props(default)] class: String) -> Element {
-    let body = use_memo(use_reactive((&seed, &age, &title), |(seed, age, title)| face_svg(&seed, age, &title)));
-    let label = if title.is_empty() { "portrait".to_string() } else { title.clone() };
+pub fn Face(
+    seed: String,
+    #[props(default = 40.0)] size: f64,
+    #[props(default)] age: Option<f64>,
+    #[props(default)] title: String,
+    #[props(default)] style: String,
+    #[props(default)] class: String,
+) -> Element {
+    let body = use_memo(use_reactive((&seed, &age, &title), |(seed, age, title)| {
+        face_svg(&seed, age, &title)
+    }));
+    let label = if title.is_empty() {
+        "portrait".to_string()
+    } else {
+        title.clone()
+    };
     rsx! {
         svg {
             width: "{size}", height: "{size}", view_box: "0 0 16 16", class: "{class}",
@@ -357,7 +405,11 @@ pub fn Face(seed: String, #[props(default = 40.0)] size: f64, #[props(default)] 
 
 /// The seed every screen uses: `` `${p.id}-${p.name}` ``.
 pub fn seed_of(p: &jsv::Value) -> String {
-    format!("{}-{}", jsv::to_str(jsv::get(p, "id")), jsv::to_str(jsv::get(p, "name")))
+    format!(
+        "{}-{}",
+        jsv::to_str(jsv::get(p, "id")),
+        jsv::to_str(jsv::get(p, "name"))
+    )
 }
 
 /// `age` when it is a number (`typeof age === 'number'`).

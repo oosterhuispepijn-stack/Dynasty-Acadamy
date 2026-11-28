@@ -41,9 +41,20 @@ pub fn Inbox() -> Element {
     let mut filter = use_signal(|| "all".to_string());
     let inbox = get(&g.world.read(), "inbox").clone();
     let chosen = filter.read().clone();
-    let list: Vec<Value> = items(&inbox).iter().filter(|i| chosen == "all" || get(i, "type") == chosen.as_str()).cloned().collect();
-    let unresolved = items(&inbox).iter().filter(|i| truthy(get(i, "actions")) && !truthy(get(i, "resolved"))).count();
-    let need = if unresolved > 0 { format!(" {unresolved} item(s) need a response.") } else { String::new() };
+    let list: Vec<Value> = items(&inbox)
+        .iter()
+        .filter(|i| chosen == "all" || get(i, "type") == chosen.as_str())
+        .cloned()
+        .collect();
+    let unresolved = items(&inbox)
+        .iter()
+        .filter(|i| truthy(get(i, "actions")) && !truthy(get(i, "resolved")))
+        .count();
+    let need = if unresolved > 0 {
+        format!(" {unresolved} item(s) need a response.")
+    } else {
+        String::new()
+    };
     rsx! {
         div {
             div { style: "display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;",

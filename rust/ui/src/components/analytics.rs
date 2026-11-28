@@ -25,13 +25,21 @@ fn ReportList(title: String, lines: Value, empty: String) -> Element {
 }
 
 fn sort_desc(list: &mut [Value], key: impl Fn(&Value) -> f64) {
-    list.sort_by(|a, b| (key(b) - key(a)).partial_cmp(&0.0).unwrap_or(std::cmp::Ordering::Equal));
+    list.sort_by(|a, b| {
+        (key(b) - key(a))
+            .partial_cmp(&0.0)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
 }
 
 /// `p.dynamicPotential || p.potential`.
 fn potential(p: &Value) -> Value {
     let d = get(p, "dynamicPotential");
-    if truthy(d) { d.clone() } else { get(p, "potential").clone() }
+    if truthy(d) {
+        d.clone()
+    } else {
+        get(p, "potential").clone()
+    }
 }
 
 #[component]
@@ -41,23 +49,54 @@ pub fn Analytics() -> Element {
     let schedule = g.player_schedule();
     let wage_bill = g.wage_bill();
     let report = get(&g.world.read(), "weeklyReport").clone();
-    let played: Vec<&Value> = items(&schedule).iter().filter(|m| truthy(get(m, "played"))).collect();
-    let ours = |m: &Value| if truthy(get(m, "isHome")) { get(m, "homeGoals").clone() } else { get(m, "awayGoals").clone() };
-    let theirs = |m: &Value| if truthy(get(m, "isHome")) { get(m, "awayGoals").clone() } else { get(m, "homeGoals").clone() };
-    let wins = played.iter().filter(|m| num(&ours(m)) > num(&theirs(m))).count();
+    let played: Vec<&Value> = items(&schedule)
+        .iter()
+        .filter(|m| truthy(get(m, "played")))
+        .collect();
+    let ours = |m: &Value| {
+        if truthy(get(m, "isHome")) {
+            get(m, "homeGoals").clone()
+        } else {
+            get(m, "awayGoals").clone()
+        }
+    };
+    let theirs = |m: &Value| {
+        if truthy(get(m, "isHome")) {
+            get(m, "awayGoals").clone()
+        } else {
+            get(m, "homeGoals").clone()
+        }
+    };
+    let wins = played
+        .iter()
+        .filter(|m| num(&ours(m)) > num(&theirs(m)))
+        .count();
     let draws = played.iter().filter(|m| same(&ours(m), &theirs(m))).count();
     let losses = played.len() as i64 - wins as i64 - draws as i64;
     let squad = items(get(&club, "squad")).to_vec();
     let mut by_goals = squad.clone();
     sort_desc(&mut by_goals, |p| num(path(p, &["stats", "goals"])));
     let top = by_goals.first().cloned();
-    let average_age = if squad.is_empty() { 0.0 } else { jsv::round(squad.iter().map(|p| num(get(p, "age"))).sum::<f64>() / squad.len() as f64) };
+    let average_age = if squad.is_empty() {
+        0.0
+    } else {
+        jsv::round(squad.iter().map(|p| num(get(p, "age"))).sum::<f64>() / squad.len() as f64)
+    };
     let academy = items(get(&club, "academy")).to_vec();
-    let injured = squad.iter().chain(academy.iter()).filter(|p| truthy(get(p, "injury")) && num(path(p, &["injury", "weeksOut"])) > 0.0).count();
+    let injured = squad
+        .iter()
+        .chain(academy.iter())
+        .filter(|p| truthy(get(p, "injury")) && num(path(p, &["injury", "weeksOut"])) > 0.0)
+        .count();
     let mut prospects = academy.clone();
     sort_desc(&mut prospects, |p| num(&potential(p)));
     prospects.truncate(5);
-    let trending: Vec<Value> = academy.iter().filter(|p| !items(path(p, &["development", "trend"])).is_empty()).take(5).cloned().collect();
+    let trending: Vec<Value> = academy
+        .iter()
+        .filter(|p| !items(path(p, &["development", "trend"])).is_empty())
+        .take(5)
+        .cloned()
+        .collect();
     let finance = get(&report, "finance").clone();
     let f = |keys: &[&str]| num(path(&finance, keys));
     let extra = f(&["extraIncome"]);

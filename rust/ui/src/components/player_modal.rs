@@ -58,16 +58,35 @@ fn AttributeRadar(attributes: Value) -> Element {
         let x = get(&attributes, k);
         if truthy(x) { num(x) } else { 50.0 }
     };
-    let values = [v("pace"), v("shooting"), v("passing"), v("dribbling"), v("defending"), v("physical")];
+    let values = [
+        v("pace"),
+        v("shooting"),
+        v("passing"),
+        v("dribbling"),
+        v("defending"),
+        v("physical"),
+    ];
     let labels = ["PAC", "SHO", "PAS", "DRI", "DEF", "PHY"];
     let (center, radius) = (65.0, 42.0);
     let coords = |i: usize, val: f64| {
         let angle = std::f64::consts::PI / 3.0 * i as f64 - std::f64::consts::PI / 2.0;
         let n = jsv::max(10.0, jsv::min(100.0, val)) / 100.0;
-        format!("{:.1},{:.1}", center + radius * n * angle.cos(), center + radius * n * angle.sin())
+        format!(
+            "{:.1},{:.1}",
+            center + radius * n * angle.cos(),
+            center + radius * n * angle.sin()
+        )
     };
-    let points = values.iter().enumerate().map(|(i, val)| coords(i, *val)).collect::<Vec<_>>().join(" ");
-    let outer = (0..6).map(|i| coords(i, 100.0)).collect::<Vec<_>>().join(" ");
+    let points = values
+        .iter()
+        .enumerate()
+        .map(|(i, val)| coords(i, *val))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let outer = (0..6)
+        .map(|i| coords(i, 100.0))
+        .collect::<Vec<_>>()
+        .join(" ");
     rsx! {
         div { style: "display: flex; flex-direction: column; align-items: center; justify-content: center;",
             SectionLabel { "Hex Radar" }
@@ -102,21 +121,40 @@ pub fn PlayerModal() -> Element {
     if !truthy(&player) {
         return rsx! {};
     }
-    let in_compare = g.compare_ids.read().iter().any(|id| same(id, get(&player, "id")));
+    let in_compare = g
+        .compare_ids
+        .read()
+        .iter()
+        .any(|id| same(id, get(&player, "id")));
     let attributes = get(&player, "attributes");
-    let attributes = if truthy(attributes) { attributes.clone() } else { json!({}) };
+    let attributes = if truthy(attributes) {
+        attributes.clone()
+    } else {
+        json!({})
+    };
     let visibility = engine::player::native::visibility(num(get(&player, "age")));
     let scout_level = nn(get(&player, "scoutedLevel"), 3.0);
     let masked = truthy(get(&player, "isExternalRecruit")) && scout_level < 3.0;
     let hidden = get(&player, "hidden");
-    let hidden = if truthy(hidden) { hidden.clone() } else { json!({}) };
+    let hidden = if truthy(hidden) {
+        hidden.clone()
+    } else {
+        json!({})
+    };
     let position = super::common::display_position(&player);
     let gk = engine::player::native::is_goalkeeper(get(&player, "position"));
     let mut physical: Vec<Value> = items(get(&ATTRIBUTE_GROUPS, "physical")).to_vec();
     if gk {
         physical.push(json!("goalkeeping"));
     }
-    let columns = [("technical", items(get(&ATTRIBUTE_GROUPS, "technical")).to_vec()), ("physical", physical), ("mental", items(get(&ATTRIBUTE_GROUPS, "mental")).to_vec())];
+    let columns = [
+        (
+            "technical",
+            items(get(&ATTRIBUTE_GROUPS, "technical")).to_vec(),
+        ),
+        ("physical", physical),
+        ("mental", items(get(&ATTRIBUTE_GROUPS, "mental")).to_vec()),
+    ];
     let pros_cons = if masked {
         json!({ "pros": [], "cons": [], "note": "Scout this player further before drawing firm strengths and weaknesses." })
     } else {
@@ -139,7 +177,10 @@ pub fn PlayerModal() -> Element {
     } else if show_potential == &json!(true) {
         to_str(&potential)
     } else if show_potential == "range" {
-        format!("~{}", ns((num(get(&player, "potential")) / 10.0).floor() * 10.0))
+        format!(
+            "~{}",
+            ns((num(get(&player, "potential")) / 10.0).floor() * 10.0)
+        )
     } else {
         "?".into()
     };
@@ -157,33 +198,117 @@ pub fn PlayerModal() -> Element {
         if exact {
             return None;
         }
-        let mut parts = label.split('-').map(|x| x.parse::<f64>().unwrap_or(f64::NAN));
-        let (low, high) = (parts.next().unwrap_or(f64::NAN), parts.next().unwrap_or(f64::NAN));
+        let mut parts = label
+            .split('-')
+            .map(|x| x.parse::<f64>().unwrap_or(f64::NAN));
+        let (low, high) = (
+            parts.next().unwrap_or(f64::NAN),
+            parts.next().unwrap_or(f64::NAN),
+        );
         Some(format!("{}-{}", ns(twenty(low)), ns(twenty(high))))
     };
-    let tier = if masked { format!("SCOUTING {}/3", ns(scout_level)) } else { engine::player::native::potential_tier(&player).to_uppercase() };
+    let tier = if masked {
+        format!("SCOUTING {}/3", ns(scout_level))
+    } else {
+        engine::player::native::potential_tier(&player).to_uppercase()
+    };
     let archetype = get(&player, "archetype");
-    let archetype_name = if !masked && truthy(archetype) { Some(to_str(path(&STORY_ARCHETYPES, &[&to_str(archetype), "name"])).to_uppercase()) } else { None };
+    let archetype_name = if !masked && truthy(archetype) {
+        Some(to_str(path(&STORY_ARCHETYPES, &[&to_str(archetype), "name"])).to_uppercase())
+    } else {
+        None
+    };
     let contract = get(&player, "contract");
     let scholarship = get(contract, "type") == "youth-scholarship";
     let wage = get(contract, "wage");
     let agent = get(&player, "agent");
-    let agent_name = if truthy(agent) { to_str(get(agent, "name")).split(' ').next().unwrap_or("").to_string() } else { "None".into() };
-    let value_text = if masked { "Unknown".to_string() } else { js::money(engine::player::native::market_value(&player)) };
+    let agent_name = if truthy(agent) {
+        to_str(get(agent, "name"))
+            .split(' ')
+            .next()
+            .unwrap_or("")
+            .to_string()
+    } else {
+        "None".into()
+    };
+    let value_text = if masked {
+        "Unknown".to_string()
+    } else {
+        js::money(engine::player::native::market_value(&player))
+    };
     let stat = |k: &str| nn(path(&player, &["stats", k]), 0.0);
     let career = |k: &str| nn(path(&player, &["careerStats", k]), 0.0) + stat(k);
     let avg = path(&player, &["stats", "avgRating"]);
-    let avg = if truthy(avg) { to_str(avg) } else { "—".into() };
-    let level_note = if scout_level < 3.0 { format!("(scouting {}/3)", ns(scout_level)) } else { String::new() };
+    let avg = if truthy(avg) {
+        to_str(avg)
+    } else {
+        "—".into()
+    };
+    let level_note = if scout_level < 3.0 {
+        format!("(scouting {}/3)", ns(scout_level))
+    } else {
+        String::new()
+    };
     let h = |k: &str| num(get(&hidden, k));
-    let work = if scout_level >= 1.0 { (if h("workRate") >= 70.0 { "High" } else if h("workRate") >= 40.0 { "Average" } else { "Low" }).to_string() } else { "???".into() };
-    let big = if scout_level >= 2.0 { (if h("bigMatchMentality") >= 65.0 { "Thrives" } else if h("bigMatchMentality") >= 40.0 { "Steady" } else { "Shrinks" }).to_string() } else { "???".into() };
-    let injury_risk = if scout_level >= 2.0 { (if h("injurySusceptibility") >= 65.0 { "Fragile" } else if h("injurySusceptibility") >= 35.0 { "Normal" } else { "Iron man" }).to_string() } else { "???".into() };
-    let chemistry = if scout_level >= 3.0 { to_str(get(&hidden, "teamChemistry")) } else { "???".into() };
-    let media = if scout_level >= 3.0 { (if h("controversy") >= 40.0 { "Newsworthy" } else if h("controversy") >= 20.0 { "Normal" } else { "Model Citizen" }).to_string() } else { "???".into() };
+    let work = if scout_level >= 1.0 {
+        (if h("workRate") >= 70.0 {
+            "High"
+        } else if h("workRate") >= 40.0 {
+            "Average"
+        } else {
+            "Low"
+        })
+        .to_string()
+    } else {
+        "???".into()
+    };
+    let big = if scout_level >= 2.0 {
+        (if h("bigMatchMentality") >= 65.0 {
+            "Thrives"
+        } else if h("bigMatchMentality") >= 40.0 {
+            "Steady"
+        } else {
+            "Shrinks"
+        })
+        .to_string()
+    } else {
+        "???".into()
+    };
+    let injury_risk = if scout_level >= 2.0 {
+        (if h("injurySusceptibility") >= 65.0 {
+            "Fragile"
+        } else if h("injurySusceptibility") >= 35.0 {
+            "Normal"
+        } else {
+            "Iron man"
+        })
+        .to_string()
+    } else {
+        "???".into()
+    };
+    let chemistry = if scout_level >= 3.0 {
+        to_str(get(&hidden, "teamChemistry"))
+    } else {
+        "???".into()
+    };
+    let media = if scout_level >= 3.0 {
+        (if h("controversy") >= 40.0 {
+            "Newsworthy"
+        } else if h("controversy") >= 20.0 {
+            "Normal"
+        } else {
+            "Model Citizen"
+        })
+        .to_string()
+    } else {
+        "???".into()
+    };
     let injury = get(&player, "injury");
     let promises = engine::promises::native::active(&player);
-    let broken = items(get(&player, "promises")).iter().filter(|p| get(p, "kept") == &json!(false)).count();
+    let broken = items(get(&player, "promises"))
+        .iter()
+        .filter(|p| get(p, "kept") == &json!(false))
+        .count();
     let log = items(get(&player, "storyLog"));
     let log: Vec<Value> = log[log.len().saturating_sub(2)..].to_vec();
     let id = get(&player, "id").clone();
@@ -321,4 +446,3 @@ pub fn PlayerModal() -> Element {
         }
     }
 }
-

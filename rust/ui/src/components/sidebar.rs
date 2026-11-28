@@ -5,10 +5,39 @@ use dioxus::prelude::*;
 use super::Icon;
 use crate::state::Game;
 
-const NAV_SECTIONS: &[(&str, &[(&str, &str, &str)])] = &[
-    ("Club", &[("dashboard", "Dashboard", "dashboard"), ("inbox", "Inbox", "inbox"), ("squad", "Squad", "squad"), ("tactics", "Tactics", "tactics"), ("training", "Training", "training")]),
-    ("Academy", &[("academy", "Academy", "academy"), ("youth-competitions", "Youth Competitions", "youth"), ("recruitment", "Recruitment", "recruitment")]),
-    ("Competition", &[("league", "League", "league"), ("competitions", "Cups & Europe", "competitions"), ("matchday", "Matchday", "matchday")]),
+/// A sidebar section: its title and (view id, label, icon) entries.
+type Section = (
+    &'static str,
+    &'static [(&'static str, &'static str, &'static str)],
+);
+
+const NAV_SECTIONS: &[Section] = &[
+    (
+        "Club",
+        &[
+            ("dashboard", "Dashboard", "dashboard"),
+            ("inbox", "Inbox", "inbox"),
+            ("squad", "Squad", "squad"),
+            ("tactics", "Tactics", "tactics"),
+            ("training", "Training", "training"),
+        ],
+    ),
+    (
+        "Academy",
+        &[
+            ("academy", "Academy", "academy"),
+            ("youth-competitions", "Youth Competitions", "youth"),
+            ("recruitment", "Recruitment", "recruitment"),
+        ],
+    ),
+    (
+        "Competition",
+        &[
+            ("league", "League", "league"),
+            ("competitions", "Cups & Europe", "competitions"),
+            ("matchday", "Matchday", "matchday"),
+        ],
+    ),
     (
         "Business",
         &[
@@ -21,11 +50,23 @@ const NAV_SECTIONS: &[(&str, &[(&str, &str, &str)])] = &[
             ("facilities", "Facilities", "facilities"),
         ],
     ),
-    ("Legacy", &[("analytics", "Analytics & Report", "analytics"), ("legacy", "Legacy & History", "legacy"), ("settings", "Settings", "settings")]),
+    (
+        "Legacy",
+        &[
+            ("analytics", "Analytics & Report", "analytics"),
+            ("legacy", "Legacy & History", "legacy"),
+            ("settings", "Settings", "settings"),
+        ],
+    ),
 ];
 
 #[component]
-pub fn Sidebar(active_view: String, game_mode: String, unread_count: usize, mobile_open: bool) -> Element {
+pub fn Sidebar(
+    active_view: String,
+    game_mode: String,
+    unread_count: usize,
+    mobile_open: bool,
+) -> Element {
     let mut g = use_context::<Game>();
     let mode_label = match game_mode.as_str() {
         "coach" => Some("Coach Mode"),

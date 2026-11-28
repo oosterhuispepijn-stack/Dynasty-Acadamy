@@ -18,7 +18,10 @@ fn accuracy(watched: &Value, level: f64) -> f64 {
 }
 
 fn scouted(value: &Value, accuracy: f64) -> String {
-    to_str(get(&engine::scouting::native::scouted_estimate(num(value), accuracy), "label"))
+    to_str(get(
+        &engine::scouting::native::scouted_estimate(num(value), accuracy),
+        "label",
+    ))
 }
 
 fn accuracy_color(a: f64) -> &'static str {
@@ -48,7 +51,8 @@ fn ScoutMissions() -> Element {
     let message = g.scout_mission_message.read().clone();
     let balance = num(get(&g.club.read(), "balance"));
     let amount = number_or_zero(&budget.read());
-    let (count, _, quality) = engine::scouting_missions::native::quote(amount, &Value::from(country.read().clone()));
+    let (count, _, quality) =
+        engine::scouting_missions::native::quote(amount, &Value::from(country.read().clone()));
     let can_send = amount >= engine::scouting_missions::MIN_SCOUT_BUDGET && amount <= balance;
     let chosen = brief.read().clone();
     rsx! {
@@ -138,8 +142,15 @@ fn ScoutMissions() -> Element {
 pub fn Scouting() -> Element {
     let mut g = use_context::<Game>();
     let reports = g.scout_reports.read().clone();
-    let shortlisted: Vec<Value> = items(&g.transfer_targets.read()).iter().map(|p| get(p, "id").clone()).collect();
-    let targets: Vec<Value> = items(get(&g.world.read(), "recruitmentTargets")).iter().filter(|t| get(t, "status") == "monitoring" || get(t, "status") == "battle").cloned().collect();
+    let shortlisted: Vec<Value> = items(&g.transfer_targets.read())
+        .iter()
+        .map(|p| get(p, "id").clone())
+        .collect();
+    let targets: Vec<Value> = items(get(&g.world.read(), "recruitmentTargets"))
+        .iter()
+        .filter(|t| get(t, "status") == "monitoring" || get(t, "status") == "battle")
+        .cloned()
+        .collect();
     let level = g.reveal_level();
     rsx! {
         div {
@@ -228,7 +239,12 @@ pub fn Scouting() -> Element {
     }
 }
 
-const ACCURACY_FILTERS: [(&str, &str, f64); 4] = [("any", "Any accuracy", 0.0), ("rough", "Rough or better", 0.0), ("good", "Good or better", 50.0), ("excellent", "Excellent only", 85.0)];
+const ACCURACY_FILTERS: [(&str, &str, f64); 4] = [
+    ("any", "Any accuracy", 0.0),
+    ("rough", "Rough or better", 0.0),
+    ("good", "Good or better", 50.0),
+    ("excellent", "Excellent only", 85.0),
+];
 
 #[component]
 fn ShortlistRow(player: Value, balance: f64, window_open: bool, level: f64) -> Element {
@@ -237,7 +253,11 @@ fn ShortlistRow(player: Value, balance: f64, window_open: bool, level: f64) -> E
     let mut bid = use_signal(move || asking);
     let a = accuracy(get(&player, "watched"), level);
     let goal = get(&player, "careerGoal");
-    let goal = if truthy(goal) { to_str(goal) } else { "—".into() };
+    let goal = if truthy(goal) {
+        to_str(goal)
+    } else {
+        "—".into()
+    };
     let id = get(&player, "id").clone();
     let (id1, id2, open) = (id.clone(), id.clone(), player.clone());
     let current = bid.cloned();
@@ -296,8 +316,15 @@ pub fn Shortlist() -> Element {
         }
     }
     positions.sort();
-    let min_accuracy = ACCURACY_FILTERS.iter().find(|f| f.0 == accuracy_filter.read().as_str()).map_or(0.0, |f| f.2);
-    let (price, age, pos) = (max_price.read().clone(), max_age.read().clone(), position.read().clone());
+    let min_accuracy = ACCURACY_FILTERS
+        .iter()
+        .find(|f| f.0 == accuracy_filter.read().as_str())
+        .map_or(0.0, |f| f.2);
+    let (price, age, pos) = (
+        max_price.read().clone(),
+        max_age.read().clone(),
+        position.read().clone(),
+    );
     let filtered: Vec<Value> = items(&targets)
         .iter()
         .filter(|p| {
@@ -314,7 +341,8 @@ pub fn Shortlist() -> Element {
         })
         .cloned()
         .collect();
-    let any_filter = !price.is_empty() || !age.is_empty() || pos != "all" || *accuracy_filter.read() != "any";
+    let any_filter =
+        !price.is_empty() || !age.is_empty() || pos != "all" || *accuracy_filter.read() != "any";
     rsx! {
         div {
             div { style: "margin-bottom: 24px;",
@@ -364,4 +392,3 @@ pub fn Shortlist() -> Element {
         }
     }
 }
-

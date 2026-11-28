@@ -21,17 +21,32 @@ pub fn Transfers() -> Element {
     let balance = num(get(&club, "balance"));
     let week = g.week.cloned();
     let message = g.transfer_message.read().clone();
-    let window = TRANSFER_WINDOWS.iter().find(|(_, from, to)| week >= *from && week <= *to).copied();
+    let window = TRANSFER_WINDOWS
+        .iter()
+        .find(|(_, from, to)| week >= *from && week <= *to)
+        .copied();
     let listed: Vec<Value> = items(get(&club, "transferList")).to_vec();
     let academy = items(get(&club, "academy")).to_vec();
-    let loanable: Vec<Value> = academy.iter().filter(|p| num(get(p, "age")) >= 17.0 && !truthy(get(p, "loanedTo"))).cloned().collect();
-    let on_loan: Vec<Value> = academy.iter().filter(|p| truthy(get(p, "loanedTo"))).cloned().collect();
+    let loanable: Vec<Value> = academy
+        .iter()
+        .filter(|p| num(get(p, "age")) >= 17.0 && !truthy(get(p, "loanedTo")))
+        .cloned()
+        .collect();
+    let on_loan: Vec<Value> = academy
+        .iter()
+        .filter(|p| truthy(get(p, "loanedTo")))
+        .cloned()
+        .collect();
     let can_sell = items(get(&club, "squad")).len() > 11;
     let clauses = items(get(&world, "sellOnClauses")).to_vec();
     let agent = get(&world, "agentOffer").clone();
     let offers = items(get(&world, "incomingOffers")).to_vec();
     let mut squad = items(get(&club, "squad")).to_vec();
-    squad.sort_by(|a, b| (num(get(b, "skill")) - num(get(a, "skill"))).partial_cmp(&0.0).unwrap_or(std::cmp::Ordering::Equal));
+    squad.sort_by(|a, b| {
+        (num(get(b, "skill")) - num(get(a, "skill")))
+            .partial_cmp(&0.0)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
     let pct = sell_on.cloned();
     let window_open = window.is_some();
     rsx! {
@@ -206,8 +221,22 @@ fn FinanceChart(income: Value, expenses: Value) -> Element {
         return rsx! {};
     }
     let sum = |v: &Value, keys: &[&str]| keys.iter().map(|k| jsv::or(get(v, k), 0.0)).sum::<f64>();
-    let total_income = sum(&income, &["tickets", "merchandise", "broadcast", "sponsorship"]);
-    let total_expenses = sum(&expenses, &["squadWages", "academyWages", "staffWages", "maintenance", "academyCosts", "scoutingCosts", "debtInterest"]);
+    let total_income = sum(
+        &income,
+        &["tickets", "merchandise", "broadcast", "sponsorship"],
+    );
+    let total_expenses = sum(
+        &expenses,
+        &[
+            "squadWages",
+            "academyWages",
+            "staffWages",
+            "maintenance",
+            "academyCosts",
+            "scoutingCosts",
+            "debtInterest",
+        ],
+    );
     let max = jsv::max(jsv::max(total_income, total_expenses), 1.0);
     let inc = jsv::max(10.0, total_income / max * 100.0);
     let exp = jsv::max(10.0, total_expenses / max * 100.0);
@@ -240,7 +269,11 @@ pub fn Finances() -> Element {
         report
     } else {
         let config = engine::difficulty::native::config(&world);
-        engine::economy::native::weekly_finances(&club, &world, &json!({ "incomeMultiplier": jsv::number(engine::difficulty::native::factor(config, "income")) }))
+        engine::economy::native::weekly_finances(
+            &club,
+            &world,
+            &json!({ "incomeMultiplier": jsv::number(engine::difficulty::native::factor(config, "income")) }),
+        )
     };
     let capacity = num(path(&club, &["stadium", "capacity"]));
     let cost = engine::economy::native::expansion_cost(capacity);

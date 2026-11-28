@@ -5,10 +5,9 @@ Where the port stands: all 26 engine units pass `gate` (waves 0-7), on shared JS
 builds as one crate, `rust/engine`; `engine::game`, `engine::save_compatibility` and
 `engine::match_flow` are the entry points the UI calls. The UI has not started.
 
-Next: the Dioxus UI (ADR-008, ADR-011) in a new crate that depends on `rust/engine`, built
-for wasm32 (read the clock through `js_sys::Date::now`, since `SystemTime` panics there),
-proved by the e2e suite plus screenshots against the React app. Then the unslop pass
-(ADR-012), then hand the branch to the user before React is replaced.
+UI: every React screen is ported to Dioxus in rust/ui (build: rust/ui/build.sh; e2e: npx playwright test -c rust/ui/playwright.config.mjs). 8/9 reference tests pass; the daily-loop test also fails in React (Instant Result stops at half-time first) and the profile test is flaky in both apps (story text can contain "technical").
+
+Next: run rust/ui/tools/screens.mjs (both servers up) for the ADR-011 screenshot comparison, then the unslop pass (ADR-012), then hand the branch to the user before React is replaced.
 
 Recordings are not committed (ADR-021): re-record a unit before re-gating it. matchFlow's
 inputs come from `rust/tools/gen-matchflow-inputs.mjs` (App.jsx calls it, not the workload).

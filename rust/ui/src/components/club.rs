@@ -24,7 +24,11 @@ fn ContractRow(player: Value, is_academy: bool) -> Element {
     let u17 = num(&j(engine::constants::age_group_min_age(s(&json!("U17")))));
     let can_go_pro = scholar && num(get(&player, "age")) >= u17;
     let agent = get(&player, "agent");
-    let agent = if truthy(agent) { format!("Agent: {}", to_str(get(agent, "name"))) } else { "No agent".into() };
+    let agent = if truthy(agent) {
+        format!("Agent: {}", to_str(get(agent, "name")))
+    } else {
+        "No agent".into()
+    };
     let years_left = nn(path(&player, &["contract", "years"]), 3.0);
     let id = get(&player, "id").clone();
     let open = player.clone();
@@ -65,7 +69,11 @@ fn ContractRow(player: Value, is_academy: bool) -> Element {
 
 fn sorted(list: &Value, key: impl Fn(&Value, &Value) -> f64) -> Vec<Value> {
     let mut out = items(list).to_vec();
-    out.sort_by(|a, b| key(a, b).partial_cmp(&0.0).unwrap_or(std::cmp::Ordering::Equal));
+    out.sort_by(|a, b| {
+        key(a, b)
+            .partial_cmp(&0.0)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
     out
 }
 
@@ -74,10 +82,15 @@ pub fn Contracts() -> Element {
     let g = use_context::<Game>();
     let club = g.club.read().clone();
     let message = g.contract_message.read().clone();
-    let expiring = items(get(&club, "squad")).iter().filter(|p| nn(path(p, &["contract", "years"]), 3.0) <= 1.0).count();
+    let expiring = items(get(&club, "squad"))
+        .iter()
+        .filter(|p| nn(path(p, &["contract", "years"]), 3.0) <= 1.0)
+        .count();
     let years = |p: &Value| nn(path(p, &["contract", "years"]), 0.0);
     let squad = sorted(get(&club, "squad"), |a, b| years(a) - years(b));
-    let academy = sorted(get(&club, "academy"), |a, b| num(get(b, "age")) - num(get(a, "age")));
+    let academy = sorted(get(&club, "academy"), |a, b| {
+        num(get(b, "age")) - num(get(a, "age"))
+    });
     rsx! {
         div {
             h2 { style: "margin-bottom: 8px;", "Contracts" }
@@ -130,16 +143,32 @@ pub fn Facilities() -> Element {
     let club = g.club.read().clone();
     let world = g.world.read().clone();
     let balance = num(get(&club, "balance"));
-    let cost_multiplier = if truthy(path(&club, &["hardcoreRules", "expensiveFacilityUpgrades"])) { 150_000.0 } else { 75_000.0 };
+    let cost_multiplier = if truthy(path(&club, &["hardcoreRules", "expensiveFacilityUpgrades"])) {
+        150_000.0
+    } else {
+        75_000.0
+    };
     let level = jsv::or(get(&club, "academyLevel"), 1.0);
     let levels = items(&ACADEMY_LEVELS);
-    let current = levels.get((level - 1.0) as usize).cloned().unwrap_or(Value::Undefined);
-    let next = levels.get(level as usize).cloned().filter(|_| level >= 0.0 && level.fract() == 0.0);
+    let current = levels
+        .get((level - 1.0) as usize)
+        .cloned()
+        .unwrap_or(Value::Undefined);
+    let next = levels
+        .get(level as usize)
+        .cloned()
+        .filter(|_| level >= 0.0 && level.fract() == 0.0);
     let slots = max_strands(level);
-    let next_slots = next.as_ref().map_or(slots, |n| max_strands(num(get(n, "level"))));
+    let next_slots = next
+        .as_ref()
+        .map_or(slots, |n| max_strands(num(get(n, "level"))));
     let academy_upgrade = get(&world, "academyUpgrade").clone();
     let facility_upgrade = get(&world, "facilityUpgrade").clone();
-    let unlock_note = if next.is_some() && next_slots > slots { format!(" - next level unlocks {}", ns(next_slots)) } else { String::new() };
+    let unlock_note = if next.is_some() && next_slots > slots {
+        format!(" - next level unlocks {}", ns(next_slots))
+    } else {
+        String::new()
+    };
     rsx! {
         div {
             h2 { "Club Facilities" }
@@ -219,10 +248,23 @@ pub fn Settings() -> Element {
         _ => "Dynasty Mode",
     };
     let name = get(&difficulty, "name");
-    let name = if truthy(name) { to_str(name) } else { "Academy Director".into() };
+    let name = if truthy(name) {
+        to_str(name)
+    } else {
+        "Academy Director".into()
+    };
     let description = get(&difficulty, "description");
-    let description = if truthy(description) { to_str(description) } else { String::new() };
-    let mut toggle = move |key: &'static str| g.settings.with_mut(|s| { let v = !truthy(get(s, key)); jsv::set(s, key, Value::Bool(v)); });
+    let description = if truthy(description) {
+        to_str(description)
+    } else {
+        String::new()
+    };
+    let mut toggle = move |key: &'static str| {
+        g.settings.with_mut(|s| {
+            let v = !truthy(get(s, key));
+            jsv::set(s, key, Value::Bool(v));
+        })
+    };
     rsx! {
         div {
             h2 { "Settings" }

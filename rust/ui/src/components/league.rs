@@ -8,8 +8,24 @@ use crate::js::iff;
 use crate::state::Game;
 
 const FALLBACK_TEAMS: [&str; 18] = [
-    "Dynasty FC", "United FC", "City United", "Town Rovers", "Athletic Park", "Empire FC", "Westside FC", "North End", "Southside Albion",
-    "Eastgate United", "Forest Green", "Coastal FC", "Riverside Ath", "Valley Rovers", "Summit City", "Metro FC", "Crown Rovers", "Apex United",
+    "Dynasty FC",
+    "United FC",
+    "City United",
+    "Town Rovers",
+    "Athletic Park",
+    "Empire FC",
+    "Westside FC",
+    "North End",
+    "Southside Albion",
+    "Eastgate United",
+    "Forest Green",
+    "Coastal FC",
+    "Riverside Ath",
+    "Valley Rovers",
+    "Summit City",
+    "Metro FC",
+    "Crown Rovers",
+    "Apex United",
 ];
 
 #[derive(Clone, Default)]
@@ -40,13 +56,22 @@ fn standings(schedule: &Value) -> Vec<Standing> {
             }
         }
     }
-    let mut table: Vec<Standing> = teams.into_iter().map(|name| Standing { name, ..Standing::default() }).collect();
+    let mut table: Vec<Standing> = teams
+        .into_iter()
+        .map(|name| Standing {
+            name,
+            ..Standing::default()
+        })
+        .collect();
     for w in items(schedule) {
         for m in items(get(w, "matches")) {
             if !truthy(get(m, "played")) {
                 continue;
             }
-            let (Some(h), Some(a)) = (table.iter().position(|r| r.name == to_str(get(m, "home"))), table.iter().position(|r| r.name == to_str(get(m, "away")))) else {
+            let (Some(h), Some(a)) = (
+                table.iter().position(|r| r.name == to_str(get(m, "home"))),
+                table.iter().position(|r| r.name == to_str(get(m, "away"))),
+            ) else {
                 continue;
             };
             let (hg, ag) = (num(get(m, "homeGoals")), num(get(m, "awayGoals")));
@@ -89,12 +114,24 @@ fn standings(schedule: &Value) -> Vec<Standing> {
 pub fn League() -> Element {
     let g = use_context::<Game>();
     let current = g.week.cloned();
-    let mut selected = use_signal(move || if current == 0.0 || current.is_nan() { 1.0 } else { current });
+    let mut selected = use_signal(move || {
+        if current == 0.0 || current.is_nan() {
+            1.0
+        } else {
+            current
+        }
+    });
     let schedule = g.schedule.read().clone();
     let club_name = get(&g.club.read(), "name").clone();
     let tier = num(get(&g.world.read(), "playerTier"));
-    let league_name = items(&engine::constants::LEAGUE_TIERS).get((tier - 1.0) as usize).map(|t| get(t, "name").clone()).unwrap_or(Value::Undefined);
-    let first = items(&schedule).first().map(|w| get(w, "leagueName").clone()).unwrap_or(Value::Undefined);
+    let league_name = items(&engine::constants::LEAGUE_TIERS)
+        .get((tier - 1.0) as usize)
+        .map(|t| get(t, "name").clone())
+        .unwrap_or(Value::Undefined);
+    let first = items(&schedule)
+        .first()
+        .map(|w| get(w, "leagueName").clone())
+        .unwrap_or(Value::Undefined);
     let active = if truthy(&league_name) {
         to_str(&league_name)
     } else if truthy(&first) {
@@ -104,7 +141,10 @@ pub fn League() -> Element {
     };
     let table = standings(&schedule);
     let week = selected.cloned();
-    let week_data = items(&schedule).iter().find(|w| num(get(w, "week")) == week).cloned();
+    let week_data = items(&schedule)
+        .iter()
+        .find(|w| num(get(w, "week")) == week)
+        .cloned();
     let name = to_str(&club_name);
     rsx! {
         div { style: "display: flex; flex-direction: column; gap: 32px;",

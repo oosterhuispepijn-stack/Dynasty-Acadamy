@@ -20,7 +20,12 @@ fn key_attributes(role: &str) -> Vec<String> {
         "sportsScientist" => &["sportsScience", "discipline", "manManagement"],
         "psychologist" => &["manManagement", "motivation", "discipline"],
         "mentor" => &["manManagement", "motivation", "youthDevelopment"],
-        _ => return STAFF_ATTRIBUTES.as_object().map(|o| o.keys().take(3).map(|k| k.to_string()).collect()).unwrap_or_default(),
+        _ => {
+            return STAFF_ATTRIBUTES
+                .as_object()
+                .map(|o| o.keys().take(3).map(|k| k.to_string()).collect())
+                .unwrap_or_default();
+        }
     };
     list.iter().map(|s| s.to_string()).collect()
 }
@@ -55,7 +60,11 @@ fn personality_risk(staff: &Value) -> &'static str {
 
 #[component]
 fn TraitList(title: String, traits: Value, positive: bool) -> Element {
-    let (bg, color) = if positive { ("rgba(16,185,129,0.12)", "var(--success-color)") } else { ("rgba(239,68,68,0.12)", "var(--danger-color)") };
+    let (bg, color) = if positive {
+        ("rgba(16,185,129,0.12)", "var(--success-color)")
+    } else {
+        ("rgba(239,68,68,0.12)", "var(--danger-color)")
+    };
     rsx! {
         div {
             p { style: "margin: 0 0 6px; font-size: 0.68rem; color: var(--text-secondary); text-transform: uppercase; font-weight: 800;", "{title}" }
@@ -80,7 +89,11 @@ fn TraitList(title: String, traits: Value, positive: bool) -> Element {
 /// A staff member's rating (`rating ?? calculateStaffRating`).
 fn rating_of(s: &Value) -> f64 {
     let r = get(s, "rating");
-    if jsv::is_nullish(r) { engine::staff::native::rating(s) } else { num(r) }
+    if jsv::is_nullish(r) {
+        engine::staff::native::rating(s)
+    } else {
+        num(r)
+    }
 }
 
 #[component]
@@ -91,10 +104,21 @@ fn StaffCard(staff: Value, action: Option<&'static str>, #[props(default)] muted
     let rating = rating_of(&s);
     let (fit_score, verdict) = engine::staff::native::fit_for_club(&s, &club);
     let role = to_str(get(&s, "role"));
-    let role_name = [get(&s, "roleName").clone(), path(&STAFF_ROLES, &[&role, "name"]).clone(), get(&s, "role").clone()].into_iter().find(truthy).map_or_else(|| "undefined".into(), |v| to_str(&v));
+    let role_name = [
+        get(&s, "roleName").clone(),
+        path(&STAFF_ROLES, &[&role, "name"]).clone(),
+        get(&s, "role").clone(),
+    ]
+    .into_iter()
+    .find(truthy)
+    .map_or_else(|| "undefined".into(), |v| to_str(&v));
     let p = get(&s, "personality").clone();
     let kind = get(&p, "type");
-    let kind = if truthy(kind) { to_str(kind) } else { "Professional".into() };
+    let kind = if truthy(kind) {
+        to_str(kind)
+    } else {
+        "Professional".into()
+    };
     let fit_color = if fit_score >= 70.0 {
         "var(--success-color)"
     } else if fit_score < 45.0 {
@@ -185,13 +209,38 @@ pub fn StaffScreen() -> Element {
             engine::staff::native::migrate(&Value::from(m))
         })
         .collect();
-    let hired: Vec<Value> = items(get(&club, "staffList")).iter().map(engine::staff::native::migrate).collect();
-    let market: Vec<Value> = items(get(&g.world.read(), "staffMarket")).iter().map(engine::staff::native::migrate).collect();
+    let hired: Vec<Value> = items(get(&club, "staffList"))
+        .iter()
+        .map(engine::staff::native::migrate)
+        .collect();
+    let market: Vec<Value> = items(get(&g.world.read(), "staffMarket"))
+        .iter()
+        .map(engine::staff::native::migrate)
+        .collect();
     let filter = role_filter.read().clone();
-    let visible: Vec<Value> = market.iter().filter(|s| filter == "all" || get(s, "role") == filter.as_str()).cloned().collect();
+    let visible: Vec<Value> = market
+        .iter()
+        .filter(|s| filter == "all" || get(s, "role") == filter.as_str())
+        .cloned()
+        .collect();
     let everyone: Vec<&Value> = legacy.iter().chain(hired.iter()).collect();
-    let best_coach = js_max(everyone.iter().filter(|s| get(s, "role") == "coach").map(|s| num(get(s, "rating"))));
-    let best_eye = js_max(everyone.iter().filter(|s| matches!(get(s, "role").as_str(), Some("headOfYouth" | "youthScout" | "talentAnalyst"))).map(|s| num(get(s, "rating"))));
+    let best_coach = js_max(
+        everyone
+            .iter()
+            .filter(|s| get(s, "role") == "coach")
+            .map(|s| num(get(s, "rating"))),
+    );
+    let best_eye = js_max(
+        everyone
+            .iter()
+            .filter(|s| {
+                matches!(
+                    get(s, "role").as_str(),
+                    Some("headOfYouth" | "youthScout" | "talentAnalyst")
+                )
+            })
+            .map(|s| num(get(s, "rating"))),
+    );
     let wages: f64 = everyone.iter().map(|s| jsv::or(get(s, "wage"), 0.0)).sum();
     rsx! {
         div {
@@ -228,4 +277,3 @@ pub fn StaffScreen() -> Element {
         }
     }
 }
-

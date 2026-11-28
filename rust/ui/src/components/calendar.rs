@@ -7,12 +7,35 @@ use jsv::{Value, get, items, num, to_str, truthy};
 use crate::js::{self, iff};
 use crate::state::Game;
 
-const MONTH_NAMES: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const MONTH_NAMES: [&str; 12] = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+];
 const SEASON_MONTHS: [u32; 10] = [8, 9, 10, 11, 0, 1, 2, 3, 4, 5];
-const DAY_NAMES: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const DAY_NAMES: [&str; 7] = [
+    "Sunday",
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+];
 
 fn same_day(a: &js_sys::Date, b: &js_sys::Date) -> bool {
-    a.get_full_year() == b.get_full_year() && a.get_month() == b.get_month() && a.get_date() == b.get_date()
+    a.get_full_year() == b.get_full_year()
+        && a.get_month() == b.get_month()
+        && a.get_date() == b.get_date()
 }
 
 /// `focusForDay(gameDayFromDate(date))`.
@@ -20,8 +43,14 @@ fn focus_for(date: &js_sys::Date) -> Value {
     let js_day = date.get_day();
     let day = if js_day == 0 { 7.0 } else { f64::from(js_day) };
     let list = items(&WEEKLY_FOCUS);
-    list.iter().find(|e| num(get(e, "day")) == day).unwrap_or(&list[0]).clone()
+    list.iter()
+        .find(|e| num(get(e, "day")) == day)
+        .unwrap_or(&list[0])
+        .clone()
 }
+
+/// One day cell: (day, today, (week, fixture), focus, weekday name).
+type Cell = (u32, bool, Option<(Value, Value)>, Value, &'static str);
 
 #[component]
 pub fn CalendarModal() -> Element {
@@ -37,7 +66,8 @@ pub fn CalendarModal() -> Element {
     let year = if selected >= 8 { 2026 } else { 2027 };
     let first = js_sys::Date::new_with_year_month_day(year, selected as i32, 1).get_day();
     let offset = if first == 0 { 6 } else { first - 1 };
-    let days_in_month = js_sys::Date::new_with_year_month_day(year, selected as i32 + 1, 0).get_date();
+    let days_in_month =
+        js_sys::Date::new_with_year_month_day(year, selected as i32 + 1, 0).get_date();
     let index = SEASON_MONTHS.iter().position(|m| *m == selected);
     let at_start = index == Some(0);
     let at_end = index == Some(SEASON_MONTHS.len() - 1);
@@ -46,19 +76,28 @@ pub fn CalendarModal() -> Element {
             if !truthy(get(w, "matches")) {
                 continue;
             }
-            if let Some(m) = items(get(w, "matches")).iter().find(|m| jsv::same(get(m, "home"), &club_name) || jsv::same(get(m, "away"), &club_name)) {
-                if same_day(&js::date_for(num(get(w, "week")), num(get(m, "matchDay"))), date) {
-                    return Some((get(w, "week").clone(), m.clone()));
-                }
+            if let Some(m) = items(get(w, "matches")).iter().find(|m| {
+                jsv::same(get(m, "home"), &club_name) || jsv::same(get(m, "away"), &club_name)
+            }) && same_day(
+                &js::date_for(num(get(w, "week")), num(get(m, "matchDay"))),
+                date,
+            ) {
+                return Some((get(w, "week").clone(), m.clone()));
             }
         }
         None
     };
-    let cells: Vec<Option<(u32, bool, Option<(Value, Value)>, Value, &'static str)>> = (0..offset)
+    let cells: Vec<Option<Cell>> = (0..offset)
         .map(|_| None)
         .chain((1..=days_in_month).map(|d| {
             let date = js_sys::Date::new_with_year_month_day(year, selected as i32, d as i32);
-            Some((d, same_day(&current, &date), match_for(&date), focus_for(&date), DAY_NAMES[date.get_day() as usize]))
+            Some((
+                d,
+                same_day(&current, &date),
+                match_for(&date),
+                focus_for(&date),
+                DAY_NAMES[date.get_day() as usize],
+            ))
         }))
         .collect();
     let close = move |_| g.show_calendar_modal.set(false);

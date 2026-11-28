@@ -41,31 +41,70 @@ pub fn Tactics() -> Element {
     let dna = get(&club, "dna").clone();
     let squad = get(&club, "squad").clone();
     let tactics = get(&club, "tactics");
-    let tactics = if truthy(tactics) { tactics.clone() } else { engine::constants::DEFAULT_TACTICS.clone() };
+    let tactics = if truthy(tactics) {
+        tactics.clone()
+    } else {
+        engine::constants::DEFAULT_TACTICS.clone()
+    };
     let opponent = g.upcoming_opponent();
-    let allow_dna = engine::game_modes::native::has_dynasty_scope(get(&club, "gameMode").as_str().unwrap_or(""));
+    let allow_dna = engine::game_modes::native::has_dynasty_scope(
+        get(&club, "gameMode").as_str().unwrap_or(""),
+    );
     let mut best: Vec<Value> = items(&squad).to_vec();
-    best.sort_by(|a, b| (num(get(b, "skill")) - num(get(a, "skill"))).partial_cmp(&0.0).unwrap_or(std::cmp::Ordering::Equal));
+    best.sort_by(|a, b| {
+        (num(get(b, "skill")) - num(get(a, "skill")))
+            .partial_cmp(&0.0)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
     best.truncate(11);
-    let average = if best.is_empty() { 0.0 } else { jsv::round(best.iter().map(|p| num(get(p, "skill"))).sum::<f64>() / best.len() as f64) };
+    let average = if best.is_empty() {
+        0.0
+    } else {
+        jsv::round(best.iter().map(|p| num(get(p, "skill"))).sum::<f64>() / best.len() as f64)
+    };
     let formation_id = get(&tactics, "formation").clone();
     let formation = get(&FORMATIONS, &to_str(&formation_id));
-    let formation = if truthy(formation) { formation.clone() } else { get(&FORMATIONS, "4-3-3").clone() };
+    let formation = if truthy(formation) {
+        formation.clone()
+    } else {
+        get(&FORMATIONS, "4-3-3").clone()
+    };
     let style = get(&PLAYING_STYLES, &to_str(get(&tactics, "style"))).clone();
     let level = or(get(&club, "academyLevel"), 1.0);
     let strands = engine::constants::native::active_dna_types(&dna, level);
     let max_strands = num(&j(engine::constants::max_dna_strands(Some(level))));
-    let dna_fits = items(get(&formation, "dnaFit")).iter().any(|t| strands.contains(&to_str(t)));
-    let style_fits = get(&style, "requires").as_str().is_some_and(|r| strands.iter().any(|x| x == r));
-    let opponent_style = if truthy(&opponent) { get(&PLAYING_STYLES, &to_str(get(&opponent, "tacticalProfile"))).clone() } else { Value::Null };
+    let dna_fits = items(get(&formation, "dnaFit"))
+        .iter()
+        .any(|t| strands.contains(&to_str(t)));
+    let style_fits = get(&style, "requires")
+        .as_str()
+        .is_some_and(|r| strands.iter().any(|x| x == r));
+    let opponent_style = if truthy(&opponent) {
+        get(&PLAYING_STYLES, &to_str(get(&opponent, "tacticalProfile"))).clone()
+    } else {
+        Value::Null
+    };
     let lineup = get(&tactics, "lineup");
-    let lineup = if lineup.is_array() && items(lineup).len() == engine::lineup::native::lineup_size(&formation_id) {
+    let lineup = if lineup.is_array()
+        && items(lineup).len() == engine::lineup::native::lineup_size(&formation_id)
+    {
         lineup.clone()
     } else {
-        Value::from(engine::lineup::native::build_auto_lineup(&squad, &formation_id))
+        Value::from(engine::lineup::native::build_auto_lineup(
+            &squad,
+            &formation_id,
+        ))
     };
-    let counters = items(get(&formation, "counters")).iter().map(to_str).collect::<Vec<_>>().join(", ");
-    let counters = if counters.is_empty() { "none".to_string() } else { counters };
+    let counters = items(get(&formation, "counters"))
+        .iter()
+        .map(to_str)
+        .collect::<Vec<_>>()
+        .join(", ");
+    let counters = if counters.is_empty() {
+        "none".to_string()
+    } else {
+        counters
+    };
     let current_tactics = tactics.clone();
     let pick_lineup = lineup.clone();
     let dna_type = to_str(get(&dna, "type"));
@@ -88,9 +127,21 @@ pub fn Tactics() -> Element {
             return;
         }
         let secondary = get(&dna, "secondaryTypes");
-        let secondary: Vec<Value> = if secondary.is_array() { items(secondary).to_vec() } else { Vec::new() };
+        let secondary: Vec<Value> = if secondary.is_array() {
+            items(secondary).to_vec()
+        } else {
+            Vec::new()
+        };
         if secondary.iter().any(|t| t == id.as_str()) {
-            g.update_dna("secondaryTypes", Value::from(secondary.into_iter().filter(|t| t != id.as_str()).collect::<Vec<_>>()));
+            g.update_dna(
+                "secondaryTypes",
+                Value::from(
+                    secondary
+                        .into_iter()
+                        .filter(|t| t != id.as_str())
+                        .collect::<Vec<_>>(),
+                ),
+            );
             return;
         }
         if (strands_for_click.len() as f64) < max_strands {
@@ -253,4 +304,3 @@ pub fn Tactics() -> Element {
         }
     }
 }
-

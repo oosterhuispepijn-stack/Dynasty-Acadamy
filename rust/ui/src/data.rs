@@ -51,7 +51,6 @@ pub static PERSONALITY_LABELS: LazyLock<Value> = LazyLock::new(|| {
     })
 });
 
-
 /// `POSITION_LABELS` from `src/logic/player.js`.
 pub static POSITION_LABELS: LazyLock<Value> = LazyLock::new(|| {
     json!({
@@ -76,49 +75,6 @@ pub static POSITION_LABELS: LazyLock<Value> = LazyLock::new(|| {
     })
 });
 
-
-/// `PROMISE_TYPES` from `src/logic/promises.js`.
-pub static PROMISE_TYPES: LazyLock<Value> = LazyLock::new(|| {
-    json!({
-        "first-team-pathway": {
-            "label": "First-Team Pathway",
-            "short": "a clear route to the first team",
-            "metric": "seniorApps",
-            "targetApps": 1,
-            "deadlineWeek": 30
-        },
-        "more-opportunities": {
-            "label": "More Opportunities",
-            "short": "more game time",
-            "metric": "seniorApps",
-            "targetApps": 2,
-            "deadlineWeek": 24
-        },
-        "playing-time": {
-            "label": "Regular Playing Time",
-            "short": "regular senior minutes",
-            "metric": "seniorApps",
-            "targetApps": 6,
-            "deadlineWeek": 30
-        },
-        "loan-by-age": {
-            "label": "Loan Move",
-            "short": "a loan to get experience",
-            "metric": "loan",
-            "byAge": 18,
-            "deadlineWeek": 30
-        },
-        "contract-renewal": {
-            "label": "Contract Renewal",
-            "short": "a professional contract",
-            "metric": "contract",
-            "targetYears": 2,
-            "deadlineWeek": 16
-        }
-    })
-});
-
-
 /// `STAFF_ATTRIBUTES` from `src/logic/staff.js`.
 pub static STAFF_ATTRIBUTES: LazyLock<Value> = LazyLock::new(|| {
     json!({
@@ -134,4 +90,3 @@ pub static STAFF_ATTRIBUTES: LazyLock<Value> = LazyLock::new(|| {
         "manManagement": "Man Management"
     })
 });
-
