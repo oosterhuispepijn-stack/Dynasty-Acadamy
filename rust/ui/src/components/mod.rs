@@ -11,6 +11,8 @@ mod player_modal;
 mod compare_modal;
 mod formation_pitch;
 mod tactics;
+mod matchday;
+mod analytics;
 mod stubs;
 
 pub use calendar::CalendarModal;
@@ -23,4 +25,6 @@ pub use player_modal::{PlayerModal};
 pub use compare_modal::{PlayerCompareModal};
 pub use formation_pitch::{FormationPitch, LineupPickerModal};
 pub use tactics::{Tactics};
+pub use matchday::{MatchdayView};
+pub use analytics::{Analytics};
 pub use stubs::*;

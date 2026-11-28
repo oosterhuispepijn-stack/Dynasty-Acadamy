@@ -48,11 +48,6 @@ pub fn Training() -> Element {
 }
 
 #[component]
-pub fn MatchdayView() -> Element {
-    rsx! { div { class: "stub-view" } }
-}
-
-#[component]
 pub fn Transfers() -> Element {
     rsx! { div { class: "stub-view" } }
 }
@@ -69,11 +64,6 @@ pub fn StaffScreen() -> Element {
 
 #[component]
 pub fn Finances() -> Element {
-    rsx! { div { class: "stub-view" } }
-}
-
-#[component]
-pub fn Analytics() -> Element {
     rsx! { div { class: "stub-view" } }
 }
 
