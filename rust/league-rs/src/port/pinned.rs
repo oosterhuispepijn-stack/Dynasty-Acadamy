@@ -26,6 +26,7 @@
 #![allow(dead_code)]
 
 use std::cell::Cell;
+#[cfg(not(target_arch = "wasm32"))]
 use std::time::{SystemTime, UNIX_EPOCH};
 
 thread_local! {
@@ -37,6 +38,9 @@ fn var<T: std::str::FromStr>(name: &str) -> Option<T> {
 }
 
 fn real_ms() -> f64 {
+    #[cfg(target_arch = "wasm32")]
+    return js_sys::Date::now();
+    #[cfg(not(target_arch = "wasm32"))]
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0.0, |d| d.as_secs_f64() * 1000.0)

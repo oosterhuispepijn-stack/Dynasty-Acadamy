@@ -23,3 +23,4 @@ rm -f "$CRATE/inputs/merged.jsonl"
 rm -f "$CRATE/test-inputs.jsonl"
 rust-anything record "$CRATE" --count 0 --inputs "$CRATE/inputs/all.jsonl" \
   --pin-clock --float-tolerance 1e-9
+node "$(dirname "$0")/tools/patch-pinned.mjs" >/dev/null

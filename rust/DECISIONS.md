@@ -248,3 +248,26 @@ re-executing them. Hand-written edge cases (`inputs/extra.jsonl`) cover what the
 team names the game uses (whitespace < punctuation < digits < letters, case-insensitive, lower
 case first on ties).
 Consequences: `league` recorded 1174 cases in 200 MB with 6 GB still free.
+
+## ADR-023: Browser clock in the generated pinned.rs
+Status: accepted (2026-11-28)
+Context: `SystemTime::now` panics on wasm32-unknown-unknown, and four ports (`rng`, `events`,
+`staff`, `scoutingMissions`) read the clock through the generated `src/port/pinned.rs`, which
+`record` rewrites.
+Decision: `rust/tools/patch-pinned.mjs` makes every `pinned.rs` read `js_sys::Date::now()` on
+wasm32 and `SystemTime` elsewhere; `rust/record-unit.sh` runs it after each recording. The
+engine takes `js-sys` and `sys-locale`'s `js` feature (the browser's language for
+`toLocaleString`) on wasm32 only.
+Consequences: Unit crates still build and gate natively without `js-sys`. A unit recorded
+without the script must be patched (`node rust/tools/patch-pinned.mjs`) before a wasm build.
+
+## ADR-024: wasm-bindgen build, no dx
+Status: accepted (2026-11-28)
+Context: Dioxus 0.8 is in alpha; the `dx` CLI is a large install and its `asset!` pipeline is
+not needed, since the CSS and images are reused as files (ADR-008).
+Decision: `rust/ui` uses Dioxus 0.7 (web) and builds with `cargo build --target
+wasm32-unknown-unknown` plus `wasm-bindgen --target web` (0.2.130, the version the lockfile
+pins), in `rust/ui/build.sh`, into `rust/ui/dist` with a static `index.html` that mounts on
+`#root`, plus `src/App.css`, `src/index.css` and `public/` copied unchanged.
+Consequences: Any static server serves the app (the e2e run uses Vite on port 5174). Updating
+the `wasm-bindgen` crate means installing the matching `wasm-bindgen-cli`.
