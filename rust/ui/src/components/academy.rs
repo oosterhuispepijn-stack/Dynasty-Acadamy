@@ -4,7 +4,7 @@ use dioxus::prelude::*;
 use jsv::{Value, get, items, nn, nn_v, num, path, same, to_str, truthy};
 
 use super::common::{display_position, ns};
-use super::{Face, Icon, age_of, seed_of};
+use super::{AcademyPipeline, Face, Icon, age_of, seed_of};
 use crate::js::iff;
 use crate::state::Game;
 
@@ -149,6 +149,7 @@ pub fn Academy() -> Element {
         div {
             h2 { style: "margin-bottom: 8px;", "Youth Academy" }
             p { style: "color: var(--text-secondary); margin-bottom: 24px;", "{count} prospects across the age groups. Promotion requires age 17+, a professional contract, and a 45+ rating." }
+            if count > 0 { AcademyPipeline { academy: academy.clone(), width: 1000.0 } }
             for (id, players) in groups.iter().map(|(k, v)| (k.to_string(), v.clone())).filter(|(_, v)| !items(v).is_empty()) {
                 div { key: "{id}", style: "margin-bottom: 36px;",
                     h3 { style: "margin-bottom: 4px;", "{id} " span { style: "font-size: 0.75rem; color: var(--text-secondary); font-weight: 400;", "({items(&players).len()} players)" } }
@@ -226,7 +227,7 @@ pub fn Training() -> Element {
             p { style: "color: var(--text-secondary); margin-bottom: 24px;",
                 "Individual development plans: a focus attribute speeds up targeted growth; mentors boost growth and loyalty. Injured players do not train."
             }
-            table {
+            table { class: "training-table",
                 thead { tr { th { "Player" } th { "Age" } th { "OVR → POT" } th { "Condition" } th { "Individual Focus" } th { "Mentor" } } }
                 tbody {
                     for p in trainees.iter().cloned() {

@@ -6,7 +6,7 @@ use engine::transfers::MAX_SELL_ON_PCT;
 use jsv::{Value, get, items, json, nn, num, path, same, to_str, truthy};
 
 use super::common::{display_position, ns};
-use super::{Face, age_of, seed_of};
+use super::{CashComposition, Face, age_of, seed_of};
 use crate::js::{self, iff};
 use crate::state::Game;
 
@@ -217,50 +217,6 @@ fn Row(label: String, value: Value, #[props(default)] negative: bool) -> Element
 }
 
 #[component]
-fn FinanceChart(income: Value, expenses: Value) -> Element {
-    if !truthy(&income) || !truthy(&expenses) {
-        return rsx! {};
-    }
-    let sum = |v: &Value, keys: &[&str]| keys.iter().map(|k| jsv::or(get(v, k), 0.0)).sum::<f64>();
-    let total_income = sum(
-        &income,
-        &["tickets", "merchandise", "broadcast", "sponsorship"],
-    );
-    let total_expenses = sum(
-        &expenses,
-        &[
-            "squadWages",
-            "academyWages",
-            "staffWages",
-            "maintenance",
-            "academyCosts",
-            "scoutingCosts",
-            "debtInterest",
-        ],
-    );
-    let max = jsv::max(jsv::max(total_income, total_expenses), 1.0);
-    let inc = jsv::max(10.0, total_income / max * 100.0);
-    let exp = jsv::max(10.0, total_expenses / max * 100.0);
-    rsx! {
-        div { class: "card", style: "margin-bottom: 24px;",
-            h3 { style: "margin-bottom: 16px;", "Weekly Cashflow Breakdown" }
-            div { style: "display: flex; align-items: flex-end; justify-content: space-around; height: 120px; padding: 12px;",
-                div { style: "display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; width: 100px;",
-                    span { style: "font-size: 0.78rem; font-weight: 600; color: var(--success-color); margin-bottom: 4px;", "+{js::money(total_income)}" }
-                    div { style: "width: 100%; height: {ns(inc)}%; background: var(--success-color); border-radius: 6px 6px 0 0;" }
-                    span { style: "font-size: 0.7rem; color: var(--text-secondary); margin-top: 6px; font-weight: 600;", "Income" }
-                }
-                div { style: "display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; width: 100px;",
-                    span { style: "font-size: 0.78rem; font-weight: 600; color: var(--danger-color); margin-bottom: 4px;", "-{js::money(total_expenses)}" }
-                    div { style: "width: 100%; height: {ns(exp)}%; background: var(--danger-color); border-radius: 6px 6px 0 0;" }
-                    span { style: "font-size: 0.7rem; color: var(--text-secondary); margin-top: 6px; font-weight: 600;", "Expenses" }
-                }
-            }
-        }
-    }
-}
-
-#[component]
 pub fn Finances() -> Element {
     let mut g = use_context::<Game>();
     let club = g.club.read().clone();
@@ -305,7 +261,7 @@ pub fn Finances() -> Element {
                     p { style: "font-size: 0.75rem; color: var(--text-secondary);", "Results, finances, and progress" }
                 }
             }
-            FinanceChart { income: income.clone(), expenses: expenses.clone() }
+            CashComposition { income: income.clone(), expenses: expenses.clone() }
             div { style: "display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 24px;",
                 div { class: "card",
                     h3 { style: "margin-bottom: 20px;", "Weekly Income" }

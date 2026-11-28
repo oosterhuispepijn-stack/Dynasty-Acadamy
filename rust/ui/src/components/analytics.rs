@@ -4,7 +4,7 @@ use dioxus::prelude::*;
 use jsv::{Value, get, items, num, path, same, to_str, truthy};
 
 use super::common::ns;
-use super::{Face, age_of, seed_of};
+use super::{Face, ResultsBars, age_of, seed_of};
 use crate::js::{self, iff};
 use crate::state::Game;
 
@@ -114,6 +114,7 @@ pub fn Analytics() -> Element {
                     p { style: "color: var(--text-secondary);", if let Some(t) = &top { "{to_str(get(t, \"name\"))}" } else { "No players" } }
                 }
             }
+            ResultsBars { player_schedule: schedule.clone() }
             if truthy(&report) {
                 h3 { style: "margin-bottom: 16px;", "Weekly Report — Season {to_str(get(&report, \"season\"))}, Week {to_str(get(&report, \"week\"))}" }
                 div { style: "display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; margin-bottom: 32px;",

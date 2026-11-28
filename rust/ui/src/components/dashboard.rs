@@ -3,7 +3,7 @@
 use dioxus::prelude::*;
 use jsv::{Value, get, items, num, to_str, truthy};
 
-use super::{Face, age_of, seed_of};
+use super::AcademyPipeline;
 use crate::js::{self, iff};
 use crate::state::{Game, day_plan};
 
@@ -18,11 +18,6 @@ pub fn Dashboard() -> Element {
     let completed = g.completed_task_ids.read().clone();
     let form = g.recent_form();
     let reports = items(&g.scout_reports.read()).len();
-    let prospects: Vec<Value> = items(get(&club, "academy"))
-        .iter()
-        .take(3)
-        .cloned()
-        .collect();
     let match_day = if truthy(&next) {
         num(get(&next, "matchDay"))
     } else {
@@ -48,6 +43,11 @@ pub fn Dashboard() -> Element {
         _ => "20:15",
     };
     let played = truthy(get(&next, "played"));
+    let competition = if truthy(get(&next, "competition")) {
+        to_str(get(&next, "competition"))
+    } else {
+        "League".to_string()
+    };
     let opponent = if truthy(&next) {
         to_str(get(&next, "opponent"))
     } else {
@@ -68,13 +68,13 @@ pub fn Dashboard() -> Element {
     rsx! {
         div { class: "dashboard-view",
             div { class: "hero-card",
-                h3 { "League Match - Matchweek {jsv::number_to_string(week)}" }
                 h2 { class: "hero-match-teams",
                     "{to_str(get(&club, \"name\"))} "
                     span { style: "opacity: 0.5; font-size: 1.5rem; margin: 0 20px;", "vs" }
                     " {opponent}"
                 }
-                div { style: "display: flex; gap: 40px; font-size: 0.875rem; font-weight: 600;",
+                div { class: "hero-meta",
+                    p { strong { "Matchweek {jsv::number_to_string(week)}" } " · {competition}" }
                     p { "{date_text}" }
                     p { "{kickoff}" }
                     p { "{to_str(jsv::path(&club, &[\"stadium\", \"name\"]))}" }
@@ -126,30 +126,7 @@ pub fn Dashboard() -> Element {
                         TaskItem { key: "{to_str(get(&task, \"id\"))}", done: completed.contains(&to_str(get(&task, "id"))), task }
                     }
                 }
-                div { class: "progress-container",
-                    div { class: "board-head",
-                        h3 { "Player Development" }
-                        span { class: "kicker", "Academy" }
-                    }
-                    if prospects.is_empty() {
-                        p { style: "color: var(--text-secondary);", "No prospects in academy" }
-                    }
-                    for p in prospects.iter().cloned() {
-                        div { key: "{to_str(get(&p, \"id\"))}", class: "progress-item", style: "cursor: pointer;",
-                            onclick: { let p = p.clone(); move |_| g.selected_player.set(p.clone()) },
-                            div { class: "progress-label",
-                                span { style: "display: flex; align-items: center; gap: 8px;",
-                                    Face { seed: seed_of(&p), age: age_of(&p), size: 22.0, title: to_str(get(&p, "name")) }
-                                    "{to_str(get(&p, \"name\"))}"
-                                }
-                                span { class: "mono", style: "color: var(--paper); font-weight: 600;", "{jsv::number_to_string(jsv::min(99.0, (num(get(&p, \"skill\")) * 1.2).floor()))}%" }
-                            }
-                            div { class: "progress-bar",
-                                div { class: "progress-fill", style: "width: {jsv::number_to_string(jsv::min(99.0, num(get(&p, \"skill\")) * 1.2))}%;" }
-                            }
-                        }
-                    }
-                }
+                AcademyPipeline { academy: get(&club, "academy").clone() }
             }
         }
     }

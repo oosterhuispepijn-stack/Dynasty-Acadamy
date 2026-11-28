@@ -3,6 +3,7 @@
 use dioxus::prelude::*;
 use jsv::{Value, get, items, num, same, to_str, truthy};
 
+use super::PointsRace;
 use super::common::ns;
 use crate::js::iff;
 use crate::state::Game;
@@ -156,6 +157,7 @@ pub fn League() -> Element {
                     button { class: "table-action", disabled: week == 34.0, onclick: move |_| { let w = selected.cloned(); selected.set(jsv::min(34.0, w + 1.0)); }, "▶" }
                 }
             }
+            PointsRace { schedule: schedule.clone(), club_name: name.clone() }
             div { style: "display: grid; grid-template-columns: 1.6fr 1fr; gap: 32px;",
                 div { class: "card", style: "padding: 0px; overflow: hidden;",
                     div { style: "padding: 24px 24px 16px;", h3 { style: "margin: 0; color: var(--text-color); font-size: 1rem; font-weight: 600;", "Standings" } }
