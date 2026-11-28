@@ -43,3 +43,9 @@ pub mod player_display;
 pub mod promises;
 #[path = "../../match-rs/src/port.rs"]
 pub mod r#match;
+#[path = "../../clubsystems-rs/src/port.rs"]
+pub mod club_systems;
+#[path = "../../objectives-rs/src/port.rs"]
+pub mod objectives;
+#[path = "../../lineup-rs/src/port.rs"]
+pub mod lineup;

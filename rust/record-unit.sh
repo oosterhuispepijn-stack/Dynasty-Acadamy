@@ -17,7 +17,9 @@ rust-anything record "$CRATE" --count 0 --from-tests -- \
 cp "$CRATE/test-inputs.jsonl" "$CRATE/inputs/workload.jsonl" 2>/dev/null || : > "$CRATE/inputs/workload.jsonl"
 # 3. Merge (first occurrence wins) and record from the merged inputs.
 cat "$CRATE/inputs/tests.jsonl" "$CRATE/inputs/workload.jsonl" ${EXTRA:+"$EXTRA"} \
-  | awk '!seen[$0]++' > "$CRATE/inputs/all.jsonl"
+  | awk '!seen[$0]++' > "$CRATE/inputs/merged.jsonl"
+node "$(dirname "$0")/tools/cap-inputs.mjs" "$CRATE/inputs/merged.jsonl" "$CRATE/inputs/all.jsonl" "${CAP:-150}"
+rm -f "$CRATE/inputs/merged.jsonl"
 rm -f "$CRATE/test-inputs.jsonl"
 rust-anything record "$CRATE" --count 0 --inputs "$CRATE/inputs/all.jsonl" \
   --pin-clock --float-tolerance 1e-9

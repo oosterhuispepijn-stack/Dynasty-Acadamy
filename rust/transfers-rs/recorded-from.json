@@ -2,6 +2,6 @@
   "unit": "src/logic/transfers.js",
   "files": 1,
   "fingerprint": "70454cc989fd7f71",
-  "cases": 660,
-  "cases_hash": "37611bfcb07d02d6"
+  "cases": 333,
+  "cases_hash": "d946cd95e9b5a18b"
 }

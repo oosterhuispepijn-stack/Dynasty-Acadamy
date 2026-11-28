@@ -26,10 +26,10 @@ Recording recipe per engine unit (ADR-003, ADR-005, ADR-009):
 | 2 | match.js | 742 | done: gate passed, 113/113 + MatchEngine shim 275/275 (ADR-017) |
 | 2 | playerDisplay.js | 132 | done: gate passed, 339/339 |
 | 2 | promises.js | 224 | done: gate passed, 430/430 |
-| 3 | clubSystems.js | 94 | open |
+| 3 | clubSystems.js | 94 | done: gate passed, 862/862 |
 | 3 | transfers.js | 190 | open |
-| 3 | objectives.js | 39 | open |
-| 3 | lineup.js | 105 | open |
+| 3 | objectives.js | 39 | done: gate passed, 17/17 |
+| 3 | lineup.js | 105 | done: gate passed, 211/211 |
 | 3 | league.js | 467 | open |
 | 4 | scoutingMissions.js | 117 | open |
 | 4 | recruitment.js | 285 | open |
