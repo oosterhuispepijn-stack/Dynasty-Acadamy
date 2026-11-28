@@ -2,6 +2,7 @@
 
 mod app;
 mod components;
+mod data;
 mod js;
 mod state;
 

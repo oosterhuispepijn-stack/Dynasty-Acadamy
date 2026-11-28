@@ -8,11 +8,6 @@ pub fn Inbox() -> Element {
 }
 
 #[component]
-pub fn Squad() -> Element {
-    rsx! { div { class: "stub-view" } }
-}
-
-#[component]
 pub fn Academy() -> Element {
     rsx! { div { class: "stub-view" } }
 }
@@ -44,11 +39,6 @@ pub fn Scouting() -> Element {
 
 #[component]
 pub fn Shortlist() -> Element {
-    rsx! { div { class: "stub-view" } }
-}
-
-#[component]
-pub fn Tactics() -> Element {
     rsx! { div { class: "stub-view" } }
 }
 
@@ -102,13 +92,3 @@ pub fn Settings() -> Element {
     rsx! { div { class: "stub-view" } }
 }
 
-#[component]
-pub fn PlayerModal() -> Element {
-    rsx! { div { class: "stub-view" } }
-}
-
-#[component]
-pub fn PlayerCompareModal(players: Vec<jsv::Value>) -> Element {
-    let _ = players;
-    rsx! {}
-}
