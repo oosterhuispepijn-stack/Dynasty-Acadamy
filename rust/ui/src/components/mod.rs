@@ -13,6 +13,9 @@ mod formation_pitch;
 mod tactics;
 mod matchday;
 mod analytics;
+mod scouting;
+mod staff;
+mod inbox;
 mod stubs;
 
 pub use calendar::CalendarModal;
@@ -27,4 +30,7 @@ pub use formation_pitch::{FormationPitch, LineupPickerModal};
 pub use tactics::{Tactics};
 pub use matchday::{MatchdayView};
 pub use analytics::{Analytics};
+pub use scouting::{Scouting, Shortlist};
+pub use staff::{StaffScreen};
+pub use inbox::{Inbox};
 pub use stubs::*;

@@ -3,11 +3,6 @@
 use dioxus::prelude::*;
 
 #[component]
-pub fn Inbox() -> Element {
-    rsx! { div { class: "stub-view" } }
-}
-
-#[component]
 pub fn Academy() -> Element {
     rsx! { div { class: "stub-view" } }
 }
@@ -33,16 +28,6 @@ pub fn Competitions() -> Element {
 }
 
 #[component]
-pub fn Scouting() -> Element {
-    rsx! { div { class: "stub-view" } }
-}
-
-#[component]
-pub fn Shortlist() -> Element {
-    rsx! { div { class: "stub-view" } }
-}
-
-#[component]
 pub fn Training() -> Element {
     rsx! { div { class: "stub-view" } }
 }
@@ -54,11 +39,6 @@ pub fn Transfers() -> Element {
 
 #[component]
 pub fn Contracts() -> Element {
-    rsx! { div { class: "stub-view" } }
-}
-
-#[component]
-pub fn StaffScreen() -> Element {
     rsx! { div { class: "stub-view" } }
 }
 

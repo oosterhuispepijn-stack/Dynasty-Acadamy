@@ -118,3 +118,20 @@ pub static PROMISE_TYPES: LazyLock<Value> = LazyLock::new(|| {
     })
 });
 
+
+/// `STAFF_ATTRIBUTES` from `src/logic/staff.js`.
+pub static STAFF_ATTRIBUTES: LazyLock<Value> = LazyLock::new(|| {
+    json!({
+        "coaching": "Coaching",
+        "youthDevelopment": "Youth Development",
+        "tacticalKnowledge": "Tactical Knowledge",
+        "motivation": "Motivation",
+        "discipline": "Discipline",
+        "judgingAbility": "Judging Ability",
+        "judgingPotential": "Judging Potential",
+        "negotiation": "Negotiation",
+        "sportsScience": "Sports Science",
+        "manManagement": "Man Management"
+    })
+});
+
