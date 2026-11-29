@@ -118,7 +118,7 @@ pub fn LineupPickerModal(
 ) -> Element {
     let fit = |p: &Value| engine::player::native::fit_score(get(p, "position"), &role);
     let mut sorted: Vec<Value> = items(&squad).to_vec();
-    sorted.sort_by(|a, b| {
+    crate::js::sort_by(&mut sorted, |a, b| {
         let (fa, fb) = (fit(a), fit(b));
         let d = if fa != fb {
             fb - fa

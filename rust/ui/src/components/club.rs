@@ -69,7 +69,7 @@ fn ContractRow(player: Value, is_academy: bool) -> Element {
 
 fn sorted(list: &Value, key: impl Fn(&Value, &Value) -> f64) -> Vec<Value> {
     let mut out = items(list).to_vec();
-    out.sort_by(|a, b| {
+    crate::js::sort_by(&mut out, |a, b| {
         key(a, b)
             .partial_cmp(&0.0)
             .unwrap_or(std::cmp::Ordering::Equal)

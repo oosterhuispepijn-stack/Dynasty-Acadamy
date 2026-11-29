@@ -153,7 +153,7 @@ fn Matchday() -> Element {
                 }
                 p { style: "font-weight: 600;", "{status}" }
                 button { disabled: blocked,
-                    style: "padding: 12px 24px; border-radius: 14px; border: none; background: var(--plate-ink); color: white; font-weight: 600; cursor: {iff(blocked, \"not-allowed\", \"pointer\")}; opacity: {iff(blocked, \"0.55\", \"1\")};",
+                    style: "padding: 12px 24px; border-radius: 14px; border: none; background: var(--spot); color: #ffffff; font-weight: 600; cursor: {iff(blocked, \"not-allowed\", \"pointer\")}; opacity: {iff(blocked, \"0.55\", \"1\")};",
                     onclick: move |_| {
                         if !ready {
                             return;

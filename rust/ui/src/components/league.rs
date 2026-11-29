@@ -98,7 +98,7 @@ fn standings(schedule: &Value) -> Vec<Standing> {
             }
         }
     }
-    table.sort_by(|a, b| {
+    crate::js::sort_by(&mut table, |a, b| {
         let d = if b.points != a.points {
             b.points - a.points
         } else if (b.goals_for - b.goals_against) != (a.goals_for - a.goals_against) {

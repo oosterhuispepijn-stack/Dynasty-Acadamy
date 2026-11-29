@@ -220,7 +220,7 @@ pub fn PointsRace(schedule: Value, club_name: String) -> Element {
             }
         };
     }
-    table.sort_by(|a, b| {
+    crate::js::sort_by(&mut table, |a, b| {
         b.1.last()
             .partial_cmp(&a.1.last())
             .unwrap_or(std::cmp::Ordering::Equal)
@@ -372,7 +372,9 @@ pub fn CashComposition(income: Value, expenses: Value) -> Element {
             .map(|(k, label)| (*label, jsv::or(get(v, k), 0.0)))
             .filter(|(_, x)| *x > 0.0)
             .collect();
-        out.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+        crate::js::sort_by(&mut out, |a, b| {
+            b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal)
+        });
         out
     };
     let ins = part(

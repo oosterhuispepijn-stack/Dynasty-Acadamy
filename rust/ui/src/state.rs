@@ -718,7 +718,7 @@ impl Game {
     pub fn latest_save(&self) -> Option<Value> {
         let saved = self.saved_games.read();
         let mut list: Vec<&Value> = items(&saved).iter().collect();
-        list.sort_by(|a, b| {
+        crate::js::sort_by(&mut list, |a, b| {
             let d = js::time_of(get(b, "savedAt")) - js::time_of(get(a, "savedAt"));
             d.partial_cmp(&0.0).unwrap_or(std::cmp::Ordering::Equal)
         });
@@ -1186,7 +1186,7 @@ impl Game {
             .filter(|(id, _)| items(squad).iter().any(|p| to_str(get(p, "id")) == **id))
             .map(|(id, r)| (id.to_string(), num(r)))
             .collect();
-        ours.sort_by(|a, b| {
+        crate::js::sort_by(&mut ours, |a, b| {
             (b.1 - a.1)
                 .partial_cmp(&0.0)
                 .unwrap_or(std::cmp::Ordering::Equal)

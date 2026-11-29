@@ -27,7 +27,7 @@ pub fn Recruitment() -> Element {
         .cloned()
         .collect();
     let mut protectables = items(get(&club, "academy")).to_vec();
-    protectables.sort_by(|a, b| {
+    crate::js::sort_by(&mut protectables, |a, b| {
         (num(get(b, "potential")) - num(get(a, "potential")))
             .partial_cmp(&0.0)
             .unwrap_or(std::cmp::Ordering::Equal)

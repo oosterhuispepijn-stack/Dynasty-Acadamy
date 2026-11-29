@@ -183,9 +183,11 @@ pub fn locale_date_time(iso: &Value) -> String {
         .into()
 }
 
-/// `getDateForWeekAndDay(week, day)`: a local date from 1 September 2026, with the breaks.
+/// `getDateForWeekAndDay(week, day)`: a local date from Monday 31 August 2026, with the breaks.
 pub fn date_for(week: f64, day: f64) -> js_sys::Date {
-    let start = js_sys::Date::new_with_year_month_day(2026, 8, 1);
+    // Day 1 of a week is a Monday (the day plans and DAY_NAMES count from Monday). The original
+    // anchored on Tue 1 Sep 2026, which put every weekday one off; Mon 31 Aug 2026 lines them up.
+    let start = js_sys::Date::new_with_year_month_day(2026, 7, 31);
     let mut breaks = 0.0;
     if week > 5.0 {
         breaks += 7.0;
@@ -242,4 +244,48 @@ pub async fn sleep(ms: i32) {
 /// The plural ending for a count: "" for one, "s" otherwise.
 pub fn sfx(n: f64) -> &'static str {
     if n == 1.0 { "" } else { "s" }
+}
+
+/// A stable merge sort with `Array.prototype.sort` semantics: like the original's comparators,
+/// `cmp` may be inconsistent (a NaN key compares as Equal), which makes `slice::sort_by` panic
+/// ("comparison does not implement a total order"); this never panics and keeps equal items in
+/// order.
+pub fn sort_by<T: Clone>(v: &mut [T], mut cmp: impl FnMut(&T, &T) -> std::cmp::Ordering) {
+    let len = v.len();
+    if len < 2 {
+        return;
+    }
+    let mut buf: Vec<T> = v.to_vec();
+    let mut width = 1;
+    while width < len {
+        let mut start = 0;
+        while start < len {
+            let mid = (start + width).min(len);
+            let end = (start + 2 * width).min(len);
+            let (mut i, mut j, mut k) = (start, mid, start);
+            while i < mid && j < end {
+                if cmp(&v[j], &v[i]) == std::cmp::Ordering::Less {
+                    buf[k] = v[j].clone();
+                    j += 1;
+                } else {
+                    buf[k] = v[i].clone();
+                    i += 1;
+                }
+                k += 1;
+            }
+            while i < mid {
+                buf[k] = v[i].clone();
+                i += 1;
+                k += 1;
+            }
+            while j < end {
+                buf[k] = v[j].clone();
+                j += 1;
+                k += 1;
+            }
+            start = end;
+        }
+        v.clone_from_slice(&buf);
+        width *= 2;
+    }
 }

@@ -43,7 +43,7 @@ pub fn Transfers() -> Element {
     let agent = get(&world, "agentOffer").clone();
     let offers = items(get(&world, "incomingOffers")).to_vec();
     let mut squad = items(get(&club, "squad")).to_vec();
-    squad.sort_by(|a, b| {
+    crate::js::sort_by(&mut squad, |a, b| {
         (num(get(b, "skill")) - num(get(a, "skill")))
             .partial_cmp(&0.0)
             .unwrap_or(std::cmp::Ordering::Equal)

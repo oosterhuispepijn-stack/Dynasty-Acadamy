@@ -25,7 +25,7 @@ fn ReportList(title: String, lines: Value, empty: String) -> Element {
 }
 
 fn sort_desc(list: &mut [Value], key: impl Fn(&Value) -> f64) {
-    list.sort_by(|a, b| {
+    crate::js::sort_by(list, |a, b| {
         (key(b) - key(a))
             .partial_cmp(&0.0)
             .unwrap_or(std::cmp::Ordering::Equal)

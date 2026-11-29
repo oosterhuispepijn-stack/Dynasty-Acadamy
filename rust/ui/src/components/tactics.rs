@@ -52,7 +52,7 @@ pub fn Tactics() -> Element {
         get(&club, "gameMode").as_str().unwrap_or(""),
     );
     let mut best: Vec<Value> = items(&squad).to_vec();
-    best.sort_by(|a, b| {
+    crate::js::sort_by(&mut best, |a, b| {
         (num(get(b, "skill")) - num(get(a, "skill")))
             .partial_cmp(&0.0)
             .unwrap_or(std::cmp::Ordering::Equal)
