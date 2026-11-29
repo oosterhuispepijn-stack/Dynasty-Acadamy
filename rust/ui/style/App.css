@@ -1963,75 +1963,88 @@ button:active:not(:disabled) { transform: scale(0.97); }
 #home-screen > :last-child { margin-bottom: auto; }
 
 /* ============================================================================
-   FLOODLIT LIME LAYER (ADR-028) — back under the lights: a near-black soot
-   ground, chalk text, and a few bright accents that each mean one thing.
-     lime     #c8f560  you: your actions, your selection, your line, your kit
-     sunshine #ffd84d  today: the countdown and the day strip
-     coral    #ff6b6b  a defeat, a red card, money going out
-     win      #3ddc84  a win, money coming in
-     sky      #5ac8fa  the cup and the comparison series
-   No violet anywhere. Text on lime and sunshine is ink, never white.
+   MATCH NIGHT LAYER (ADR-029) — modelled on the football apps people actually
+   use at night (FotMob, Sofascore) and on Linear's dark UI: the chrome is
+   almost colourless and the content brings the colour.
+     ground   #0a0a0a page, #171717 cards, #212121 raised, #2b2b2b controls
+     text     #ffffff, #a1a1a1, #7d7d7d
+     action   white button, black text (the main action and the selection)
+     green    #4fd17b  you and wins: your line, your kit, live, money in
+     red      #e5534b  defeats, red cards, money out
+     yellow   #f2c94c  warnings and yellow cards only
+   One tone shift on the page (a dark grey falling to black under the top bar);
+   no coloured fills in the chrome, no glows, no violet.
    ========================================================================== */
 :root {
   color-scheme: dark;
-  --ink-900: #060606; --ink-850: #0f0f0f; --ink-800: #0b0b0b; --ink-750: #181818;
-  --ink-700: #202020; --ink-650: #2a2a2a; --ink-600: #343434;
-  --rule-faint: rgba(255, 255, 255, 0.05); --rule: rgba(255, 255, 255, 0.09); --rule-strong: rgba(255, 255, 255, 0.17);
-  --paper: #f4f4ee; --paper-dim: #b0b0a8; --paper-faint: #8c8c84;
-  --spot: #c8f560; --spot-bright: #d9ff7f; --spot-wash: rgba(200, 245, 96, 0.12); --spot-edge: rgba(200, 245, 96, 0.45);
-  --plate: #f4f4ee; --plate-ink: #0f0f0f;
-  --up: #3ddc84; --up-wash: rgba(61, 220, 132, 0.12); --down: #ff6b6b; --down-wash: rgba(255, 107, 107, 0.12);
-  --warn: #ffa94d; --warn-wash: rgba(255, 169, 77, 0.12);
-  --sun: #ffd84d; --sun-ink: #241c00;
-  --sky: #5ac8fa; --sky-wash: rgba(90, 200, 250, 0.12);
-  --tier-elite: #3ddc84; --tier-good: #b5e853; --tier-avg: #ffd84d; --tier-fair: #ffa94d; --tier-weak: #ff6b6b;
+  --ink-900: #050505; --ink-850: #0a0a0a; --ink-800: #0d0d0d; --ink-750: #171717;
+  --ink-700: #212121; --ink-650: #2b2b2b; --ink-600: #353535;
+  --rule-faint: rgba(255, 255, 255, 0.05); --rule: rgba(255, 255, 255, 0.08); --rule-strong: rgba(255, 255, 255, 0.14);
+  --paper: #ffffff; --paper-dim: #a1a1a1; --paper-faint: #7d7d7d;
+  --spot: #4fd17b; --spot-bright: #6ee093; --spot-wash: rgba(79, 209, 123, 0.10); --spot-edge: rgba(79, 209, 123, 0.40);
+  --plate: #ffffff; --plate-ink: #0a0a0a;
+  --accent-color: #ffffff;
+  --up: #4fd17b; --up-wash: rgba(79, 209, 123, 0.10); --down: #e5534b; --down-wash: rgba(229, 83, 75, 0.10);
+  --warn: #f2c94c; --warn-wash: rgba(242, 201, 76, 0.10);
+  --sun: #ffffff; --sun-ink: #0a0a0a;
+  --sky: #ffffff;
+  --tier-elite: #4fd17b; --tier-good: #9bd36a; --tier-avg: #e3c35a; --tier-fair: #e8914a; --tier-weak: #e5534b;
   --success-color: var(--up); --danger-color: var(--down);
   --shadow-1: none;
   --shadow-2: none;
-  --shadow-pop: 0 24px 48px -12px rgba(0, 0, 0, 0.7);
+  --shadow-pop: 0 24px 48px -12px rgba(0, 0, 0, 0.8);
 }
-body { background-color: var(--ink-850); color: var(--paper); }
-::selection { background: var(--spot); color: var(--plate-ink); }
+body {
+  color: var(--paper);
+  background-color: var(--ink-850);
+  background-image: linear-gradient(180deg, #141414 0, var(--ink-850) 360px);
+  background-repeat: no-repeat;
+}
+::selection { background: #ffffff; color: var(--plate-ink); }
 
-/* Surfaces: depth from steps and hairlines, not shadows. */
+/* Surfaces: grey steps and hairlines, like FotMob's cards on black. */
 .card, .chart-panel, .hero-card, .dash-top .task-list, table, .modal-content, .calendar-modal-content, .home-panel, .home-menu {
   background: var(--ink-750); border-color: var(--rule); box-shadow: none;
 }
 .hero-card { background: var(--ink-750); }
-th, thead tr { background: var(--ink-700); }
+th, thead tr { background: var(--ink-750); color: var(--paper-faint); }
 tbody tr:hover td { background: var(--ink-700); }
-.topbar { background: rgba(15, 15, 15, 0.88); }
-#sidebar { background: var(--ink-800); }
-#sidebar nav li.active { background: var(--ink-700); color: var(--paper); box-shadow: inset 2px 0 0 var(--spot); }
-#sidebar nav li.active svg { color: var(--spot); }
+.topbar { background: rgba(20, 20, 20, 0.86); }
+#sidebar { background: var(--ink-850); border-right: 1px solid var(--rule); }
+#sidebar nav li { color: var(--paper-dim); }
+#sidebar nav li.active { background: var(--ink-700); color: var(--paper); box-shadow: none; }
+#sidebar nav li.active svg { color: var(--paper); }
 .sidebar-control-button, .table-action, .topbar-button, .budget-badge, .strip-day, .text-input, select, .stat-badge {
   background: var(--ink-700); border-color: var(--rule-strong); color: var(--paper);
 }
 .table-action:hover:not(:disabled), .sidebar-control-button:hover, .topbar-button:hover:not(:disabled) { background: var(--ink-650); }
-.primary-action, .home-menu-button.primary, .hero-card-button.primary, .compare-bar-btn.primary, .topbar-button.accent, .nav-count, .brand-mark {
-  background: var(--spot); border-color: var(--spot); color: var(--plate-ink);
+
+/* The main action is white with black text; nothing in the chrome is filled with colour. */
+.primary-action, .home-menu-button.primary, .hero-card-button.primary, .compare-bar-btn.primary, .topbar-button.accent, .brand-mark {
+  background: var(--plate); border-color: var(--plate); color: var(--plate-ink);
 }
-.primary-action:hover:not(:disabled), .home-menu-button.primary:hover, .hero-card-button.primary:hover, .topbar-button.accent:hover:not(:disabled) { background: var(--spot-bright); border-color: var(--spot-bright); }
+.primary-action:hover:not(:disabled), .home-menu-button.primary:hover, .hero-card-button.primary:hover, .topbar-button.accent:hover:not(:disabled) { background: #e6e6e6; border-color: #e6e6e6; }
 .topbar-button.accent:disabled { background: var(--ink-650); color: var(--paper-faint); border-color: var(--rule); }
+.nav-count { background: var(--ink-650); border-color: var(--ink-650); color: var(--paper); }
 .budget-badge strong, .strip-club { color: var(--paper); }
-.modal { background: rgba(0, 0, 0, 0.66); }
+.modal { background: rgba(0, 0, 0, 0.72); }
 .rating-badge.rating-gray { background: var(--ink-600); color: var(--paper-dim); }
 .rating-badge { color: var(--plate-ink) !important; }
 .shirt-number { background: var(--ink-650); color: var(--paper); box-shadow: none; }
-.shirt-number.large { background: var(--spot); color: var(--plate-ink); }
+.shirt-number.large { background: var(--plate); color: var(--plate-ink); }
 .status-pill.status-up { color: var(--up); }
 
-/* Sunshine: today and the countdown, nowhere else. */
-.countdown-box { background: var(--sun); color: var(--sun-ink); }
-.strip-progress-fill { background: var(--sun); }
+/* Today: a plain white figure, the day's progress a white line. */
+.countdown-box { background: transparent; color: var(--paper); }
+.strip-progress-fill { background: var(--paper); }
 
-/* Charts under the lights: chalk marks, lime leads, sky compares. */
+/* Charts: chalk marks, your line green, the leader white. */
 .swatch { background: var(--paper); }
 .swatch.dot { background: var(--paper); }
 .swatch.runway { background: rgba(255, 255, 255, 0.35); }
 .swatch.graded { box-shadow: inset 0 0 0 1.5px var(--paper); }
-.swatch.line { background: rgba(255, 255, 255, 0.55); }
-.swatch.faint { background: rgba(255, 255, 255, 0.18); }
+.swatch.line { background: rgba(255, 255, 255, 0.5); }
+.swatch.faint { background: rgba(255, 255, 255, 0.16); }
 .stack-track { background: var(--ink-650); }
 .stack-seg + .stack-seg { box-shadow: inset 1px 0 0 var(--ink-750); }
 
@@ -2046,7 +2059,7 @@ tbody tr:hover td { background: var(--ink-700); }
 .ticket-main .hero-meta { gap: 4px 20px; margin-bottom: 24px; }
 .ticket-actions { display: flex; gap: 12px; flex-wrap: wrap; }
 .ticket-stub { display: grid; place-items: center; border-left: 2px dashed var(--rule-strong); background: var(--ink-700); }
-.ticket-stub .countdown-box { position: static; width: 96px; height: 96px; border-radius: 50%; display: grid; place-content: center; text-align: center; gap: 0; padding: 0; box-shadow: 0 0 0 6px rgba(255, 216, 77, 0.12); }
+.ticket-stub .countdown-box { position: static; width: 96px; height: 96px; border-radius: 50%; display: grid; place-content: center; text-align: center; gap: 0; padding: 0; box-shadow: inset 0 0 0 1px var(--rule-strong); }
 .countdown-figure { font-family: var(--font-figure); font-size: 2.25rem; font-weight: 700; line-height: 1; }
 .countdown-label { font-family: var(--font-text); font-size: 0.6875rem; font-weight: 600; margin-top: 2px; }
 .dash-top .task-list { box-shadow: var(--shadow-1); }
@@ -2114,7 +2127,7 @@ tbody tr:hover td { background: var(--ink-700); }
   .stack-legend { grid-template-columns: minmax(0, 1fr); }
   .setup-grid { grid-template-columns: minmax(0, 1fr) !important; }
 }
-.swatch.line.sky { background: var(--sky); }
-.comp-cup { color: var(--sky); font-weight: 600; }
-input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color: var(--spot); }
+.swatch.line.sky { background: var(--paper); }
+.comp-cup { color: var(--paper); font-weight: 600; }
+input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color: #ffffff; }
 @media (max-width: 760px) { .tactics-split { grid-template-columns: minmax(0, 1fr) !important; } }

@@ -40,11 +40,7 @@ fn PlayerToken(
         to_str(get(&player, "skill"))
     );
     let (bg, color, border) = if fit {
-        (
-            "var(--spot)",
-            "var(--plate-ink)",
-            "2px solid rgba(15,15,15,0.55)",
-        )
+        ("#ffffff", "#0a0a0a", "2px solid rgba(0,0,0,0.35)")
     } else {
         ("rgba(255,255,255,0.18)", "#ffffff", "2px dashed #ffffff")
     };
@@ -87,7 +83,7 @@ pub fn FormationPitch(
     let slots =
         engine::formation_layouts::native::formation_slots(formation_id.as_str().unwrap_or(""));
     rsx! {
-        div { style: "position: relative; width: 100%; padding-top: 145%; border-radius: 18px; overflow: hidden; background: #2f8a4c; border: 1px solid var(--rule-strong);",
+        div { style: "position: relative; width: 100%; padding-top: 145%; border-radius: 18px; overflow: hidden; background: #1f6e3d; border: 1px solid var(--rule-strong);",
             div { style: "position: absolute; inset: 0;",
                 div { style: "position: absolute; inset: 0; background: repeating-linear-gradient(180deg, rgba(255,255,255,0.045) 0, rgba(255,255,255,0.045) 10%, transparent 10%, transparent 20%);" }
                 div { style: "position: absolute; left: 3%; right: 3%; top: 3%; bottom: 3%; border: 2px solid rgba(255,255,255,0.55);" }
@@ -168,7 +164,7 @@ pub fn LineupPickerModal(
                             } else {
                                 None
                             };
-                            let bg = iff(here, "rgba(200, 245, 96, 0.15)", "rgba(255,255,255,0.03)");
+                            let bg = iff(here, "rgba(255, 255, 255, 0.15)", "rgba(255,255,255,0.03)");
                             rsx! {
                                 button { key: "{to_str(&id)}", onclick: move |_| on_select.call(id.clone()),
                                     style: "display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-radius: 12px; border: none; text-align: left; cursor: pointer; background: {bg}; color: var(--text-color);",

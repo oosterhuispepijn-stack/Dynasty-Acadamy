@@ -153,7 +153,7 @@ fn Matchday() -> Element {
                 }
                 p { style: "font-weight: 600;", "{status}" }
                 button { disabled: blocked,
-                    style: "padding: 12px 24px; border-radius: 14px; border: none; background: var(--spot); color: var(--plate-ink); font-weight: 600; cursor: {iff(blocked, \"not-allowed\", \"pointer\")}; opacity: {iff(blocked, \"0.55\", \"1\")};",
+                    style: "padding: 12px 24px; border-radius: 14px; border: none; background: var(--plate); color: var(--plate-ink); font-weight: 600; cursor: {iff(blocked, \"not-allowed\", \"pointer\")}; opacity: {iff(blocked, \"0.55\", \"1\")};",
                     onclick: move |_| {
                         if !ready {
                             return;
@@ -459,7 +459,7 @@ fn LiveMatch() -> Element {
             }
             div { style: "display: grid; grid-template-columns: 1.6fr 1fr; gap: 20px; align-items: start;",
                 div {
-                    div { style: "position: relative; width: 100%; padding-top: 58%; border-radius: 16px; overflow: hidden; background: #2f8a4c; border: 1px solid var(--rule-strong);",
+                    div { style: "position: relative; width: 100%; padding-top: 58%; border-radius: 16px; overflow: hidden; background: #1f6e3d; border: 1px solid var(--rule-strong);",
                         div { style: "position: absolute; inset: 0;",
                             div { style: "position: absolute; inset: 0; background: repeating-linear-gradient(90deg, rgba(255,255,255,0.045) 0, rgba(255,255,255,0.045) 10%, transparent 10%, transparent 20%);" }
                             div { style: "position: absolute; left: 2%; right: 2%; top: 4%; bottom: 4%; border: 2px solid rgba(255,255,255,0.55);" }
@@ -478,8 +478,8 @@ fn LiveMatch() -> Element {
                                         let short = name.split(' ').next_back().unwrap_or("").to_string();
                                         let hint = if mine { " — click to substitute" } else { "" };
                                         let number = super::common::shirt_number(get(&slot, "player"));
-                                        let kit = if mine { "var(--spot)" } else { "#0f0f0f" };
-                                        let kit_ink = if mine { "var(--plate-ink)" } else { "#ffffff" };
+                                        let kit = if mine { "#ffffff" } else { "#1c1c1c" };
+                                        let kit_ink = if mine { "#0a0a0a" } else { "#ffffff" };
                                         let ring = if chosen { "0 0 0 2px #fff" } else { "0 2px 5px rgba(0,0,0,0.5)" };
                                         rsx! {
                                             div { key: "{to_str(&id)}", title: "{name} ({to_str(path(&slot, &[\"player\", \"skill\"]))} OVR){hint}",
@@ -600,7 +600,7 @@ fn LiveMatch() -> Element {
                                     let entered = num(get(&slot, "enteredMinute"));
                                     let on = if entered > 0.0 { format!(" (on {}')", ns(entered)) } else { String::new() };
                                     let fitness = jsv::nn_v(get(&slot, "matchFitness"), get(&player, "fitness")).clone();
-                                    let bg = iff(same(&selected, &id), "rgba(200, 245, 96, 0.18)", "transparent");
+                                    let bg = iff(same(&selected, &id), "rgba(255, 255, 255, 0.18)", "transparent");
                                     rsx! {
                                         div { key: "{to_str(&id)}", onclick: move |_| pick_out(id.clone()),
                                             style: "display: flex; justify-content: space-between; padding: 3px 6px; font-size: 0.76rem; cursor: pointer; border-radius: 6px; background: {bg};",

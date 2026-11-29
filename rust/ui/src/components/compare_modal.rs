@@ -10,7 +10,7 @@ use crate::data::{ATTRIBUTE_LABELS, GROUP_LABELS, PERSONALITY_LABELS};
 use crate::js;
 use crate::state::Game;
 
-const PLAYER_COLORS: [&str; 4] = ["#c8f560", "#5ac8fa", "#ffd84d", "#ff6b6b"];
+const PLAYER_COLORS: [&str; 4] = ["#4fd17b", "#ffffff", "#e3c35a", "#e5534b"];
 const RADAR_SIZE: f64 = 230.0;
 const RADAR_CENTER: f64 = RADAR_SIZE / 2.0;
 const RADAR_RADIUS: f64 = 84.0;

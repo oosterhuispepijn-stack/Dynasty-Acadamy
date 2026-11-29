@@ -333,3 +333,18 @@ four. No violet. `rust/ui/tools/night-rsx.mjs` flipped the components' ink tints
 the leftover Club Night blues to lime.
 Consequences: e2e 9/9; fit audit clean at 1366/1280/1024; phone layout has no sideways scroll on
 any screen; the design detector is clean.
+
+## ADR-029: Match night, a palette from professional dark football apps
+Status: accepted (2026-11-29). Supersedes ADR-028's palette; layout unchanged.
+Context: The user found the lime-on-black look "a lot of AI" and asked for a dark palette taken
+from professional sites. Their real colours, read with Playwright: FotMob #000 page, #1d1d1d cards,
+white and #9f9f9f text, one live green #61df6e; Sofascore #171c1f/#272c32 slate with green #39b57a
+and red #e35c47 for results and a white selected chip; Linear #08090a/#101112/#161718 with white
+primary buttons. The shared rule: the chrome is nearly colourless and the content brings colour.
+Decision: Neutral near-black (#0a0a0a page with one tone shift from #141414 under the top bar,
+#171717 cards, #212121 raised, #2b2b2b controls), white/#a1a1a1/#7d7d7d text. The main action and
+every selection are white with black text. One green #4fd17b for you and wins (your points line,
+your fixture, W chips, money in); red #e5534b for defeats and money out; yellow #f2c94c only for
+warnings. The countdown is a plain ring with a white figure. Your players wear white on a deeper
+pitch green (#1f6e3d). No violet.
+Consequences: e2e 9/9; fit audit clean; no sideways scroll at phone width.
