@@ -178,7 +178,7 @@ pub fn League() -> Element {
                                     let gd_color = if gd > 0.0 { "var(--success-color)" } else if gd < 0.0 { "var(--danger-color)" } else { "var(--text-secondary)" };
                                     let gd_text = if gd > 0.0 { format!("+{}", ns(gd)) } else { ns(gd) };
                                     rsx! {
-                                        tr { key: "{row.name}", style: "background: {iff(user, \"rgba(74, 163, 255, 0.08)\", \"transparent\")}; font-weight: {iff(user, \"700\", \"normal\")};",
+                                        tr { key: "{row.name}", style: "background: {iff(user, \"rgba(200, 245, 96, 0.08)\", \"transparent\")}; font-weight: {iff(user, \"700\", \"normal\")};",
                                             td { style: "text-align: center; color: {iff(user, \"var(--accent-color)\", \"var(--text-secondary)\")};", "{i + 1}" }
                                             td { style: "color: {iff(user, \"var(--accent-color)\", \"var(--text-color)\")};",
                                                 "{row.name}"
@@ -211,7 +211,7 @@ pub fn League() -> Element {
                                             let played = truthy(get(&m, "played"));
                                             let score = if played { format!("{}-{}", to_str(get(&m, "homeGoals")), to_str(get(&m, "awayGoals"))) } else { "vs".into() };
                                             rsx! {
-                                                div { key: "{i}", style: "padding: 16px; background: {iff(mine, \"rgba(74, 163, 255, 0.05)\", \"rgba(31, 27, 22, 0.02)\")}; border: {iff(mine, \"1px solid rgba(74, 163, 255, 0.3)\", \"1px solid rgba(31, 27, 22, 0.05)\")}; border-radius: 16px; display: flex; flex-direction: column; gap: 8px;",
+                                                div { key: "{i}", style: "padding: 16px; background: {iff(mine, \"rgba(200, 245, 96, 0.05)\", \"rgba(255, 255, 255, 0.02)\")}; border: {iff(mine, \"1px solid rgba(200, 245, 96, 0.3)\", \"1px solid rgba(255, 255, 255, 0.05)\")}; border-radius: 16px; display: flex; flex-direction: column; gap: 8px;",
                                                     div { style: "display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem;",
                                                         span { style: "color: {iff(home_user, \"var(--accent-color)\", \"var(--text-color)\")}; font-weight: {iff(home_user, \"700\", \"normal\")};", "{to_str(get(&m, \"home\"))}" }
                                                         strong { style: "font-size: 1.1rem; color: {iff(played, \"var(--text-color)\", \"var(--text-secondary)\")};", "{score}" }
@@ -226,7 +226,7 @@ pub fn League() -> Element {
                             }
                         }
                     }
-                    div { class: "card", style: "background: rgba(31, 27, 22, 0.01);",
+                    div { class: "card", style: "background: rgba(255, 255, 255, 0.01);",
                         h3 { "League Info" }
                         p { style: "margin: 0 0 12px; font-size: 0.85rem; color: var(--text-secondary); line-height: 1.5;", "The {active} consists of 18 clubs playing in a 34-week tournament (double round-robin)." }
                         p { style: "margin: 0 0 12px; font-size: 0.85rem; color: var(--text-secondary); line-height: 1.5;", "The top club at the end of Week 34 is crowned champion. In lower divisions, the top 3 are promoted. In every division except League Two, the bottom 3 are relegated." }

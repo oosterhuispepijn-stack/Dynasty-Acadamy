@@ -100,7 +100,7 @@ pub fn Recruitment() -> Element {
                                                 " "
                                                 span { class: "stat-badge", "{display_position(&player)}" }
                                                 " "
-                                                span { class: "stat-badge", style: "background: rgba(31, 27, 22, 0.05); color: var(--text-secondary);", "{to_str(get(&player, \"age\"))} yrs" }
+                                                span { class: "stat-badge", style: "background: rgba(255, 255, 255, 0.05); color: var(--text-secondary);", "{to_str(get(&player, \"age\"))} yrs" }
                                             }
                                             p { style: "color: var(--text-secondary); margin: 8px 0 0; font-size: 0.85rem;",
                                                 "Current club: {to_str(get(&target, \"currentClub\"))} • {to_str(get(&target, \"distanceKm\"))}km away • Rating: {rating} • Potential: {potential} • Scouting: {reveal} (watched {watched}w)"

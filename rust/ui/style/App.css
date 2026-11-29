@@ -1963,69 +1963,77 @@ button:active:not(:disabled) { transform: scale(0.97); }
 #home-screen > :last-child { margin-bottom: auto; }
 
 /* ============================================================================
-   LIGHT MATCHDAY LAYER (ADR-027) — a Saturday matchday programme: warm paper,
-   ink, cut grass. Grass green is the one accent (your actions, your selection,
-   your line); sunshine yellow marks only today and the countdown.
+   FLOODLIT LIME LAYER (ADR-028) — back under the lights: a near-black soot
+   ground, chalk text, and a few bright accents that each mean one thing.
+     lime     #c8f560  you: your actions, your selection, your line, your kit
+     sunshine #ffd84d  today: the countdown and the day strip
+     coral    #ff6b6b  a defeat, a red card, money going out
+     win      #3ddc84  a win, money coming in
+     sky      #5ac8fa  the cup and the comparison series
+   No violet anywhere. Text on lime and sunshine is ink, never white.
    ========================================================================== */
 :root {
-  color-scheme: light;
-  --ink-900: #e9e3d8; --ink-850: #f6f3ec; --ink-800: #efeae0; --ink-750: #ffffff;
-  --ink-700: #f4f0e8; --ink-650: #ebe5da; --ink-600: #e0d9cc;
-  --rule-faint: rgba(31, 27, 22, 0.05); --rule: rgba(31, 27, 22, 0.09); --rule-strong: rgba(31, 27, 22, 0.16);
-  --paper: #1f1b16; --paper-dim: #5e554a; --paper-faint: #7b7266;
-  --spot: #1d8a4e; --spot-bright: #187544; --spot-wash: rgba(29, 138, 78, 0.10); --spot-edge: rgba(29, 138, 78, 0.40);
-  --plate: #1f1b16; --plate-ink: #ffffff;
-  --up: #16a34a; --up-wash: rgba(22, 163, 74, 0.10); --down: #dc2626; --down-wash: rgba(220, 38, 38, 0.08);
-  --warn: #c2410c; --warn-wash: rgba(194, 65, 12, 0.10);
-  --sun: #ffd84d; --sun-ink: #3a2e00;
-  --tier-elite: #16a34a; --tier-good: #65a30d; --tier-avg: #a16207; --tier-fair: #c2410c; --tier-weak: #dc2626;
-  --shadow-1: 0 1px 2px rgba(31, 27, 22, 0.06);
-  --shadow-2: 0 1px 2px rgba(31, 27, 22, 0.05), 0 8px 24px rgba(31, 27, 22, 0.05);
-  --shadow-pop: 0 24px 48px -12px rgba(31, 27, 22, 0.25);
+  color-scheme: dark;
+  --ink-900: #060606; --ink-850: #0f0f0f; --ink-800: #0b0b0b; --ink-750: #181818;
+  --ink-700: #202020; --ink-650: #2a2a2a; --ink-600: #343434;
+  --rule-faint: rgba(255, 255, 255, 0.05); --rule: rgba(255, 255, 255, 0.09); --rule-strong: rgba(255, 255, 255, 0.17);
+  --paper: #f4f4ee; --paper-dim: #b0b0a8; --paper-faint: #8c8c84;
+  --spot: #c8f560; --spot-bright: #d9ff7f; --spot-wash: rgba(200, 245, 96, 0.12); --spot-edge: rgba(200, 245, 96, 0.45);
+  --plate: #f4f4ee; --plate-ink: #0f0f0f;
+  --up: #3ddc84; --up-wash: rgba(61, 220, 132, 0.12); --down: #ff6b6b; --down-wash: rgba(255, 107, 107, 0.12);
+  --warn: #ffa94d; --warn-wash: rgba(255, 169, 77, 0.12);
+  --sun: #ffd84d; --sun-ink: #241c00;
+  --sky: #5ac8fa; --sky-wash: rgba(90, 200, 250, 0.12);
+  --tier-elite: #3ddc84; --tier-good: #b5e853; --tier-avg: #ffd84d; --tier-fair: #ffa94d; --tier-weak: #ff6b6b;
+  --success-color: var(--up); --danger-color: var(--down);
+  --shadow-1: none;
+  --shadow-2: none;
+  --shadow-pop: 0 24px 48px -12px rgba(0, 0, 0, 0.7);
 }
 body { background-color: var(--ink-850); color: var(--paper); }
-::selection { background: var(--spot); color: #fff; }
+::selection { background: var(--spot); color: var(--plate-ink); }
 
-/* Surfaces: white cards on warm paper, one soft neutral shadow, a hairline. */
+/* Surfaces: depth from steps and hairlines, not shadows. */
 .card, .chart-panel, .hero-card, .dash-top .task-list, table, .modal-content, .calendar-modal-content, .home-panel, .home-menu {
-  background: var(--ink-750); border-color: var(--rule); box-shadow: var(--shadow-1);
+  background: var(--ink-750); border-color: var(--rule); box-shadow: none;
 }
 .hero-card { background: var(--ink-750); }
 th, thead tr { background: var(--ink-700); }
 tbody tr:hover td { background: var(--ink-700); }
-.topbar { background: rgba(246, 243, 236, 0.92); }
+.topbar { background: rgba(15, 15, 15, 0.88); }
 #sidebar { background: var(--ink-800); }
-#sidebar nav li.active { background: var(--ink-750); box-shadow: var(--shadow-1); }
+#sidebar nav li.active { background: var(--ink-700); color: var(--paper); box-shadow: inset 2px 0 0 var(--spot); }
+#sidebar nav li.active svg { color: var(--spot); }
 .sidebar-control-button, .table-action, .topbar-button, .budget-badge, .strip-day, .text-input, select, .stat-badge {
-  background: var(--ink-750); border-color: var(--rule-strong); color: var(--paper);
+  background: var(--ink-700); border-color: var(--rule-strong); color: var(--paper);
 }
-.table-action:hover:not(:disabled), .sidebar-control-button:hover, .topbar-button:hover:not(:disabled) { background: var(--ink-700); }
+.table-action:hover:not(:disabled), .sidebar-control-button:hover, .topbar-button:hover:not(:disabled) { background: var(--ink-650); }
 .primary-action, .home-menu-button.primary, .hero-card-button.primary, .compare-bar-btn.primary, .topbar-button.accent, .nav-count, .brand-mark {
-  background: var(--spot); border-color: var(--spot); color: #fff;
+  background: var(--spot); border-color: var(--spot); color: var(--plate-ink);
 }
 .primary-action:hover:not(:disabled), .home-menu-button.primary:hover, .hero-card-button.primary:hover, .topbar-button.accent:hover:not(:disabled) { background: var(--spot-bright); border-color: var(--spot-bright); }
 .topbar-button.accent:disabled { background: var(--ink-650); color: var(--paper-faint); border-color: var(--rule); }
 .budget-badge strong, .strip-club { color: var(--paper); }
-.modal { background: rgba(31, 27, 22, 0.45); }
-.rating-badge.rating-gray { background: var(--ink-650); color: var(--paper-dim); }
-.rating-badge { color: #fff !important; }
+.modal { background: rgba(0, 0, 0, 0.66); }
+.rating-badge.rating-gray { background: var(--ink-600); color: var(--paper-dim); }
+.rating-badge { color: var(--plate-ink) !important; }
 .shirt-number { background: var(--ink-650); color: var(--paper); box-shadow: none; }
-.shirt-number.large { background: var(--paper); color: #fff; }
+.shirt-number.large { background: var(--spot); color: var(--plate-ink); }
 .status-pill.status-up { color: var(--up); }
 
 /* Sunshine: today and the countdown, nowhere else. */
 .countdown-box { background: var(--sun); color: var(--sun-ink); }
-.strip-progress-fill { background: var(--spot); }
+.strip-progress-fill { background: var(--sun); }
 
-/* Charts on paper: ink marks, the accent leads. */
+/* Charts under the lights: chalk marks, lime leads, sky compares. */
 .swatch { background: var(--paper); }
 .swatch.dot { background: var(--paper); }
-.swatch.runway { background: rgba(31, 27, 22, 0.35); }
+.swatch.runway { background: rgba(255, 255, 255, 0.35); }
 .swatch.graded { box-shadow: inset 0 0 0 1.5px var(--paper); }
-.swatch.line { background: rgba(31, 27, 22, 0.55); }
-.swatch.faint { background: rgba(31, 27, 22, 0.18); }
+.swatch.line { background: rgba(255, 255, 255, 0.55); }
+.swatch.faint { background: rgba(255, 255, 255, 0.18); }
 .stack-track { background: var(--ink-650); }
-.stack-seg + .stack-seg { box-shadow: inset 1px 0 0 #fff; }
+.stack-seg + .stack-seg { box-shadow: inset 1px 0 0 var(--ink-750); }
 
 /* The home screen sits on the floodlit stadium photo: its title stays light. */
 #home-screen h1, #home-screen .home-subtitle { color: #fff; }
@@ -2038,7 +2046,7 @@ tbody tr:hover td { background: var(--ink-700); }
 .ticket-main .hero-meta { gap: 4px 20px; margin-bottom: 24px; }
 .ticket-actions { display: flex; gap: 12px; flex-wrap: wrap; }
 .ticket-stub { display: grid; place-items: center; border-left: 2px dashed var(--rule-strong); background: var(--ink-700); }
-.ticket-stub .countdown-box { position: static; width: 96px; height: 96px; border-radius: 50%; display: grid; place-content: center; text-align: center; gap: 0; padding: 0; box-shadow: 0 6px 16px -6px rgba(160, 120, 0, 0.45); }
+.ticket-stub .countdown-box { position: static; width: 96px; height: 96px; border-radius: 50%; display: grid; place-content: center; text-align: center; gap: 0; padding: 0; box-shadow: 0 0 0 6px rgba(255, 216, 77, 0.12); }
 .countdown-figure { font-family: var(--font-figure); font-size: 2.25rem; font-weight: 700; line-height: 1; }
 .countdown-label { font-family: var(--font-text); font-size: 0.6875rem; font-weight: 600; margin-top: 2px; }
 .dash-top .task-list { box-shadow: var(--shadow-1); }
@@ -2052,7 +2060,7 @@ tbody tr:hover td { background: var(--ink-700); }
 .stat-cell .stat-value { font-size: 2rem; margin: 4px 0 0; color: var(--paper); }
 .stat-sub { font-size: 0.8125rem; color: var(--paper-faint); }
 .form-row { display: flex; gap: 6px; margin: 6px 0 2px; }
-.form-chip { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; font-family: var(--font-figure); font-weight: 700; font-size: 0.9rem; color: #fff; }
+.form-chip { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; font-family: var(--font-figure); font-weight: 700; font-size: 0.9rem; color: var(--plate-ink); }
 .form-W { background: var(--up); }
 .form-D { background: var(--ink-600); color: var(--paper); }
 .form-L { background: var(--down); }
@@ -2064,7 +2072,7 @@ tbody tr:hover td { background: var(--ink-700); }
 .setup-summary strong { color: var(--paper); font-weight: 600; }
 .setup-actions { display: flex; gap: 12px; }
 .setup-actions .home-menu-button { width: auto; min-height: 44px; padding: 0 20px; margin: 0; }
-.create-save { min-height: 48px !important; padding: 0 28px !important; font-size: 1rem; box-shadow: 0 6px 16px -8px rgba(29, 138, 78, 0.7); }
+.create-save { min-height: 48px !important; padding: 0 28px !important; font-size: 1rem; box-shadow: none; }
 /* Ticket layout wins over the earlier hero grid rules. */
 .dash-top .hero-card.fixture-ticket { grid-template-columns: minmax(0, 1fr) 132px; }
 .dash-top .fixture-ticket > .ticket-main { grid-column: 1; grid-row: 1; }
@@ -2106,3 +2114,7 @@ tbody tr:hover td { background: var(--ink-700); }
   .stack-legend { grid-template-columns: minmax(0, 1fr); }
   .setup-grid { grid-template-columns: minmax(0, 1fr) !important; }
 }
+.swatch.line.sky { background: var(--sky); }
+.comp-cup { color: var(--sky); font-weight: 600; }
+input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color: var(--spot); }
+@media (max-width: 760px) { .tactics-split { grid-template-columns: minmax(0, 1fr) !important; } }

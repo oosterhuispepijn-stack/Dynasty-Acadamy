@@ -396,7 +396,7 @@ pub fn Face(
     rsx! {
         svg {
             width: "{size}", height: "{size}", view_box: "0 0 16 16", class: "{class}",
-            style: "display: block; flex-shrink: 0; border-radius: 22%; border: 1px solid rgba(31, 27, 22, 0.12); image-rendering: pixelated; {style}",
+            style: "display: block; flex-shrink: 0; border-radius: 22%; border: 1px solid rgba(255, 255, 255, 0.12); image-rendering: pixelated; {style}",
             shape_rendering: "crispEdges", role: "img", "aria-label": "{label}",
             dangerous_inner_html: "{body}",
         }

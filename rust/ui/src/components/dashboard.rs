@@ -83,7 +83,7 @@ pub fn Dashboard() -> Element {
                             span { class: "ticket-team", "{opponent}" }
                         }
                         div { class: "hero-meta",
-                            p { strong { "Matchweek {jsv::number_to_string(week)}" } " · {competition}" }
+                            p { strong { "Matchweek {jsv::number_to_string(week)}" } " · " span { class: if competition == "League" { "" } else { "comp-cup" }, "{competition}" } }
                             p { "{date_text} · {kickoff} · {to_str(jsv::path(&club, &[\"stadium\", \"name\"]))}" }
                         }
                         div { class: "ticket-actions",
@@ -103,7 +103,7 @@ pub fn Dashboard() -> Element {
                         h3 { "{to_str(get(&plan, \"name\"))} — {to_str(get(&plan, \"focus\"))}" }
                         span { class: "mono", style: "font-size: 0.75rem; font-weight: 600; color: {iff(all_done, \"var(--up)\", \"var(--paper-dim)\")};", "{done}/{tasks.len()} done" }
                     }
-                    div { style: "height: 6px; background: rgba(31, 27, 22, 0.08); border-radius: 3px; margin: 8px 0 12px; overflow: hidden;",
+                    div { style: "height: 6px; background: rgba(255, 255, 255, 0.08); border-radius: 3px; margin: 8px 0 12px; overflow: hidden;",
                         div { class: "task-progress-fill", style: "transform: scaleX({progress / 100.0}); background: {iff(all_done, \"var(--success-color)\", \"var(--accent-color)\")};" }
                     }
                     p { style: "color: var(--text-secondary); font-size: 0.875rem; line-height: 1.5; margin: 0 0 12px;", "{to_str(get(&plan, \"summary\"))}" }

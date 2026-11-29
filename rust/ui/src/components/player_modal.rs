@@ -33,7 +33,7 @@ fn AttrRow(label: String, score: f64, display: Option<String>) -> Element {
 #[component]
 fn KeyFact(label: String, value: String, #[props(default)] accent: bool) -> Element {
     rsx! {
-        div { style: "text-align: center; padding: 6px 4px; background: rgba(31, 27, 22, 0.02); border-radius: 10px;",
+        div { style: "text-align: center; padding: 6px 4px; background: rgba(255, 255, 255, 0.02); border-radius: 10px;",
             p { style: "font-size: 0.95rem; font-weight: 600; margin: 0; color: {iff(accent, \"var(--accent-color)\", \"var(--text-color)\")};", "{value}" }
             p { style: "font-size: 0.58rem; color: var(--text-secondary); margin: 0;", "{label}" }
         }
@@ -42,7 +42,11 @@ fn KeyFact(label: String, value: String, #[props(default)] accent: bool) -> Elem
 
 #[component]
 fn RatingDial(label: String, display: String, #[props(default)] accent: bool) -> Element {
-    let bg = iff(accent, "var(--accent-gradient)", "rgba(31, 27, 22, 0.05)");
+    let bg = iff(
+        accent,
+        "var(--accent-gradient)",
+        "rgba(255, 255, 255, 0.05)",
+    );
     rsx! {
         div { style: "width: 64px; height: 64px; border-radius: 16px; background: {bg}; display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0;",
             span { style: "font-size: 1.3rem; font-weight: 600; color: {iff(accent, \"var(--plate-ink)\", \"var(--text-color)\")}; line-height: 1;", "{display}" }
@@ -91,8 +95,8 @@ fn AttributeRadar(attributes: Value) -> Element {
         div { style: "display: flex; flex-direction: column; align-items: center; justify-content: center;",
             SectionLabel { "Hex Radar" }
             svg { width: "130", height: "130", view_box: "0 0 130 130", style: "overflow: visible;",
-                polygon { points: "{outer}", fill: "none", stroke: "rgba(31, 27, 22, 0.15)", stroke_width: "1" }
-                polygon { points: "{points}", fill: "rgba(74, 163, 255, 0.25)", stroke: "var(--accent-color)", stroke_width: "2" }
+                polygon { points: "{outer}", fill: "none", stroke: "rgba(255, 255, 255, 0.15)", stroke_width: "1" }
+                polygon { points: "{points}", fill: "rgba(200, 245, 96, 0.25)", stroke: "var(--accent-color)", stroke_width: "2" }
                 for (i, label) in labels.iter().enumerate() {
                     {
                         let angle = std::f64::consts::PI / 3.0 * i as f64 - std::f64::consts::PI / 2.0;
@@ -325,11 +329,11 @@ pub fn PlayerModal() -> Element {
                         div { style: "min-width: 0;",
                             h2 { style: "margin: 0; font-size: 1.6rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;", "{to_str(get(&player, \"name\"))}" }
                             div { style: "display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap;",
-                                span { class: "stat-badge", style: "padding: 2px 8px; font-size: 0.65rem; background: rgba(31, 27, 22, 0.08); color: var(--paper); font-weight: 600;", "{position}" }
+                                span { class: "stat-badge", style: "padding: 2px 8px; font-size: 0.65rem; background: rgba(255, 255, 255, 0.08); color: var(--paper); font-weight: 600;", "{position}" }
                                 span { class: "stat-badge", style: "padding: 2px 8px; font-size: 0.65rem;", "{to_str(get(&player, \"age\"))} yrs" }
-                                span { class: "stat-badge", style: "padding: 2px 8px; font-size: 0.65rem; background: rgba(74, 163, 255, 0.12);", "{tier}" }
+                                span { class: "stat-badge", style: "padding: 2px 8px; font-size: 0.65rem; background: rgba(200, 245, 96, 0.12);", "{tier}" }
                                 if let Some(name) = archetype_name {
-                                    span { class: "stat-badge", style: "padding: 2px 8px; font-size: 0.65rem; background: rgba(31, 27, 22, 0.05); color: var(--paper);", "{name}" }
+                                    span { class: "stat-badge", style: "padding: 2px 8px; font-size: 0.65rem; background: rgba(255, 255, 255, 0.05); color: var(--paper);", "{name}" }
                                 }
                             }
                         }
@@ -341,7 +345,7 @@ pub fn PlayerModal() -> Element {
                         }
                         div { style: "display: flex; flex-direction: column; gap: 8px;",
                             button { class: "compare-toggle-button",
-                                style: "background: {iff(in_compare, \"var(--accent-color)\", \"rgba(31, 27, 22, 0.05)\")}; color: {iff(in_compare, \"var(--plate-ink)\", \"var(--text-secondary)\")};",
+                                style: "background: {iff(in_compare, \"var(--accent-color)\", \"rgba(255, 255, 255, 0.05)\")}; color: {iff(in_compare, \"var(--plate-ink)\", \"var(--text-secondary)\")};",
                                 onclick: move |_| g.toggle_compare(&id),
                                 if in_compare { "In comparison" } else { "Compare" }
                             }
@@ -422,7 +426,7 @@ pub fn PlayerModal() -> Element {
                             }
                         }
                     }
-                    div { style: "padding: 12px 16px; background: rgba(31, 27, 22, 0.02); border-radius: 16px; border: 1px solid rgba(31, 27, 22, 0.05);",
+                    div { style: "padding: 12px 16px; background: rgba(255, 255, 255, 0.02); border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.05);",
                         SectionLabel { "Pros & Cons" }
                         if truthy(&note) {
                             p { style: "margin: 0; font-size: 0.74rem; color: var(--text-secondary); line-height: 1.4;", "{to_str(&note)}" }
@@ -438,7 +442,7 @@ pub fn PlayerModal() -> Element {
                             }
                         }
                     }
-                    div { style: "padding: 12px 16px; background: rgba(31, 27, 22, 0.02); border-radius: 16px; border: 1px solid rgba(31, 27, 22, 0.05);",
+                    div { style: "padding: 12px 16px; background: rgba(255, 255, 255, 0.02); border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.05);",
                         SectionLabel { "Personal Story" }
                         p { style: "margin: 0; line-height: 1.35; font-size: 0.72rem;", "\"{to_str(get(&player, \"story\"))}\"" }
                         for (i, entry) in log.iter().enumerate() {

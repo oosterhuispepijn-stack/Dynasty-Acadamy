@@ -317,3 +317,19 @@ secondary action and Create Save as the one primary. `rust/ui/tools/light-rsx.mj
 components' white-on-dark tints to ink-on-paper.
 Consequences: Fit audit clean at 1366/1280/1024 px; the e2e suite passes 9/9; the design detector is
 clean. The home screen keeps its floodlit stadium photo, with light text over it.
+
+## ADR-028: Floodlit lime: back to black, with bright accents
+Status: accepted (2026-11-29). Supersedes ADR-027's palette; keeps its layout (fixture ticket,
+stat strip, Create Save footer).
+Context: The user liked the black look and meant "brighter" as bright accent colours, not a white
+page. The design-taste-frontend palette deal for a game offered soot and lime (#0f0f0f, #dafa9c);
+the user's ask for brighter accents chose it over the muted first deal.
+Decision: Near-black soot ground (#0f0f0f page, #181818 cards, steps and hairlines instead of
+shadows), chalk text. Bright accents, each with one meaning: lime #c8f560 is you (actions,
+selection, your line, your kit, with ink text on it); sunshine #ffd84d is today (countdown, day
+strip); win #3ddc84 and coral #ff6b6b are results and money in and out; sky #5ac8fa is the cup and
+the comparison (the league leader's line, a cup tie on the ticket). Compare colours are the same
+four. No violet. `rust/ui/tools/night-rsx.mjs` flipped the components' ink tints back to white and
+the leftover Club Night blues to lime.
+Consequences: e2e 9/9; fit audit clean at 1366/1280/1024; phone layout has no sideways scroll on
+any screen; the design detector is clean.

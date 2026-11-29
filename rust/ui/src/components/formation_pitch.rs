@@ -40,7 +40,11 @@ fn PlayerToken(
         to_str(get(&player, "skill"))
     );
     let (bg, color, border) = if fit {
-        ("#ffffff", "var(--spot)", "2px solid rgba(255,255,255,0.9)")
+        (
+            "var(--spot)",
+            "var(--plate-ink)",
+            "2px solid rgba(15,15,15,0.55)",
+        )
     } else {
         ("rgba(255,255,255,0.18)", "#ffffff", "2px dashed #ffffff")
     };
@@ -164,7 +168,7 @@ pub fn LineupPickerModal(
                             } else {
                                 None
                             };
-                            let bg = iff(here, "rgba(74, 163, 255, 0.15)", "rgba(255,255,255,0.03)");
+                            let bg = iff(here, "rgba(200, 245, 96, 0.15)", "rgba(255,255,255,0.03)");
                             rsx! {
                                 button { key: "{to_str(&id)}", onclick: move |_| on_select.call(id.clone()),
                                     style: "display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-radius: 12px; border: none; text-align: left; cursor: pointer; background: {bg}; color: var(--text-color);",

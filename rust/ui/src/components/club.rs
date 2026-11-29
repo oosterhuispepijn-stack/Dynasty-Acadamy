@@ -270,7 +270,7 @@ pub fn Settings() -> Element {
             h2 { "Settings" }
             div { class: "card", style: "max-width: 720px; margin-bottom: 24px;",
                 h3 { "Club Identity" }
-                div { style: "display: flex; gap: 12px;",
+                div { style: "display: flex; gap: 12px; flex-wrap: wrap;",
                     input { class: "text-input", value: "{draft}", oninput: move |e| draft.set(e.value()) }
                     button { class: "primary-action", onclick: move |_| g.update_club_name(&draft.read()), "Save Name" }
                 }

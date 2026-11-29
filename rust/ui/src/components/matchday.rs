@@ -24,7 +24,7 @@ fn StatBar(label: String, home: f64, away: f64, #[props(default)] suffix: String
                 span { style: "color: var(--text-secondary);", "{label}" }
                 strong { "{ns(away)}{suffix}" }
             }
-            div { style: "display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: rgba(31, 27, 22, 0.05);",
+            div { style: "display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: rgba(255, 255, 255, 0.05);",
                 div { style: "width: {ns(home / total * 100.0)}%; background: var(--accent-color);" }
                 div { style: "width: {ns(away / total * 100.0)}%; background: var(--text-secondary);" }
             }
@@ -153,7 +153,7 @@ fn Matchday() -> Element {
                 }
                 p { style: "font-weight: 600;", "{status}" }
                 button { disabled: blocked,
-                    style: "padding: 12px 24px; border-radius: 14px; border: none; background: var(--spot); color: #ffffff; font-weight: 600; cursor: {iff(blocked, \"not-allowed\", \"pointer\")}; opacity: {iff(blocked, \"0.55\", \"1\")};",
+                    style: "padding: 12px 24px; border-radius: 14px; border: none; background: var(--spot); color: var(--plate-ink); font-weight: 600; cursor: {iff(blocked, \"not-allowed\", \"pointer\")}; opacity: {iff(blocked, \"0.55\", \"1\")};",
                     onclick: move |_| {
                         if !ready {
                             return;
@@ -191,7 +191,7 @@ fn momentum_bar(seg: f64) -> String {
     let (color, margin) = if seg >= 0.0 {
         ("var(--accent-color)", "margin-top: auto;")
     } else {
-        ("rgba(31, 27, 22, 0.35)", "margin-bottom: auto;")
+        ("rgba(255, 255, 255, 0.35)", "margin-bottom: auto;")
     };
     format!(
         "height: {}%; background: {color}; border-radius: 3px; align-self: stretch; {margin}",
@@ -277,7 +277,7 @@ fn FitnessPill(value: Value) -> Element {
     let color = fitness_color(pct);
     rsx! {
         span { style: "display: inline-flex; align-items: center; gap: 4px; min-width: 58px; justify-content: flex-end;",
-            span { style: "position: relative; width: 30px; height: 5px; border-radius: 3px; background: rgba(31, 27, 22, 0.15);",
+            span { style: "position: relative; width: 30px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.15);",
                 span { style: "position: absolute; left: 0; top: 0; bottom: 0; width: {ns(pct)}%; border-radius: 3px; background: {color};" }
             }
             span { style: "font-size: 0.66rem; font-weight: 600; color: {color}; min-width: 22px; text-align: right;", "{ns(pct)}%" }
@@ -478,8 +478,8 @@ fn LiveMatch() -> Element {
                                         let short = name.split(' ').next_back().unwrap_or("").to_string();
                                         let hint = if mine { " — click to substitute" } else { "" };
                                         let number = super::common::shirt_number(get(&slot, "player"));
-                                        let kit = if mine { "#ffffff" } else { "#1f1b16" };
-                                        let kit_ink = if mine { "var(--spot)" } else { "#ffffff" };
+                                        let kit = if mine { "var(--spot)" } else { "#0f0f0f" };
+                                        let kit_ink = if mine { "var(--plate-ink)" } else { "#ffffff" };
                                         let ring = if chosen { "0 0 0 2px #fff" } else { "0 2px 5px rgba(0,0,0,0.5)" };
                                         rsx! {
                                             div { key: "{to_str(&id)}", title: "{name} ({to_str(path(&slot, &[\"player\", \"skill\"]))} OVR){hint}",
@@ -511,7 +511,7 @@ fn LiveMatch() -> Element {
                         }
                         div { style: "margin-top: 8px;",
                             div { style: "font-size: 0.72rem; color: var(--text-secondary); text-align: center; margin-bottom: 4px;", "Momentum" }
-                            div { style: "position: relative; height: 8px; border-radius: 4px; background: rgba(31, 27, 22, 0.3); overflow: hidden;",
+                            div { style: "position: relative; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.3); overflow: hidden;",
                                 div { style: "position: absolute; left: 0; top: 0; bottom: 0; width: {ns(momentum_pct)}%; background: var(--accent-color); transition: width 0.4s ease;" }
                                 div { style: "position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,0.5);" }
                             }
@@ -600,7 +600,7 @@ fn LiveMatch() -> Element {
                                     let entered = num(get(&slot, "enteredMinute"));
                                     let on = if entered > 0.0 { format!(" (on {}')", ns(entered)) } else { String::new() };
                                     let fitness = jsv::nn_v(get(&slot, "matchFitness"), get(&player, "fitness")).clone();
-                                    let bg = iff(same(&selected, &id), "rgba(74, 163, 255, 0.18)", "transparent");
+                                    let bg = iff(same(&selected, &id), "rgba(200, 245, 96, 0.18)", "transparent");
                                     rsx! {
                                         div { key: "{to_str(&id)}", onclick: move |_| pick_out(id.clone()),
                                             style: "display: flex; justify-content: space-between; padding: 3px 6px; font-size: 0.76rem; cursor: pointer; border-radius: 6px; background: {bg};",

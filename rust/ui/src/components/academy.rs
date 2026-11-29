@@ -29,7 +29,7 @@ fn grade(v: &Value) -> &'static str {
 fn PotentialCell(player: Value) -> Element {
     let visibility = engine::player::native::visibility(num(get(&player, "age")));
     if truthy(get(&visibility, "grades")) {
-        return rsx! { span { class: "stat-badge", style: "background: rgba(74, 163, 255, 0.1); color: var(--paper);", "{grade(get(&player, \"potential\"))}" } };
+        return rsx! { span { class: "stat-badge", style: "background: rgba(200, 245, 96, 0.1); color: var(--paper);", "{grade(get(&player, \"potential\"))}" } };
     }
     if get(&visibility, "showPotential") == "range" {
         let low = jsv::max(
@@ -45,7 +45,7 @@ fn PotentialCell(player: Value) -> Element {
     rsx! {
         div { style: "display: flex; align-items: center; gap: 12px;",
             span { style: "min-width: 24px; font-weight: 600; color: var(--paper);", "{potential}" }
-            div { class: "progress-bar", style: "flex-grow: 1; height: 6px; background: rgba(74, 163, 255, 0.05);",
+            div { class: "progress-bar", style: "flex-grow: 1; height: 6px; background: rgba(200, 245, 96, 0.05);",
                 div { class: "progress-fill", style: "width: {potential}%; background: var(--accent-color);" }
             }
         }
@@ -56,7 +56,7 @@ fn PotentialCell(player: Value) -> Element {
 fn RatingCell(player: Value) -> Element {
     let visibility = engine::player::native::visibility(num(get(&player, "age")));
     if !truthy(get(&visibility, "showRating")) {
-        return rsx! { span { class: "stat-badge", style: "background: rgba(31, 27, 22, 0.1); color: var(--secondary-color);", "{grade(get(&player, \"skill\"))}" } };
+        return rsx! { span { class: "stat-badge", style: "background: rgba(255, 255, 255, 0.1); color: var(--secondary-color);", "{grade(get(&player, \"skill\"))}" } };
     }
     let skill = to_str(get(&player, "skill"));
     rsx! {
@@ -122,14 +122,14 @@ fn AcademyRow(p: Value, selected: bool) -> Element {
                     }
                 }
             }
-            td { span { class: "stat-badge", style: "background: rgba(31, 27, 22, 0.1); color: var(--secondary-color);", "{display_position(&p)}" } }
+            td { span { class: "stat-badge", style: "background: rgba(255, 255, 255, 0.1); color: var(--secondary-color);", "{display_position(&p)}" } }
             td { "{to_str(get(&p, \"age\"))}" }
             td { RatingCell { player: p.clone() } }
             td { PotentialCell { player: p.clone() } }
             td { span { style: "font-weight: 600; color: {morale_color};", "{ns(morale)}" } }
             td {
                 button { title: "{title}", disabled: !allowed,
-                    style: "background: {iff(allowed, \"var(--accent-color)\", \"rgba(31, 27, 22, 0.06)\")}; color: {iff(allowed, \"var(--plate-ink)\", \"var(--text-secondary)\")}; border: none; border-radius: 10px; padding: 6px 14px; font-size: 0.75rem; font-weight: 600; cursor: {iff(allowed, \"pointer\", \"not-allowed\")};",
+                    style: "background: {iff(allowed, \"var(--accent-color)\", \"rgba(255, 255, 255, 0.06)\")}; color: {iff(allowed, \"var(--plate-ink)\", \"var(--text-secondary)\")}; border: none; border-radius: 10px; padding: 6px 14px; font-size: 0.75rem; font-weight: 600; cursor: {iff(allowed, \"pointer\", \"not-allowed\")};",
                     onclick: move |e| { e.stop_propagation(); if allowed { g.promote_player(&id2); } },
                     if allowed { "Promote" } else { "Not ready" }
                 }

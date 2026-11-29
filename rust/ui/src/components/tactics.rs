@@ -195,7 +195,7 @@ pub fn Tactics() -> Element {
                     }
                 }
             }
-            div { style: "display: grid; grid-template-columns: minmax(260px, 380px) 1fr; gap: 24px; margin-bottom: 24px; align-items: start;",
+            div { class: "tactics-split", style: "display: grid; grid-template-columns: minmax(260px, 380px) 1fr; gap: 24px; margin-bottom: 24px; align-items: start;",
                 div { class: "card", style: "padding: 16px;",
                     div { style: "display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px;",
                         h3 { style: "margin: 0;", "{to_str(&formation_id)} on the Pitch" }
@@ -265,7 +265,7 @@ pub fn Tactics() -> Element {
                                     let active = strands.contains(&id);
                                     let primary = id == dna_type;
                                     let style = if active {
-                                        format!("background: {}; color: {}; font-weight: 600;", if primary { "var(--accent-color)" } else { "rgba(31, 27, 22, 0.18)" }, if primary { "var(--plate-ink)" } else { "var(--secondary-color)" })
+                                        format!("background: {}; color: {}; font-weight: 600;", if primary { "var(--accent-color)" } else { "rgba(255, 255, 255, 0.18)" }, if primary { "var(--plate-ink)" } else { "var(--secondary-color)" })
                                     } else {
                                         String::new()
                                     };
