@@ -348,3 +348,14 @@ your fixture, W chips, money in); red #e5534b for defeats and money out; yellow 
 warnings. The countdown is a plain ring with a white figure. Your players wear white on a deeper
 pitch green (#1f6e3d). No violet.
 Consequences: e2e 9/9; fit audit clean; no sideways scroll at phone width.
+
+## ADR-030: Match night accents: colour that carries data
+Status: accepted (2026-11-29). Builds on ADR-029.
+Context: The user found the neutral Match night palette bland and asked for a few accent colours.
+Decision: Colour goes on data, the way Football Manager and FotMob do it, never on the chrome:
+position chips by line (goalkeeper yellow #f2c94c, defence blue #4e95ff, midfield green #4fd17b,
+attack red #ff6b5b) as tinted washes with coloured text; a red notification badge on the inbox;
+cup ties in gold #e3b341; blue for the future and the target (potential bars, the league
+leader's line); weekly cash as a green ramp for income and a red ramp for expenses. Also fixed
+here: a loss is written "-$2,585", not the original's "$-2,585".
+Consequences: e2e 9/9; clippy clean.

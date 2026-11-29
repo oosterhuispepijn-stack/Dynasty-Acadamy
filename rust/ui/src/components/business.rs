@@ -136,7 +136,7 @@ pub fn Transfers() -> Element {
                             rsx! {
                                 tr { key: "{to_str(&id)}", style: "cursor: pointer;", onclick: move |_| g.selected_player.set(open.clone()),
                                     td { div { style: "display: flex; align-items: center; gap: 10px;", Face { seed: seed_of(&p), age: age_of(&p), size: 28.0, title: to_str(get(&p, "name")) } strong { "{to_str(get(&p, \"name\"))}" } } }
-                                    td { span { class: "stat-badge", "{display_position(&p)}" } }
+                                    td { span { class: "{super::common::pos_badge(&p)}", "{display_position(&p)}" } }
                                     td { "{to_str(get(&p, \"skill\"))}" }
                                     td { "{js::money(engine::player::native::market_value(&p))}" }
                                     td {

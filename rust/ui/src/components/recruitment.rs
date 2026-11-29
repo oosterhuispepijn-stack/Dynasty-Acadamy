@@ -98,7 +98,7 @@ pub fn Recruitment() -> Element {
                                                 Face { seed: seed_of(&player), age: age_of(&player), size: 36.0, title: to_str(get(&player, "name")) }
                                                 span { style: "cursor: pointer;", onclick: move |_| g.selected_player.set(open.clone()), "{to_str(get(&player, \"name\"))}" }
                                                 " "
-                                                span { class: "stat-badge", "{display_position(&player)}" }
+                                                span { class: "{super::common::pos_badge(&player)}", "{display_position(&player)}" }
                                                 " "
                                                 span { class: "stat-badge", style: "background: rgba(255, 255, 255, 0.05); color: var(--text-secondary);", "{to_str(get(&player, \"age\"))} yrs" }
                                             }

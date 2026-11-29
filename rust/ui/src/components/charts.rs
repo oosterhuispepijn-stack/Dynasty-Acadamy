@@ -275,7 +275,7 @@ pub fn PointsRace(schedule: Value, club_name: String) -> Element {
                 for (i, (name, pts)) in table.iter().enumerate().rev() {
                     if Some(i) != mine {
                         polyline { key: "{name}", points: "{path(pts)}", fill: "none", stroke_linejoin: "round",
-                            stroke: if i == 0 { "var(--sky)" } else if i < 3 { "rgba(255, 255, 255, 0.6)" } else { "rgba(255, 255, 255, 0.14)" },
+                            stroke: if i == 0 { "var(--c-def)" } else if i < 3 { "rgba(255, 255, 255, 0.6)" } else { "rgba(255, 255, 255, 0.14)" },
                             stroke_width: if i == 0 { "2" } else if i < 3 { "1.5" } else { "1" } }
                     }
                 }
@@ -286,7 +286,7 @@ pub fn PointsRace(schedule: Value, club_name: String) -> Element {
             }
             div { class: "chart-legend",
                 span { i { class: "swatch lead" } "{club_name}" }
-                span { i { class: "swatch line sky" } "Leader" }
+                span { i { class: "swatch line leader" } "Leader" }
                 span { i { class: "swatch line" } "Top three" }
                 span { i { class: "swatch faint" } "Rest of the division" }
             }
@@ -402,11 +402,17 @@ pub fn CashComposition(income: Value, expenses: Value) -> Element {
     let total_in: f64 = ins.iter().map(|p| p.1).sum();
     let total_out: f64 = outs.iter().map(|p| p.1).sum();
     let scale = total_in.max(total_out).max(1.0);
-    let shades = [
-        "#ededed", "#c4c4c8", "#9b9ba1", "#76767c", "#5a5a5f", "#45454a", "#36363a",
+    // Money in runs through greens, money out through reds; the biggest line is the brightest.
+    let greens: [&str; 7] = [
+        "#4fd17b", "#3fae66", "#318c52", "#256b3f", "#1c5231", "#163f26", "#11321e",
+    ];
+    let reds: [&str; 7] = [
+        "#e5534b", "#c2453e", "#a03832", "#7f2c27", "#62221e", "#4b1a17", "#3a1412",
     ];
     let net = total_in - total_out;
-    let bar = |parts: &[(&'static str, f64)]| -> Vec<(&'static str, f64, &'static str)> {
+    let bar = |parts: &[(&'static str, f64)],
+               shades: [&'static str; 7]|
+     -> Vec<(&'static str, f64, &'static str)> {
         parts
             .iter()
             .enumerate()
@@ -420,7 +426,7 @@ pub fn CashComposition(income: Value, expenses: Value) -> Element {
                 span { class: "chart-note", style: if net >= 0.0 { "color: var(--up);" } else { "color: var(--down);" },
                     "Net {crate::js::money(net)} a week" }
             }
-            for (title, total, parts) in [("Income", total_in, bar(&ins)), ("Expenses", total_out, bar(&outs))] {
+            for (title, total, parts) in [("Income", total_in, bar(&ins, greens)), ("Expenses", total_out, bar(&outs, reds))] {
                 div { class: "stack-row",
                     span { class: "stack-label", "{title}" }
                     div { class: "stack-track",
@@ -432,7 +438,7 @@ pub fn CashComposition(income: Value, expenses: Value) -> Element {
                 }
             }
             div { class: "stack-legend",
-                for (title, parts) in [("Income", ins.clone()), ("Expenses", outs.clone())] {
+                for (title, parts, shades) in [("Income", ins.clone(), greens), ("Expenses", outs.clone(), reds)] {
                     div {
                         p { class: "stack-legend-title", "{title}" }
                         for (i, (label, value)) in parts.iter().enumerate() {

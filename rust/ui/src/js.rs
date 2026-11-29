@@ -27,7 +27,13 @@ pub fn loc(n: f64) -> String {
 
 /// `` `$${n.toLocaleString()}` ``.
 pub fn usd(n: f64) -> String {
-    format!("${}", loc(n))
+    // The original wrote `$${n.toLocaleString()}`, which shows a loss as "$-2,585"; the sign
+    // belongs in front: "-$2,585".
+    if n < 0.0 {
+        format!("-${}", loc(-n))
+    } else {
+        format!("${}", loc(n))
+    }
 }
 
 /// `money(n)`: rounded, then `$` and the locale's grouping.

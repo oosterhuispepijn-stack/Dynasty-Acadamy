@@ -2131,3 +2131,19 @@ tbody tr:hover td { background: var(--ink-700); }
 .comp-cup { color: var(--paper); font-weight: 600; }
 input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color: #ffffff; }
 @media (max-width: 760px) { .tactics-split { grid-template-columns: minmax(0, 1fr) !important; } }
+
+/* --- Match night accents (ADR-030): colour that carries data ---------------
+   Position lines as Football Manager colours them, a red notification badge,
+   gold for cups, blue for the future (potential) and the target (the leader).
+   Chips are tinted washes with coloured text, never solid fills. */
+:root {
+  --c-gk: #f2c94c; --c-def: #4e95ff; --c-mid: #4fd17b; --c-att: #ff6b5b; --c-cup: #e3b341;
+}
+.pos-chip { border: 1px solid transparent; font-weight: 600; }
+.pos-chip.pos-gk  { color: var(--c-gk);  background: rgba(242, 201, 76, 0.12); border-color: rgba(242, 201, 76, 0.28); }
+.pos-chip.pos-def { color: var(--c-def); background: rgba(78, 149, 255, 0.12); border-color: rgba(78, 149, 255, 0.28); }
+.pos-chip.pos-mid { color: var(--c-mid); background: rgba(79, 209, 123, 0.12); border-color: rgba(79, 209, 123, 0.28); }
+.pos-chip.pos-att { color: var(--c-att); background: rgba(255, 107, 91, 0.12); border-color: rgba(255, 107, 91, 0.28); }
+.nav-count { background: var(--down); border-color: var(--down); color: #fff; }
+.comp-cup { color: var(--c-cup); }
+.swatch.line.leader { background: var(--c-def); }

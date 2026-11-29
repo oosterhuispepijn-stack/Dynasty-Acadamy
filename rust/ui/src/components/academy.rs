@@ -122,7 +122,7 @@ fn AcademyRow(p: Value, selected: bool) -> Element {
                     }
                 }
             }
-            td { span { class: "stat-badge", style: "background: rgba(255, 255, 255, 0.1); color: var(--secondary-color);", "{display_position(&p)}" } }
+            td { span { class: "{super::common::pos_badge(&p)}", "{display_position(&p)}" } }
             td { "{to_str(get(&p, \"age\"))}" }
             td { RatingCell { player: p.clone() } }
             td { PotentialCell { player: p.clone() } }

@@ -86,3 +86,20 @@ pub fn shirt_number(p: &Value) -> u32 {
     }
     n
 }
+
+/// The line a position plays in, as a CSS class: goalkeeper, defence, midfield or attack.
+/// Football Manager and FotMob colour players this way; it is display only.
+pub fn pos_line(pos: &str) -> &'static str {
+    match pos.trim().to_ascii_uppercase().as_str() {
+        "GK" => "pos-gk",
+        "CB" | "LB" | "RB" | "LWB" | "RWB" | "SW" | "DEF" | "D" => "pos-def",
+        "CDM" | "DM" | "CM" | "LM" | "RM" | "CAM" | "AM" | "MID" | "M" => "pos-mid",
+        "ST" | "CF" | "LW" | "RW" | "LF" | "RF" | "FW" | "ATT" | "F" => "pos-att",
+        _ => "",
+    }
+}
+
+/// `stat-badge` plus the player's position line, for the position chips.
+pub fn pos_badge(p: &Value) -> String {
+    format!("stat-badge pos-chip {}", pos_line(&display_position(p)))
+}

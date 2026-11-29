@@ -329,7 +329,7 @@ pub fn PlayerModal() -> Element {
                         div { style: "min-width: 0;",
                             h2 { style: "margin: 0; font-size: 1.6rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;", "{to_str(get(&player, \"name\"))}" }
                             div { style: "display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap;",
-                                span { class: "stat-badge", style: "padding: 2px 8px; font-size: 0.65rem; background: rgba(255, 255, 255, 0.08); color: var(--paper); font-weight: 600;", "{position}" }
+                                span { class: "stat-badge pos-chip {super::common::pos_line(&position)}", style: "padding: 2px 8px; font-size: 0.65rem; font-weight: 600;", "{position}" }
                                 span { class: "stat-badge", style: "padding: 2px 8px; font-size: 0.65rem;", "{to_str(get(&player, \"age\"))} yrs" }
                                 span { class: "stat-badge", style: "padding: 2px 8px; font-size: 0.65rem; background: rgba(255, 255, 255, 0.12);", "{tier}" }
                                 if let Some(name) = archetype_name {

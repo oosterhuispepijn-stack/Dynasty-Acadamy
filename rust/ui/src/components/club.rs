@@ -43,7 +43,7 @@ fn ContractRow(player: Value, is_academy: bool) -> Element {
                     }
                 }
             }
-            td { span { class: "stat-badge", "{display_position(&player)}" } }
+            td { span { class: "{super::common::pos_badge(&player)}", "{display_position(&player)}" } }
             td { "{to_str(get(&player, \"age\"))}" }
             td {
                 if scholar { span { style: "color: var(--paper); font-size: 0.75rem; font-weight: 600;", "Scholarship" } } else { "{js::money(num(path(&player, &[\"contract\", \"wage\"])))}/w" }

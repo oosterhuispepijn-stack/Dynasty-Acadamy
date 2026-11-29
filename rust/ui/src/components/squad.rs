@@ -52,7 +52,7 @@ fn SquadRow(p: Value, selected: bool) -> Element {
                     span { style: "font-weight: 600;", "{to_str(get(&p, \"name\"))}" }
                 }
             }
-            td { span { class: "stat-badge", "{display_position(&p)}" } }
+            td { span { class: "{super::common::pos_badge(&p)}", "{display_position(&p)}" } }
             td { "{to_str(get(&p, \"age\"))}" }
             td {
                 div { style: "display: flex; align-items: center; gap: 12px;",
@@ -66,7 +66,7 @@ fn SquadRow(p: Value, selected: bool) -> Element {
                 div { style: "display: flex; align-items: center; gap: 12px;",
                     span { style: "min-width: 24px; font-weight: 600; color: var(--text-secondary);", "{to_str(get(&p, \"potential\"))}" }
                     div { class: "progress-bar", style: "flex-grow: 1; height: 6px; background: rgba(255, 255, 255, 0.02);",
-                        div { class: "progress-fill", style: "width: {to_str(get(&p, \"potential\"))}%; background: var(--text-secondary);" }
+                        div { class: "progress-fill", style: "width: {to_str(get(&p, \"potential\"))}%; background: var(--c-def);" }
                     }
                 }
             }

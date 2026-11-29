@@ -180,7 +180,7 @@ pub fn Scouting() -> Element {
                                 rsx! {
                                     tr { key: "{to_str(&id)}", style: "cursor: pointer;", onclick: move |_| g.selected_player.set(open.clone()),
                                         td { div { style: "display: flex; align-items: center; gap: 10px;", Face { seed: seed_of(&player), age: age_of(&player), size: 28.0, title: to_str(get(&player, "name")) } strong { "{to_str(get(&player, \"name\"))}" } } }
-                                        td { span { class: "stat-badge", "{display_position(&player)}" } }
+                                        td { span { class: "{super::common::pos_badge(&player)}", "{display_position(&player)}" } }
                                         td { "{to_str(get(&player, \"age\"))}" }
                                         td { "{scouted(get(&player, \"scoutGrade\"), a)}" }
                                         td { "{scouted(get(&player, \"potential\"), a)}" }
@@ -223,7 +223,7 @@ pub fn Scouting() -> Element {
                                 rsx! {
                                     tr { key: "{to_str(get(&player, \"id\"))}", style: "cursor: pointer;", onclick: move |_| g.selected_player.set(open.clone()),
                                         td { div { style: "display: flex; align-items: center; gap: 10px;", Face { seed: seed_of(&player), age: age_of(&player), size: 28.0, title: to_str(get(&player, "name")) } strong { "{to_str(get(&player, \"name\"))}" } } }
-                                        td { span { class: "stat-badge", "{display_position(&player)}" } }
+                                        td { span { class: "{super::common::pos_badge(&player)}", "{display_position(&player)}" } }
                                         td { "{to_str(get(&player, \"age\"))}" }
                                         td { "{to_str(get(&target, \"currentClub\"))}" }
                                         td { "{rating} / {potential}" }
@@ -272,7 +272,7 @@ fn ShortlistRow(player: Value, balance: f64, window_open: bool, level: f64) -> E
                     }
                 }
             }
-            td { span { class: "stat-badge", "{display_position(&player)}" } }
+            td { span { class: "{super::common::pos_badge(&player)}", "{display_position(&player)}" } }
             td { "{to_str(get(&player, \"age\"))}" }
             td { "{scouted(get(&player, \"skill\"), a)}" }
             td { "{scouted(get(&player, \"potential\"), a)}" }
