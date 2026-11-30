@@ -33,7 +33,7 @@ in new engine modules, not in the recorded unit ports where avoidable. Simulatio
 - [x] G. Board objectives
 - [x] H. Transfer compensation
 - [x] I. Financial regulations
-- [ ] Final step
+- [x] Final step
 
 ## Done
 
@@ -137,11 +137,21 @@ in new engine modules, not in the recorded unit ports where avoidable. Simulatio
   applies a deduction. Sim autopilot: renewals keep 22 seniors while the week breaks even, youth
   promoted when short. Solvency table in BASELINE.md.
 
+- Final step: the browser season bot (rust/ui/e2e-tmp/hunt.mjs) found the Transfers add-on line
+  printing "$NaN at undefined apps" (jsv::path does not index arrays by "0"); fixed in
+  business.rs.
+
+- Final checks (2026-11-30): engine 145 tests pass (75 unit + 70 in tests/), clippy clean in
+  rust/engine (all targets) and rust/ui (wasm), release build ok (5.6 MB), e2e 9/9, the browser
+  season bot played 252 days (a full season into the next) with no panic, console error or
+  overflow; after the add-on fix a 40-day rerun found 0 issues. HANDOFF.md rewritten.
+
 ## Next
 
-- Final step: final checks, HANDOFF.md, report. (Session dynasty-acadamy-56 offered, at the user's request,
-  to do H and I on a branch priority-1-hi, but it was no longer listed when C-F were committed, so
-  it never got its starting commit acfe439. If it reappears with work, merge it here instead.)
+- Priority 1 is complete. Open items are listed under Known problems.
+- Note: session dynasty-acadamy-56 offered, at the user's request, to do H and I on a branch
+  priority-1-hi, but it was no longer listed when C-F were committed and never started (no such
+  branch or worktree exists). H and I were done here.
 
 ## Decisions made without the user
 
@@ -192,6 +202,9 @@ in new engine modules, not in the recorded unit ports where avoidable. Simulatio
 - Sim after Phase E: larger AI squads relegate the autopilot more (tier-4 seasons 107 -> 193 of
   240), squads average 13-14 and are often short; the economy (Phase I) is the fix.
 - Baseline findings to fix in later phases are listed at the top of BASELINE.md.
+- Branches: the local rust-port branch was deleted by another session (its tip 0bf3a90 is an
+  ancestor of priority-1, so nothing is lost). origin/priority-1 is at a179fe8 (pushed by that
+  session); every later commit here is local only.
 - Another Claude session (dynasty-acadamy-3e) committed a179fe8 "Phase C (WIP)" on this branch
   at 13:41, including the work in progress and `.taste-skill/`, and says it merged priority-1 into
   main (75e0262) and that priority-1 is on GitHub. That was not done by this session; history

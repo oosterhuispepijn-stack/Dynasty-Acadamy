@@ -99,7 +99,10 @@ fn ClausesCard() -> Element {
                     let total = items(get(&c, "milestones")).len();
                     let detail = match kind.as_str() {
                         "buyBack" => format!("Buy back for {} until season {}", js::money(num(get(&c, "price"))), to_str(get(&c, "expiresSeason"))),
-                        "addon" => format!("Add-on: {} at {} apps ({} so far)", js::money(num(path(&c, &["milestones", "0", "amount"]))), to_str(path(&c, &["milestones", "0", "apps"])), to_str(get(&c, "apps"))),
+                        "addon" => {
+                            let m = items(get(&c, "milestones")).first().cloned().unwrap_or(Value::Null);
+                            format!("Add-on: {} at {} apps ({} so far)", js::money(num(get(&m, "amount"))), to_str(get(&m, "apps")), to_str(get(&c, "apps")))
+                        }
                         _ => format!("Appearance payments: {paid} of {total} paid ({} apps so far)", to_str(get(&c, "apps"))),
                     };
                     rsx! {
