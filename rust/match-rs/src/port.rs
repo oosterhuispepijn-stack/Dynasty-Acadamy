@@ -169,6 +169,19 @@ pub mod native {
             let lineup = lineup_ids
                 .as_array()
                 .filter(|l| l.len() == slots.len() && l.iter().any(|id| !id.is_null()));
+            // An automatic line-up rests tired players when enough fit ones are left (Phase C);
+            // a manual line-up is the manager's choice.
+            let pool: Vec<&Value> = if lineup.is_none() {
+                let floor = engine::constants::rules::ROTATION_FITNESS_FLOOR;
+                let rested: Vec<&Value> = pool
+                    .iter()
+                    .copied()
+                    .filter(|p| nn(get(p, "fitness"), 100.0) >= floor)
+                    .collect();
+                if rested.len() >= slots.len().max(11) { rested } else { pool }
+            } else {
+                pool
+            };
             let mut used: Vec<Value> = Vec::new();
             let is_used = |used: &[Value], id: &Value| used.iter().any(|u| same(u, id));
             let mut eleven: Vec<Option<Value>> = Vec::with_capacity(slots.len());
@@ -1070,6 +1083,13 @@ pub mod native {
                     if count > 0 {
                         let index = (rand() * count as f64).floor() as usize;
                         let p = Rc::clone(&self.side(side_key).eleven[index].p);
+                        // Tired legs get hurt more (Phase C): +100% risk per
+                        // FATIGUE_INJURY_SCALE points below FATIGUE_INJURY_THRESHOLD.
+                        let tired = {
+                            use engine::constants::rules::{FATIGUE_INJURY_SCALE, FATIGUE_INJURY_THRESHOLD};
+                            let f = self.side(side_key).eleven[index].match_fitness;
+                            1.0 + jsv::max(0.0, FATIGUE_INJURY_THRESHOLD - f) / FATIGUE_INJURY_SCALE
+                        };
                         let multiplier_key = if side_key == "home" {
                             "homeInjuryMultiplier"
                         } else {
@@ -1082,7 +1102,7 @@ pub mod native {
                         let private_life = if p.injury_risk_weeks > 0.0 { 1.75 } else { 1.0 };
                         let susceptibility = p.injury_susceptibility.unwrap_or(50.0);
                         if let Some(injury) =
-                            roll_injury(susceptibility, side_multiplier * private_life * 0.6)
+                            roll_injury(susceptibility, side_multiplier * private_life * tired * 0.6)
                             && !self
                                 .injuries
                                 .iter()

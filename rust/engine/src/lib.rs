@@ -71,3 +71,6 @@ pub mod session;
 
 /// Headless simulation over many seasons (Priority 1, Phase A).
 pub mod sim;
+
+/// The fixture calendar: every senior match of the club, with rest days (Priority 1, Phase C).
+pub mod calendar;

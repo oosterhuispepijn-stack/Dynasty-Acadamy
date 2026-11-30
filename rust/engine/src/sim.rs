@@ -45,7 +45,12 @@ pub struct SeasonStats {
     pub league_fixtures: usize,
     pub league_played: usize,
     pub cup_ties: usize,
+    /// Pairs of the club's matches with no rest day between them.
     pub same_day_clashes: usize,
+    pub clash_keys: Vec<(String, String)>,
+    /// Fixture-days a match stayed unplayed after its day had passed.
+    pub overdue_days: usize,
+    pub continental_played: usize,
     pub no_legal_xi_days: usize,
 }
 
@@ -85,7 +90,9 @@ pub fn run(cfg: &RunConfig) -> RunStats {
                 if !truthy(get(&r, "ok")) {
                     break;
                 }
-                if truthy(get(&due, "isCup")) {
+                if truthy(get(&due, "isContinental")) {
+                    current.continental_played += 1;
+                } else if truthy(get(&due, "isCup")) {
                     current.cup_ties += 1;
                 } else {
                     current.league_played += 1;
@@ -94,6 +101,19 @@ pub fn run(cfg: &RunConfig) -> RunStats {
                 break;
             }
         }
+        // The calendar: no two matches without a rest day, nothing from an earlier day unplayed.
+        let fixtures = s.player_fixtures();
+        for pair in crate::calendar::clashes(&fixtures) {
+            if !current.clash_keys.contains(&pair) {
+                current.clash_keys.push(pair);
+                current.same_day_clashes += 1;
+            }
+        }
+        let now = crate::calendar::abs_day(s.week, s.day);
+        current.overdue_days += fixtures
+            .iter()
+            .filter(|f| !truthy(get(f, "played")) && crate::calendar::abs_day(num(get(f, "week")), num(get(f, "day"))) < now)
+            .count();
         if available_seniors(&s) < 11 {
             current.no_legal_xi_days += 1;
         }
@@ -179,7 +199,6 @@ fn track_players(s: &Session, stats: &mut RunStats) {
 fn count_fixtures(s: &Session, current: &mut SeasonStats) {
     let club = &s.club;
     for week in items(&s.schedule) {
-        let w = num(get(week, "week"));
         for m in items(get(week, "matches")) {
             let ours =
                 crate::save_compatibility::native::is_player_fixture_team(m, &json!("home"), club)
@@ -190,10 +209,6 @@ fn count_fixtures(s: &Session, current: &mut SeasonStats) {
                     );
             if ours {
                 current.league_fixtures += 1;
-                let cup = s.cup_match_for_week(w);
-                if truthy(&cup) && num(get(&cup, "matchDay")) == num(get(m, "matchDay")) {
-                    current.same_day_clashes += 1;
-                }
             }
         }
     }

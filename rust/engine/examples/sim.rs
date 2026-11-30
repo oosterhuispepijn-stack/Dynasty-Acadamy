@@ -100,12 +100,14 @@ fn print_report(runs: &[(u32, RunStats)], seasons: u32, mode: &str, difficulty: 
     let no_xi: usize = all.iter().map(|s| s.no_legal_xi_days).sum();
     let fixtures: usize = all.iter().map(|s| s.league_fixtures).sum();
     let cup: usize = all.iter().map(|s| s.cup_ties).sum();
+    let overdue: usize = all.iter().map(|s| s.overdue_days).sum();
+    let continental: usize = all.iter().map(|s| s.continental_played).sum();
     let unplayed: usize = all
         .iter()
         .map(|s| s.league_fixtures.saturating_sub(s.league_played))
         .sum();
     println!(
-        "- League fixtures scheduled: {fixtures}; unplayed at season end: {unplayed}; cup ties played: {cup}; same-day league/cup clashes: {clashes}"
+        "- League fixtures scheduled: {fixtures}; unplayed at season end: {unplayed}; cup ties played: {cup}; continental games: {continental}; match pairs without a rest day: {clashes}; fixture-days overdue: {overdue}"
     );
     println!("- Days with fewer than 11 available seniors: {no_xi}\n");
 

@@ -783,20 +783,10 @@ pub mod native {
                 Value::from(i)
             };
             u.insert("injury", healed);
-            u.insert("fitness", number(clamp(fitness + recovery, 20.0, 100.0)));
-        } else {
-            u.insert(
-                "fitness",
-                number(clamp(
-                    fitness + rand_int(2.0, 6.0) + (recovery / 2.0).floor(),
-                    20.0,
-                    100.0,
-                )),
-            );
         }
-        if num(get(p, "suspension")) > 0.0 {
-            u.insert("suspension", number(num(get(p, "suspension")) - 1.0));
-        }
+        // Fitness recovers day by day in the session (Phase C), not here.
+        let _ = (fitness, recovery);
+        // Suspensions are served per match the club plays (Phase C), in the session.
         if num(get(p, "injuryRiskWeeks")) > 0.0 {
             u.insert(
                 "injuryRiskWeeks",
@@ -1411,8 +1401,10 @@ pub mod native {
         }
 
         // 10. Continental campaign.
+        // Campaigns with fixtures are played as matches through the calendar (Phase C); this
+        // weekly roll only remains for a campaign that has none.
         let continental = cf(&w, "continental");
-        if truthy(&continental) {
+        if truthy(&continental) && !get(&continental, "fixtures").is_array() {
             let squad = cf(&c, "squad");
             let tactics = cf(&c, "tactics");
             let strength = matches::calculate_strength(&matches::get_best_eleven(

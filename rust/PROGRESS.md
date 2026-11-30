@@ -54,6 +54,15 @@ in new engine modules, not in the recorded unit ports where avoidable. Simulatio
     save round trip.
   - `rust/BASELINE.md` written.
   - `rust/engine/rustfmt.toml` keeps the module list in dependency order.
+- Phase B (commit 284124d; tests in rust/engine/tests/phase_b.rs, all failed before the fixes):
+  - B1 `Session::respond_to_offer` stores the offer's sell-on clause once.
+  - B2 `recruitment::poaching_threats` returns `raids`; the weekly tick stores a 15% clause each.
+  - B3 season end: academy contract at 0 years -> 1-year renewal at potential 70+, else
+    released; both listed in the season summary events.
+  - B4 `session::starting_squads` staggers contracts 1-4 years (under-18 max 3).
+  - New tunables in `rust/constants-rs/src/port/rules.rs` (`engine::constants::rules`).
+  - GDD appendix "Implemented rules (Rust app)" started.
+  - Checks: engine tests 75+10+5, clippy clean, build ok, e2e 9/9.
 
 ## Next
 
@@ -68,7 +77,7 @@ in new engine modules, not in the recorded unit ports where avoidable. Simulatio
 - The game loop moved from the UI into `engine::session` (needed for headless tests/sim).
 - Seeding: a new save's seed is the clock (ms mod 2^32), stored as `world.rngSeed`; a load seeds
   `rngSeed ^ (position * 0x9E3779B9)` with position = season*1000 + week*10 + day.
-- B3 uses the player's  field (not ), as the prompt says.
+- B3 uses the player's `potential` field (not `dynamicPotential`), as the prompt says.
 - B4 applies to the player's club at new saves only (AI contracts are not managed).
 - Messages from the session use the engine's `$1,234` money format and a short "Sat 5 Sep" date
   instead of the JS `Date` string.

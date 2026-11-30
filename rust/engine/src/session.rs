@@ -275,6 +275,10 @@ impl Session {
             scout_reports: or_list("scoutReports"),
             transfer_targets: or_list("transferTargets"),
         })
+        .map(|mut s| {
+            s.sync_calendar();
+            s
+        })
     }
 
     /// The save's `data` as `saveGame` writes it (without the UI's view and task fields).
@@ -369,11 +373,14 @@ impl Session {
         };
         let mut schedule = Vec::new();
         for (index, matches) in all.into_iter().enumerate() {
-            let mut days = [5.0, 6.0, 6.0, 6.0, 6.0, 6.0, 7.0, 7.0, 1.0];
-            for k in (1..days.len()).rev() {
-                let pick = (crate::rng::native::rand() * (k as f64 + 1.0)).floor() as usize;
-                days.swap(k, pick);
-            }
+            // League rounds are on Saturday or Sunday (Phase C); the calendar may still move the
+            // player's match between the two to keep a rest day.
+            let days: Vec<f64> = (0..matches.len())
+                .map(|_| {
+                    let pick = crate::rng::native::rand_int(0.0, 1.0) as usize;
+                    crate::constants::rules::LEAGUE_DAYS[pick]
+                })
+                .collect();
             let list: Vec<Value> = matches
                 .into_iter()
                 .enumerate()
@@ -400,6 +407,7 @@ impl Session {
             schedule.push(json!({ "week": number(index as f64 + 1.0), "season": number(season), "leagueName": league, "matches": list }));
         }
         self.schedule = Value::from(schedule);
+        self.sync_calendar();
         self.schedule.clone()
     }
 
@@ -477,12 +485,27 @@ impl Session {
         )
         .map(Value::from)
         .unwrap_or_else(|_| json!([]));
+        self.sync_calendar();
         json!({ "tick": tick, "rollover": rollover })
     }
 
     /// `advanceDay()`: the next day, and the week's tick after Sunday. Returns the week's report
     /// when a week ended, else null.
+    ///
+    /// A fixture that is due is never skipped: it is played on instant result first (the UI asks
+    /// the player to play it; a mode without the Matchday screen, or the simulation, gets here).
+    /// Fitness then recovers for the day.
     pub fn advance_day(&mut self) -> Value {
+        for _ in 0..4 {
+            if !truthy(&self.due_fixture()) {
+                break;
+            }
+            let r = self.play_instant();
+            if !truthy(get(&r, "ok")) {
+                break;
+            }
+        }
+        self.daily_recovery();
         if self.day >= 7.0 {
             self.day = 1.0;
             self.advance_week()
@@ -492,39 +515,16 @@ impl Session {
         }
     }
 
-    /// `getPlayerCupMatchForWeek(week)`.
+    /// `getPlayerCupMatchForWeek(week)`: the player's unplayed domestic cup tie that week.
     pub fn cup_match_for_week(&self, week: f64) -> Value {
-        let id = get(&self.club, "id");
-        let id = id.as_str().unwrap_or("player-club");
-        for due in crate::league::native::cup_round_this_week(&number(week)) {
-            let cup = get(get(&self.world, "cups"), &to_str(get(&due, "cupId")));
-            if !truthy(cup) || !same(get(cup, "roundIndex"), get(&due, "roundIndex")) {
-                continue;
-            }
-            let tie = crate::league::native::player_cup_tie(cup, get(&self.club, "name"), id);
-            if !truthy(&tie) {
-                continue;
-            }
-            let home = truthy(get(&tie, "home"));
-            let name = get(&self.club, "name").clone();
-            let opponent = get(&tie, "opponent").clone();
-            let mut m = Map::new();
-            m.insert("competition", get(&tie, "cupName").clone());
-            m.insert("cupId", get(&tie, "cupId").clone());
-            m.insert("roundName", get(&tie, "roundName").clone());
-            m.insert("matchDay", get(&tie, "matchDay").clone());
-            m.insert("opponent", opponent.clone());
-            m.insert("home", if home { name.clone() } else { opponent.clone() });
-            m.insert("away", if home { opponent } else { name });
-            m.insert(
-                if home { "homeClubId" } else { "awayClubId" },
-                get(&self.club, "id").clone(),
-            );
-            m.insert("played", json!(false));
-            m.insert("isCup", json!(true));
-            return Value::from(m);
-        }
-        Value::Null
+        self.player_fixtures()
+            .iter()
+            .find(|f| {
+                num(get(f, "week")) == week
+                    && !truthy(get(f, "played"))
+                    && !matches!(get(f, "competition").as_str(), Some("league" | "continental"))
+            })
+            .map_or(Value::Null, |f| fixture_match(f, &self.club))
     }
 
     /// `buildOpponentTeam(name)`: the opponent's persistent squad, scaled for difficulty.
@@ -580,11 +580,10 @@ impl Session {
         json!({ "name": opponent, "squad": squad, "tactics": Value::from(tactics), "strength": number(strength) })
     }
 
-    /// `prepareMatch()`: today's fixture checked and both teams assembled.
+    /// `prepareMatch()`: the due fixture from the calendar checked and both teams assembled.
     pub fn prepare_match(&self) -> Value {
         let world = &self.world;
         let club = &self.club;
-        let (week, day) = (self.week, self.day);
         let config = crate::difficulty::native::config(world);
         let base_injury = crate::difficulty::native::match_injury_multiplier(config, 1.0);
         let player_injury = crate::difficulty::native::match_injury_multiplier(
@@ -605,58 +604,79 @@ impl Session {
             m
         };
         let player_team = json!({ "name": get(club, "name"), "squad": get(club, "squad"), "tactics": get(club, "tactics"), "dna": get(club, "dna"), "academyLevel": get(club, "academyLevel") });
-        let fixture_team = |m: &Value, side: &str| {
-            crate::save_compatibility::native::is_player_fixture_team(m, &json!(side), club)
-        };
-        let cup_match = self.cup_match_for_week(week);
-        if truthy(&cup_match) {
-            if day < num(get(&cup_match, "matchDay")) {
-                let date = date_label(week, num(get(&cup_match, "matchDay")));
-                return json!({ "ok": false, "message": format!("The {} tie is scheduled for {date}. Please advance the day first.", to_str(get(&cup_match, "competition"))) });
+        let fixture = self.due_fixture();
+        if !truthy(&fixture) {
+            let next = self.next_fixture();
+            if truthy(&next) && num(get(&next, "week")) == self.week {
+                let date = date_label(self.week, num(get(&next, "day")));
+                let what = if get(&next, "competition") == "league" {
+                    "The match".to_string()
+                } else {
+                    format!("The {} tie", to_str(get(&next, "name")))
+                };
+                return json!({ "ok": false, "message": format!("{what} is scheduled for {date}. Please advance the day first.") });
             }
-            let cup = get(get(world, "cups"), &to_str(get(&cup_match, "cupId")));
-            if !truthy(cup) || truthy(get(cup, "winner")) {
-                return json!({ "ok": false, "message": "This cup tie is no longer available." });
-            }
-            let home = fixture_team(&cup_match, "home");
-            let rival = self.build_opponent_team(get(&cup_match, "opponent"));
-            let mut options = with_medical(home);
-            options.insert("bigMatch", json!(true));
-            return json!({
-                "ok": true, "type": "cup", "cupMatch": cup_match, "isPlayerHome": home,
-                "homeTeam": if home { player_team.clone() } else { rival.clone() }, "awayTeam": if home { rival } else { player_team },
-                "options": Value::from(options)
-            });
-        }
-        let Some(current) = items(&self.schedule)
-            .iter()
-            .find(|w| num(get(w, "week")) == week)
-            .cloned()
-        else {
             return json!({ "ok": false, "message": "No match scheduled this week." });
-        };
-        let Some(player_match) = items(get(&current, "matches"))
-            .iter()
-            .find(|m| fixture_team(m, "home") || fixture_team(m, "away"))
-            .cloned()
-        else {
-            return json!({ "ok": false, "message": "No fixture for your club this week." });
-        };
-        if truthy(get(&player_match, "played")) {
-            return json!({ "ok": false, "message": "This match has already been played." });
         }
-        if day < num(get(&player_match, "matchDay")) {
-            let date = date_label(week, num(get(&player_match, "matchDay")));
-            return json!({ "ok": false, "message": format!("The match is scheduled for {date}. Please advance the day first.") });
+        let home = truthy(get(&fixture, "home"));
+        let opponent = get(&fixture, "opponent").clone();
+        let teams = |rival: Value| {
+            if home {
+                (player_team.clone(), rival)
+            } else {
+                (rival, player_team.clone())
+            }
+        };
+        match get(&fixture, "competition").as_str() {
+            Some("league") => {
+                let week = num(get(&fixture, "week"));
+                let Some(current) = items(&self.schedule)
+                    .iter()
+                    .find(|w| num(get(w, "week")) == week)
+                    .cloned()
+                else {
+                    return json!({ "ok": false, "message": "No match scheduled this week." });
+                };
+                let fixture_team = |m: &Value, side: &str| {
+                    crate::save_compatibility::native::is_player_fixture_team(m, &json!(side), club)
+                };
+                let Some(player_match) = items(get(&current, "matches"))
+                    .iter()
+                    .find(|m| fixture_team(m, "home") || fixture_team(m, "away"))
+                    .cloned()
+                else {
+                    return json!({ "ok": false, "message": "No fixture for your club this week." });
+                };
+                let (h, a) = teams(self.build_opponent_team(&opponent));
+                json!({
+                    "ok": true, "type": "league", "playerMatch": player_match, "currentWeekSchedule": current, "isPlayerHome": home,
+                    "homeTeam": h, "awayTeam": a, "options": Value::from(with_medical(home)), "fixture": fixture
+                })
+            }
+            Some("continental") => {
+                let (h, a) = teams(self.continental_opponent(&fixture));
+                let mut options = with_medical(home);
+                options.insert("bigMatch", json!(true));
+                json!({
+                    "ok": true, "type": "continental", "fixture": fixture, "isPlayerHome": home,
+                    "homeTeam": h, "awayTeam": a, "options": Value::from(options)
+                })
+            }
+            _ => {
+                let cup = get(get(world, "cups"), &to_str(get(&fixture, "cupId")));
+                if !truthy(cup) || truthy(get(cup, "winner")) {
+                    return json!({ "ok": false, "message": "This cup tie is no longer available." });
+                }
+                let cup_match = fixture_match(&fixture, club);
+                let (h, a) = teams(self.build_opponent_team(&opponent));
+                let mut options = with_medical(home);
+                options.insert("bigMatch", json!(true));
+                json!({
+                    "ok": true, "type": "cup", "cupMatch": cup_match, "isPlayerHome": home,
+                    "homeTeam": h, "awayTeam": a, "options": Value::from(options), "fixture": fixture
+                })
+            }
         }
-        let home = fixture_team(&player_match, "home");
-        let rival =
-            self.build_opponent_team(get(&player_match, if home { "away" } else { "home" }));
-        json!({
-            "ok": true, "type": "league", "playerMatch": player_match, "currentWeekSchedule": current, "isPlayerHome": home,
-            "homeTeam": if home { player_team.clone() } else { rival.clone() }, "awayTeam": if home { rival } else { player_team },
-            "options": Value::from(with_medical(home))
-        })
     }
 
     /// `bestPlayerFromResult(squad, ratings)`.
@@ -691,6 +711,35 @@ impl Session {
     /// `completeCupMatch` / `completeLeagueMatch` without the UI's autosave: applies a finished
     /// match. Returns `{ ok, message, report }`.
     pub fn complete_match(&mut self, result: &Value, prep: &Value) -> Value {
+        let applied = self.complete_match_inner(result, prep);
+        if truthy(get(&applied, "ok")) {
+            self.serve_suspensions(result);
+        }
+        self.sync_calendar();
+        applied
+    }
+
+    /// A suspended player who sat out this match has one match fewer to serve.
+    fn serve_suspensions(&mut self, result: &Value) {
+        let played = items(get(result, "playedPlayers"));
+        let squad: Vec<Value> = items(get(&self.club, "squad"))
+            .iter()
+            .map(|p| {
+                let ban = num(get(p, "suspension"));
+                if ban > 0.0 && !played.iter().any(|x| same(x, get(p, "id"))) {
+                    merged(p, json!({ "suspension": number(ban - 1.0) }))
+                } else {
+                    p.clone()
+                }
+            })
+            .collect();
+        jsv::set(&mut self.club, "squad", Value::from(squad));
+    }
+
+    fn complete_match_inner(&mut self, result: &Value, prep: &Value) -> Value {
+        if get(prep, "type") == "continental" {
+            return self.complete_continental(result, prep);
+        }
         if get(prep, "type") == "cup" {
             let args = json!({ "club": self.club.clone(), "world": self.world.clone(), "week": number(self.week), "season": number(self.season), "result": result, "prep": prep });
             let applied = crate::match_flow::native::apply_cup_result(&args)
@@ -724,7 +773,8 @@ impl Session {
             );
             return json!({ "ok": true, "message": message, "report": report });
         }
-        let args = json!({ "club": self.club.clone(), "world": self.world.clone(), "schedule": self.schedule.clone(), "week": number(self.week), "result": result, "prep": prep });
+        let week = jsv::nn(path(prep, &["fixture", "week"]), self.week);
+        let args = json!({ "club": self.club.clone(), "world": self.world.clone(), "schedule": self.schedule.clone(), "week": number(week), "result": result, "prep": prep });
         let applied = crate::match_flow::native::apply_league_result(&args);
         self.club = get(&applied, "club").clone();
         self.world = get(&applied, "world").clone();
@@ -771,13 +821,12 @@ impl Session {
 
     /// The due, unplayed senior fixture (`getDueUnplayedFixture`).
     pub fn due_unplayed_fixture(&self) -> Value {
-        crate::match_flow::native::due_unplayed_fixture(
-            &self.schedule,
-            &self.world,
-            &self.club,
-            &number(self.week),
-            &number(self.day),
-        )
+        let due = self.due_fixture();
+        if truthy(&due) {
+            fixture_match(&due, &self.club)
+        } else {
+            Value::Null
+        }
     }
 
     /// `promotePlayer(id)`: an academy player joins the senior squad.
@@ -1100,4 +1149,31 @@ impl Session {
             ),
         )
     }
+}
+
+/// A calendar fixture in the shape the match screens use: `home`/`away` names, `matchDay`,
+/// `opponent`, `competition` (null for the league), `isCup` for every non-league match.
+pub fn fixture_match(f: &Value, club: &Value) -> Value {
+    let home = truthy(get(f, "home"));
+    let name = get(club, "name").clone();
+    let opponent = get(f, "opponent").clone();
+    let league = get(f, "competition") == "league";
+    let mut m = Map::new();
+    m.insert("competition", if league { Value::Null } else { get(f, "name").clone() });
+    m.insert("competitionId", get(f, "competition").clone());
+    m.insert("cupId", get(f, "cupId").clone());
+    m.insert("roundName", get(f, "roundName").clone());
+    m.insert("week", get(f, "week").clone());
+    m.insert("matchDay", get(f, "day").clone());
+    m.insert("opponent", opponent.clone());
+    m.insert("home", if home { name.clone() } else { opponent.clone() });
+    m.insert("away", if home { opponent } else { name });
+    m.insert(
+        if home { "homeClubId" } else { "awayClubId" },
+        get(club, "id").clone(),
+    );
+    m.insert("played", Value::Bool(truthy(get(f, "played"))));
+    m.insert("isCup", Value::Bool(!league));
+    m.insert("isContinental", Value::Bool(get(f, "competition") == "continental"));
+    Value::from(m)
 }
