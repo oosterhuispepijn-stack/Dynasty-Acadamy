@@ -15,11 +15,17 @@ fn main() {
         skill += p["skill"].as_f64().unwrap_or(0.0);
     }
     let per = t.elapsed().as_nanos() as f64 / n as f64;
-    println!("seeded:   {per:.0} ns/player (avg skill {:.1})", skill / n as f64);
+    println!(
+        "seeded:   {per:.0} ns/player (avg skill {:.1})",
+        skill / n as f64
+    );
     engine::rng::set_seed(serde_json::json!(null)).ok();
     let t = Instant::now();
     for i in 0..n {
         let _ = engine::player::native::random_player(json!(i), 19.0, 31.0, false, &json!({}));
     }
-    println!("unseeded: {:.0} ns/player", t.elapsed().as_nanos() as f64 / n as f64);
+    println!(
+        "unseeded: {:.0} ns/player",
+        t.elapsed().as_nanos() as f64 / n as f64
+    );
 }

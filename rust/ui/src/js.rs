@@ -222,11 +222,6 @@ pub fn locale_date(date: &js_sys::Date, locale: &str, options: &[(&str, &str)]) 
     date.to_locale_date_string(locale, &obj).into()
 }
 
-/// `` `${getDateForWeekAndDay(week, day)}` ``: the date as JS prints it.
-pub fn date_string(date: &js_sys::Date) -> String {
-    date.to_string().into()
-}
-
 /// `list.find(p => p.id === id)`.
 pub fn find_by_id<'a>(list: &'a Value, id: &Value) -> Option<&'a Value> {
     items(list).iter().find(|p| jsv::same(get(p, "id"), id))

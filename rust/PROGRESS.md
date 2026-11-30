@@ -23,8 +23,8 @@ in new engine modules, not in the recorded unit ports where avoidable. Simulatio
 
 ## Phases
 
-- [ ] 1. Resume and safety (branch, PROGRESS.md, ADR superseding parity)
-- [ ] A. Safety net (session extraction, native tests, headless sim, BASELINE.md)
+- [x] 1. Resume and safety (branch, PROGRESS.md, ADR superseding parity)
+- [x] A. Safety net (session extraction, native tests, headless sim, BASELINE.md)
 - [ ] B. Existing bugs
 - [ ] C. Competition calendar
 - [ ] D. Youth contract ladder
@@ -37,8 +37,37 @@ in new engine modules, not in the recorded unit ports where avoidable. Simulatio
 
 ## Done
 
+- Section 1: branch `priority-1`, this file, ADR-031 (commit dc1153e).
+- Phase A:
+  - `engine::session::Session` holds the game loop: new save, schedule, advance day/week, match
+    prep, instant play, match completion, sell, offers, agent offers, scouting reports, bids,
+    contracts, promotion, `from_save`/`to_save`, `reseed`. `rust/ui/src/state.rs` wraps it
+    (`Game::session()` / `Game::commit()`); the UI keeps only UI state, messages and storage.
+  - All randomness on the seeded RNG: new saves seed from the clock and keep `world.rngSeed`;
+    loads reseed from it and the calendar position; the two `Math.random` id draws use `rand()`.
+  - Engine calendar day 1 is Monday 31 Aug 2026, like the UI (failing test first, then fixed).
+  - `engine::sim` + `cargo run --release --example sim`: autopilot and the report. 240 seasons
+    take about 13 s.
+  - Native tests `rust/engine/tests/session.rs` (10): weekly tick, balance vs net, rollover,
+    double round robin of 18, determinism, selling/window, sell-on stored once, offers, old-save
+    migration (2 legacy fixtures + 2 pre-Priority-1 v5 saves from `examples/save_fixture.rs`),
+    save round trip.
+  - `rust/BASELINE.md` written.
+  - `rust/engine/rustfmt.toml` keeps the module list in dependency order.
+
 ## Next
+
+- Phase B: B1 (offer sell-on stored), B2 (poaching sell-on stored), B3 (academy 0-year contracts), B4 (staggered starting contracts).
+- Checks after Phase A: engine 75 + 10 tests, clippy clean (engine all targets, ui wasm), release build ok, e2e 9/9.
 
 ## Decisions made without the user
 
+- The game loop moved from the UI into `engine::session` (needed for headless tests/sim).
+- Seeding: a new save's seed is the clock (ms mod 2^32), stored as `world.rngSeed`; a load seeds
+  `rngSeed ^ (position * 0x9E3779B9)` with position = season*1000 + week*10 + day.
+- Messages from the session use the engine's `$1,234` money format and a short "Sat 5 Sep" date
+  instead of the JS `Date` string.
+
 ## Known problems
+
+- Baseline findings to fix in later phases are listed at the top of BASELINE.md.

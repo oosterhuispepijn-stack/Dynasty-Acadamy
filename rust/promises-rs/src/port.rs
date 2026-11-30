@@ -135,7 +135,7 @@ pub mod native {
         } else {
             number(num(&season) + 1.0)
         };
-        let random = (engine::rng::native::math_random() * 1e6).floor();
+        let random = (engine::rng::native::rand() * 1e6).floor();
         let id = format!(
             "{}-{}-{}-{}",
             to_str(kind),

@@ -14,7 +14,7 @@ use data::SCOUT_COUNTRIES;
 use engine::club_systems::native::scouting_prospect_quality_bonus;
 use engine::player::POSITIONS;
 use engine::player::native::{market_value, random_player};
-use engine::rng::native::{math_random, pick};
+use engine::rng::native::{pick, rand};
 use engine::staff::native::reveal_level;
 use jsv::{Map, Value, get, is_undefined, items, json, nn, num, number, or, spread, to_str};
 
@@ -68,7 +68,7 @@ pub mod native {
             if is_undefined(v) { d } else { v.clone() }
         };
         let brief = or_default("positions", json!([]));
-        let random = (math_random() * 1e6).floor();
+        let random = (rand() * 1e6).floor();
         let id = format!(
             "mission-{}-{}",
             jsv::number_to_string(pinned::now_ms()),

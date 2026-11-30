@@ -57,7 +57,8 @@ fn date_for(week: f64, day: f64) -> Option<(i64, i64, i64)> {
         return None;
     }
     // `setDate` truncates a fractional day count toward zero.
-    let start = days_from_civil(2026, 9, 1);
+    // Day 1 is a Monday: Monday 31 August 2026 (the original anchored on Tuesday 1 September).
+    let start = days_from_civil(2026, 8, 31);
     Some(civil_from_days(start + elapsed.trunc() as i64))
 }
 
@@ -90,16 +91,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn season_starts_on_sept_first() {
-        assert_eq!(date_for(1.0, 1.0), Some((2026, 9, 1)));
+    fn season_starts_on_a_monday() {
+        // Day 1 is a Monday (ADR-031): Monday 31 August 2026, so Saturday is day 6.
+        assert_eq!(date_for(1.0, 1.0), Some((2026, 8, 31)));
+        assert_eq!(date_for(1.0, 6.0), Some((2026, 9, 5)));
     }
 
     #[test]
     fn breaks_push_later_weeks_back() {
         // Week 6 day 1: 35 days plus the October break.
-        assert_eq!(date_for(6.0, 1.0), Some((2026, 10, 13)));
+        assert_eq!(date_for(6.0, 1.0), Some((2026, 10, 12)));
         // Week 18 day 1 sits after all three breaks before it (42 days).
-        assert_eq!(date_for(18.0, 1.0), Some((2027, 2, 9)));
+        assert_eq!(date_for(18.0, 1.0), Some((2027, 2, 8)));
     }
 
     #[test]

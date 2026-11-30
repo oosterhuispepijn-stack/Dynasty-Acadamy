@@ -65,3 +65,9 @@ pub mod game;
 pub mod save_compatibility;
 #[path = "../../matchflow-rs/src/port.rs"]
 pub mod match_flow;
+
+/// The game loop without a UI: what the Dioxus app and the headless simulation share (ADR-031).
+pub mod session;
+
+/// Headless simulation over many seasons (Priority 1, Phase A).
+pub mod sim;
