@@ -109,7 +109,9 @@ fn print_report(runs: &[(u32, RunStats)], seasons: u32, mode: &str, difficulty: 
     println!(
         "- League fixtures scheduled: {fixtures}; unplayed at season end: {unplayed}; cup ties played: {cup}; continental games: {continental}; match pairs without a rest day: {clashes}; fixture-days overdue: {overdue}"
     );
-    println!("- Days with fewer than 11 available seniors: {no_xi}\n");
+    let admin = all.iter().filter(|s| s.administration).count();
+    println!("- Days with fewer than 11 available seniors: {no_xi}; seasons ending in administration: {admin}
+");
 
     let intake: Vec<_> = runs.iter().flat_map(|(_, r)| r.intake.values()).collect();
     println!("### Academy intake ({} players)\n", intake.len());

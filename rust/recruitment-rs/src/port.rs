@@ -415,6 +415,7 @@ pub mod native {
         let mut income = 0.0;
         let mut poached: Vec<Value> = Vec::new();
         let mut raids: Vec<Value> = Vec::new();
+        let mut illegal: Vec<Value> = Vec::new();
         let trait_defense = trait_bonus(
             club,
             &json!(["recruiter", "mentor", "headOfYouth"]),
@@ -453,21 +454,30 @@ pub mod native {
                 let name = to_str(get(player, "name"));
                 if chance(0.12) {
                     // Illegal approach: reported and fined (GDD #15).
-                    income += 25000.0;
-                    alerts.push(json!({ "level": "investigation", "text": format!("{rival} made an illegal approach for {name}. They were fined - you receive $25,000 and he stays.") }));
+                    // The offender is fined; part of the fine is paid to the club (Phase H).
+                    let comp = engine::constants::rules::ILLEGAL_APPROACH_COMPENSATION;
+                    let fine = engine::constants::rules::ILLEGAL_APPROACH_FINE;
+                    income += comp;
+                    illegal.push(json!({ "offender": rival.clone(), "player": get(player, "name") }));
+                    alerts.push(json!({ "level": "investigation", "text": format!("{rival} made an illegal approach for {name}. They were fined {} - you receive {} and he stays.", format_money(fine), format_money(comp)) }));
                     let mut p = spread(player);
                     p.insert("homegrownAttachment", number(jsv::min(100.0, or(get(player, "homegrownAttachment"), 50.0) + 5.0)));
                     return Value::from(p);
                 }
                 if chance(threat) && protection < 70.0 {
+                    // Training compensation by seasons and academy level replaces the
+                    // training part of the old payment (Phase H); the development part stays.
                     let comp = poaching_compensation(player);
-                    let total = num(get(&comp, "total"));
+                    let (training, development) = engine::compensation::poaching_payment(club, player);
+                    let total = training + development;
                     income += total;
                     poached.push(get(player, "id").clone());
                     raids.push(json!({ "player": player.clone(), "buyer": rival.clone(), "sellOnPct": get(&comp, "sellOn"), "fee": number(total) }));
                     let text = format!(
-                        "ACADEMY RAID: {rival} poached {name}. Compensation: {} (training + development, {}% sell-on retained).",
+                        "ACADEMY RAID: {rival} poached {name}. Compensation: {} (training {} + development {}, {}% sell-on retained).",
                         format_money(total),
+                        format_money(training),
+                        format_money(development),
                         to_str(get(&comp, "sellOn"))
                     );
                     alerts.push(json!({ "level": "critical", "text": text }));
@@ -483,7 +493,7 @@ pub mod native {
             .into_iter()
             .filter(|p| !poached.iter().any(|id| same(id, get(p, "id"))))
             .collect();
-        json!({ "academy": academy, "alerts": alerts, "compensationIncome": number(income), "poachedCount": poached.len(), "raids": raids })
+        json!({ "academy": academy, "alerts": alerts, "compensationIncome": number(income), "poachedCount": poached.len(), "raids": raids, "illegal": illegal })
     }
 
     /// `maybeSelfApplication` (GDD #14/#23): elite academies get applications.

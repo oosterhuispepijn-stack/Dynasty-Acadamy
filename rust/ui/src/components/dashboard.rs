@@ -1,7 +1,7 @@
 //! `Dashboard.jsx`: this week's fixture, headline numbers, today's tasks, academy development.
 
 use dioxus::prelude::*;
-use jsv::{Value, get, items, num, to_str, truthy};
+use jsv::{Value, get, items, num, path, to_str, truthy};
 
 use super::{AcademyPipeline, ResultsBars};
 use crate::js::{self, iff};
@@ -149,6 +149,56 @@ pub fn Dashboard() -> Element {
             div { class: "dash-bottom",
                 AcademyPipeline { academy: get(&club, "academy").clone() }
                 ResultsBars { player_schedule: g.player_schedule(), width: 560.0 }
+            }
+            BoardPanel {}
+        }
+    }
+}
+
+/// The board (Phase G): confidence, the season's objectives with their state now, the long-term
+/// objective and any warning.
+#[component]
+fn BoardPanel() -> Element {
+    let g = use_context::<Game>();
+    let s = g.session();
+    let board = get(&s.world, "board").clone();
+    if !truthy(&board) {
+        return rsx! {};
+    }
+    let confidence = jsv::nn(get(&s.world, "boardConfidence"), 60.0);
+    let warning = to_str(get(&board, "warning"));
+    let (tone, note) = match warning.as_str() {
+        "final" => ("var(--down)", "Final warning: no transfer fees or upgrades"),
+        "warning" => (
+            "var(--warn)",
+            "Warning: transfer fees capped, upgrades frozen",
+        ),
+        _ => ("var(--up)", "No restrictions"),
+    };
+    let rows: Vec<(String, bool, String)> = items(get(&board, "objectives"))
+        .iter()
+        .map(|o| {
+            let (_, on_track, progress) = engine::board::objective_state(&s, o, false);
+            (to_str(get(o, "label")), on_track, progress)
+        })
+        .collect();
+    let multi = to_str(path(&board, &["multi", "label"]));
+    rsx! {
+        div { class: "card", style: "margin-top: 24px;",
+            div { style: "display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 14px;",
+                h3 { style: "margin: 0;", "Board" }
+                div { style: "display: flex; align-items: baseline; gap: 10px;",
+                    span { class: "stat-label", "Confidence" }
+                    strong { style: "font-size: 1.4rem; color: {tone};", "{jsv::number_to_string(confidence.round())}" }
+                    span { style: "font-size: 0.8rem; color: var(--text-secondary);", "{note}" }
+                }
+            }
+            p { style: "font-size: 0.8rem; color: var(--text-secondary); margin: 0 0 10px;", "Reviews at weeks 12, 24 and 34. Long-term: {multi}." }
+            for (i, (label, on_track, progress)) in rows.into_iter().enumerate() {
+                div { key: "{i}", style: "display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--rule); font-size: 0.86rem;",
+                    span { "{label}" }
+                    span { style: "white-space: nowrap; color: {iff(on_track, \"var(--up)\", \"var(--down)\")};", "{progress}" }
+                }
             }
         }
     }

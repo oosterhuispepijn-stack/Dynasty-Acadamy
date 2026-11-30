@@ -7,7 +7,7 @@ use engine::r#match::native::match_engine::get_best_eleven;
 use jsv::{Map, Value, get, json, number, path};
 
 /// `FOUNDER_HOMEGROWN_TARGET`.
-pub const FOUNDER_HOMEGROWN_TARGET: f64 = 0.8;
+pub const FOUNDER_HOMEGROWN_TARGET: f64 = engine::constants::rules::FOUNDER_CLUB_TRAINED_TARGET;
 
 /// Typed versions for the other engine crates.
 pub mod native {
@@ -21,9 +21,10 @@ pub mod native {
             path(club, &["tactics", "formation"]),
             path(club, &["tactics", "lineup"]),
         );
+        // Club-trained players (3 seasons at the club aged 15-21, Phase E) count.
         let homegrown = lineup
             .iter()
-            .filter(|s| path(s, &["player", "homegrown"]) == &Value::Bool(true))
+            .filter(|s| engine::registration::is_club_trained(path(s, &["player"])))
             .count() as f64;
         let total = lineup.len() as f64;
         let percentage = if total > 0.0 { homegrown / total } else { 0.0 };
@@ -42,8 +43,23 @@ pub mod native {
     /// `evaluateFounderObjective`.
     pub fn evaluate(args: &Value) -> Value {
         let club = get(args, "club");
-        let progress = progress_value(club);
-        let (_, total, percentage) = super::native::progress(club);
+        // The XI that actually started the final, when the caller has it (Phase E).
+        let xi = jsv::items(get(args, "xi"));
+        let (progress, total, percentage) = if xi.is_empty() {
+            let (_, total, percentage) = super::native::progress(club);
+            (progress_value(club), total, percentage)
+        } else {
+            let trained = xi
+                .iter()
+                .filter(|p| engine::registration::is_club_trained(p))
+                .count() as f64;
+            let total = xi.len() as f64;
+            let mut m = Map::new();
+            m.insert("homegrown", number(trained));
+            m.insert("total", number(total));
+            m.insert("percentage", number(trained / total));
+            (m, total, trained / total)
+        };
         let completed = get(club, "gameMode") == "founder"
             && get(args, "competitionId") == "champions"
             && get(args, "won") == &Value::Bool(true)

@@ -140,7 +140,25 @@ pub fn League() -> Element {
     } else {
         "League Championship".into()
     };
-    let table = standings(&schedule);
+    let mut table = standings(&schedule);
+    // A points deduction this season (Phase I).
+    let deduction = get(&g.world.read(), "pointsDeduction").clone();
+    if truthy(&deduction) && num(get(&deduction, "season")) == g.season.cloned() {
+        let ours = to_str(&club_name);
+        for r in table.iter_mut().filter(|r| r.name == ours) {
+            r.points -= num(get(&deduction, "points"));
+        }
+        crate::js::sort_by(&mut table, |a, b| {
+            b.points
+                .partial_cmp(&a.points)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then(
+                    (b.goals_for - b.goals_against)
+                        .partial_cmp(&(a.goals_for - a.goals_against))
+                        .unwrap_or(std::cmp::Ordering::Equal),
+                )
+        });
+    }
     let week = selected.cloned();
     let week_data = items(&schedule)
         .iter()

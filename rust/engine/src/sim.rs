@@ -52,6 +52,7 @@ pub struct SeasonStats {
     pub overdue_days: usize,
     pub continental_played: usize,
     pub no_legal_xi_days: usize,
+    pub administration: bool,
 }
 
 /// A whole run's figures.
@@ -112,7 +113,10 @@ pub fn run(cfg: &RunConfig) -> RunStats {
         let now = crate::calendar::abs_day(s.week, s.day);
         current.overdue_days += fixtures
             .iter()
-            .filter(|f| !truthy(get(f, "played")) && crate::calendar::abs_day(num(get(f, "week")), num(get(f, "day"))) < now)
+            .filter(|f| {
+                !truthy(get(f, "played"))
+                    && crate::calendar::abs_day(num(get(f, "week")), num(get(f, "day"))) < now
+            })
             .count();
         if available_seniors(&s) < 11 {
             current.no_legal_xi_days += 1;
@@ -135,7 +139,8 @@ pub fn run(cfg: &RunConfig) -> RunStats {
             // New players this rollover: the intake.
             for p in items(get(&s.club, "academy")) {
                 let id = to_str(get(p, "id"));
-                if seen.insert(id.clone()) {
+                // Only the season's intake (other arrivals, such as self-applications, are not).
+                if seen.insert(id.clone()) && jsv::truthy(get(p, "intakeClass")) {
                     stats.intake.insert(
                         id,
                         Tracked {
@@ -226,6 +231,7 @@ fn close_season(s: &Session, current: &mut SeasonStats) {
     current.ai_squad_max = sizes.iter().copied().max().unwrap_or(0);
     current.balance = num(get(&s.club, "balance"));
     current.debt = num(get(&s.club, "debt"));
+    current.administration = jsv::truthy(path(&s.world, &["finance", "administration"]));
 }
 
 /// The autopilot's decisions for one day, the way an ordinary careful manager plays: answer
@@ -233,14 +239,41 @@ fn close_season(s: &Session, current: &mut SeasonStats) {
 pub fn autopilot(s: &mut Session) {
     let squad_len = |s: &Session| items(get(&s.club, "squad")).len();
     let weekly_wages = |s: &Session| s.wage_bill();
-    // Offers: sell only for a clear profit and never below 20 seniors.
+    // Money trouble (in debt and losing money each week): sell at a fair price and list the
+    // highest earners, as a careful manager would.
+    let config = crate::difficulty::native::config(&s.world);
+    let week_net = num(get(
+        &crate::economy::native::weekly_finances(
+            &s.club,
+            &s.world,
+            &json!({ "incomeMultiplier": crate::difficulty::native::factor(config, "income") }),
+        ),
+        "net",
+    ));
+    let trouble = num(get(&s.club, "debt")) > 0.0 && week_net < 0.0;
+    if trouble && squad_len(s) > 16 {
+        let mut earners: Vec<Value> = items(get(&s.club, "squad")).to_vec();
+        earners.sort_by(|a, b| {
+            num(path(b, &["contract", "wage"])).total_cmp(&num(path(a, &["contract", "wage"])))
+        });
+        let mut list = items(get(&s.club, "transferList")).to_vec();
+        for p in earners.iter().take(2) {
+            if !list.iter().any(|x| jsv::same(x, get(p, "id"))) {
+                list.push(get(p, "id").clone());
+            }
+        }
+        jsv::set(&mut s.club, "transferList", Value::from(list));
+    }
+    // Offers: sell only for a clear profit and never below 20 seniors (in money trouble: at a
+    // fair price, keeping 16).
     let offers: Vec<Value> = items(get(&s.world, "incomingOffers")).to_vec();
     for offer in offers {
         let player = find_by_id(get(&s.club, "squad"), get(&offer, "playerId")).cloned();
         let accept = match &player {
             Some(p) => {
-                num(get(&offer, "amount")) >= crate::player::native::market_value(p) * 1.3
-                    && squad_len(s) > 20
+                let value = crate::player::native::market_value(p);
+                (num(get(&offer, "amount")) >= value * 1.3 && squad_len(s) > 20)
+                    || (trouble && num(get(&offer, "amount")) >= value * 0.9 && squad_len(s) > 16)
             }
             None => false,
         };
@@ -252,6 +285,18 @@ pub fn autopilot(s: &mut Session) {
         let price = num(path(&s.world, &["agentOffer", "askingPrice"]));
         let accept = window && squad_len(s) < 20 && num(get(&s.club, "balance")) > price * 2.0;
         s.respond_to_agent_offer(accept);
+    }
+    // Tuesdays in a window: a free agent when short, if his wage fits the week (or the squad is
+    // very thin).
+    if window && s.day == 2.0 && squad_len(s) < 18 {
+        let mut pool: Vec<Value> = items(get(&s.world, "freeAgents")).to_vec();
+        pool.sort_by(|a, b| num(get(b, "skill")).total_cmp(&num(get(a, "skill"))));
+        if let Some(p) = pool
+            .into_iter()
+            .find(|p| week_net - num(get(p, "askingWage")) >= 0.0 || squad_len(s) < 15)
+        {
+            let _ = s.sign_free_agent(get(&p, "id"));
+        }
     }
     // Tuesdays in a window: scout, and buy the best affordable senior-age report when short.
     if window && s.day == 2.0 && squad_len(s) < 20 {
@@ -281,28 +326,68 @@ pub fn autopilot(s: &mut Session) {
             }
         }
     }
+    // In money trouble, release expiring academy players below potential 80 before the
+    // deadline instead of retaining them on professional wages.
+    if trouble && s.day == 5.0 && s.week == 28.0 {
+        for p in s.pending_youth_decisions() {
+            if num(get(&p, "potential")) < 80.0 && num(get(&p, "age")) >= 16.0 {
+                s.decide_youth(get(&p, "id"), false);
+            }
+        }
+    }
     // Friday of week 28: renew expiring seniors worth keeping (two tries).
     if s.day == 5.0 && s.week == 28.0 {
         let squad: Vec<Value> = items(get(&s.club, "squad")).to_vec();
         let mut skills: Vec<f64> = squad.iter().map(|p| num(get(p, "skill"))).collect();
         skills.sort_by(f64::total_cmp);
         let bar = skills.get(skills.len() * 3 / 10).copied().unwrap_or(0.0);
-        for p in squad {
-            let years = num(path(&p, &["contract", "years"]));
-            if years <= 1.0 && num(get(&p, "skill")) >= bar && num(get(&p, "age")) <= 32.0 {
-                let demand =
-                    crate::player::native::wage_demand(&p, jsv::nn(get(&s.club, "prestige"), 50.0));
-                let (signed, _) =
-                    s.offer_contract(get(&p, "id"), (demand * 1.1).round(), 3.0, false);
-                if !signed {
-                    let _ = s.offer_contract(get(&p, "id"), (demand * 1.3).round(), 3.0, false);
+        // Keep a squad of 22: renew the best expiring players first until there are enough,
+        // and anyone above the 30th skill percentile, while wages stay under the cost limit.
+        let staying = squad
+            .iter()
+            .filter(|p| num(path(p, &["contract", "years"])) > 1.0)
+            .count();
+        let mut expiring: Vec<Value> = squad
+            .iter()
+            .filter(|p| num(path(p, &["contract", "years"])) <= 1.0 && num(get(p, "age")) <= 32.0)
+            .cloned()
+            .collect();
+        expiring.sort_by(|a, b| num(get(b, "skill")).total_cmp(&num(get(a, "skill"))));
+        let mut kept = staying;
+        for p in expiring {
+            let (_, wage_ratio, limit) = s.cost_ratios();
+            let wanted = kept < 22 || num(get(&p, "skill")) >= bar;
+            // Break-even: the raise must fit this week's net, unless the squad would get thin.
+            let config = crate::difficulty::native::config(&s.world);
+            let week = crate::economy::native::weekly_finances(
+                &s.club,
+                &s.world,
+                &json!({ "incomeMultiplier": crate::difficulty::native::factor(config, "income") }),
+            );
+            let raise = crate::finance::market_wage(&p, &s.club, &s.world) * 1.15
+                - num(path(&p, &["contract", "wage"]));
+            let affordable = num(get(&week, "net")) - raise.max(0.0) >= 0.0 || kept < 16;
+            if wanted && affordable && wage_ratio < limit - 0.1 {
+                let in_admin = jsv::truthy(path(&s.world, &["finance", "administration"]));
+                let demand = if in_admin {
+                    num(path(&p, &["contract", "wage"]))
+                } else {
+                    crate::finance::market_wage(&p, &s.club, &s.world)
+                };
+                let (signed, _) = s.offer_contract(get(&p, "id"), demand.round(), 3.0, false);
+                let signed = signed
+                    || s.offer_contract(get(&p, "id"), (demand * 1.15).round(), 3.0, false)
+                        .0;
+                if signed {
+                    kept += 1;
                 }
             }
         }
     }
     // Mondays of weeks 2 and 19: promote the best academy players aged 18+ while the senior
     // squad is under 22, and anyone 17+ already better than the squad's median.
-    if s.day == 1.0 && (s.week == 2.0 || s.week == 19.0) {
+    if s.day == 1.0 && (s.week == 2.0 || s.week == 19.0 || items(get(&s.club, "squad")).len() < 16)
+    {
         let mut skills: Vec<f64> = items(get(&s.club, "squad"))
             .iter()
             .map(|p| num(get(p, "skill")))
@@ -318,7 +403,8 @@ pub fn autopilot(s: &mut Session) {
         for p in ready {
             let skill = num(get(&p, "skill"));
             let adult = num(get(&p, "age")) >= 18.0;
-            if skill >= median || (adult && squad_len(s) < 22 && skill >= 40.0) {
+            if skill >= median || (adult && squad_len(s) < 22 && skill >= 40.0) || squad_len(s) < 18
+            {
                 s.promote_player(get(&p, "id"));
             }
         }

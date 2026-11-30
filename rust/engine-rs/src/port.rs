@@ -1096,6 +1096,19 @@ pub mod native {
             }
             w.insert("sellOnClauses", Value::from(clauses));
         }
+        // Departures and illegal approaches for the session to turn into clauses and log entries
+        // (Phase H).
+        if !raids.is_empty() {
+            let mut pending = items(&cf(&w, "pendingDepartures")).to_vec();
+            pending.extend(raids.iter().cloned());
+            w.insert("pendingDepartures", Value::from(pending));
+        }
+        let illegal = items(get(&poaching, "illegal"));
+        if !illegal.is_empty() {
+            let mut pending = items(&cf(&w, "pendingIllegal")).to_vec();
+            pending.extend(illegal.iter().cloned());
+            w.insert("pendingIllegal", Value::from(pending));
+        }
         for alert in items(get(&poaching, "alerts")) {
             r_alerts.push(get(alert, "text").clone());
             let title = if get(alert, "level") == "critical" {
@@ -1609,16 +1622,8 @@ pub mod native {
             inbox.push(inbox_item(week, season, "board", "Sponsor meeting", "Your sponsorship deal is expiring. New offers are on the table in the Finances screen."));
         }
 
-        // 15. Legend Mode sacking.
-        if difficulty::career_can_end(&config) && num(&cf(&w, "boardConfidence")) <= 5.0 {
-            let score = legacy::score(&cf(&w, "legacy"), &cv!());
-            let text = format!(
-                "SACKED. In Legend Mode there are no second chances. Your final legacy score: {}",
-                jsv::number_to_string(score)
-            );
-            w.insert("gameOver", Value::from(text.clone()));
-            inbox.push(inbox_item(week, season, "board", "SACKED", text));
-        }
+        // 15. Dismissal is decided at the board's reviews (Phase G, engine::board): only in
+        // Legend Mode and only after a final warning.
 
         let players: Vec<Value> = items(&cf(&c, "squad"))
             .iter()
@@ -1732,9 +1737,16 @@ pub mod native {
                 Value::from(r)
             })
             .collect();
-        let player_table = Value::from(league::sort_table(&Value::from(
-            league::table_from_schedule(&Value::from(identity), &teams),
-        )));
+        // A points deduction this season counts in the final table (Phase I).
+        let player_table = Value::from(engine::finance::apply_deduction(
+            league::sort_table(&Value::from(league::table_from_schedule(
+                &Value::from(identity),
+                &teams,
+            ))),
+            &wv!(),
+            &club_name,
+            num(season),
+        ));
         let outcome = league::promotion_relegation(&wv!(), &player_table, &club_name);
         let position = num(get(&outcome, "playerPosition"));
         let prize = league::league_prize_money(num(&player_tier), position);
@@ -1933,7 +1945,14 @@ pub mod native {
             // A youth contract that has run out: retained for a year at potential 70+,
             // otherwise released (the original kept such players forever).
             let mut p = p;
-            if nn(path(&p, &["contract", "years"]), 1.0) <= 0.0 && num(get(&p, "age")) <= 21.0 {
+            // (The youth ladder of Phase D decides first: a pending deal or a registration is
+            // handled by the session, so this is only the fallback for anyone it missed.)
+            let decided = truthy(get(&p, "pendingContract"))
+                || path(&p, &["contract", "type"]) == "registration";
+            if !decided
+                && nn(path(&p, &["contract", "years"]), 1.0) <= 0.0
+                && num(get(&p, "age")) <= 21.0
+            {
                 let name = to_str(get(&p, "name"));
                 let potential = num(get(&p, "potential"));
                 if potential >= engine::constants::rules::ACADEMY_RETAIN_POTENTIAL {
@@ -2010,20 +2029,18 @@ pub mod native {
             .map(Value::from)
             .collect();
         let options = json!({ "dnaTypes": dna_types, "dnaType": get(&dna, "type"), "qualityBonus": number(systems::intake_quality_bonus(&cv!())) });
-        let mut intake = player::academy_intake(id_counter, intake_size, &options);
+        // Potential from the difficulty's target rates and the intake's class (Phase F); the
+        // class no longer adds a flat potential boost on top.
+        let (intake, class) =
+            engine::intake::generate(id_counter, intake_size, &options, &wv!(), &cv!());
         id_counter += intake_size;
-        let classification = player::classify_intake(&intake);
-        let boost = match classification.as_str() {
-            Some("golden") => Some((8.0, 6.0)),
-            Some("strong") => Some((3.0, 2.0)),
+        let classification = Value::from(class);
+        let prestige_gain = match class {
+            "golden" => Some(6.0),
+            "strong" => Some(2.0),
             _ => None,
         };
-        if let Some((up, prestige)) = boost {
-            for p in &mut intake {
-                let potential = jsv::min(99.0, num(get(p, "potential")) + up);
-                jsv::set(p, "potential", number(potential));
-                jsv::set(p, "dynamicPotential", number(potential));
-            }
+        if let Some(prestige) = prestige_gain {
             let pr = clamp(or(&cf(&c, "prestige"), 0.0) + prestige, 0.0, 100.0);
             c.insert("prestige", number(pr));
         }

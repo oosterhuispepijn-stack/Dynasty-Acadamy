@@ -13,6 +13,152 @@ use crate::state::Game;
 const SELECTED: &str =
     "background: var(--accent-color); color: var(--plate-ink); font-weight: 600;";
 
+/// Transfer clauses (Phase H): appearance payments, add-ons and buy-backs from departures, and
+/// the illegal-approach log.
+/// Financial regulations (Phase I): the squad cost ratio next to the wage-to-revenue ratio,
+/// the limit, and any breach, restriction, administration or points deduction.
+#[component]
+fn RegulationsCard() -> Element {
+    let g = use_context::<Game>();
+    let s = g.session();
+    let summary = s.finance_summary();
+    let pct = |k: &str| {
+        format!(
+            "{}%",
+            jsv::number_to_string((num(get(&summary, k)) * 100.0).round())
+        )
+    };
+    let ratio = num(get(&summary, "ratio"));
+    let limit = num(get(&summary, "limit"));
+    let over = ratio > limit;
+    let mut notes: Vec<String> = Vec::new();
+    if truthy(get(&summary, "grace")) {
+        notes.push("Grace season: this season's ratio is not sanctioned.".into());
+    }
+    let breaches = num(get(&summary, "breaches"));
+    if breaches > 0.0 {
+        notes.push(format!(
+            "Consecutive breaches: {}.",
+            jsv::number_to_string(breaches)
+        ));
+    }
+    if truthy(get(&summary, "restricted")) {
+        notes.push("Transfer fees are blocked this season.".into());
+    }
+    if truthy(get(&summary, "administration")) {
+        notes.push(
+            "In administration: spending frozen, no wage rises, morale under pressure.".into(),
+        );
+    }
+    let deduction = get(&summary, "deduction").clone();
+    if truthy(&deduction) && num(get(&deduction, "season")) == s.season {
+        notes.push(format!(
+            "{} points deducted this season.",
+            to_str(get(&deduction, "points"))
+        ));
+    }
+    rsx! {
+        div { class: "card", style: "margin-bottom: 24px; display: flex; flex-wrap: wrap; gap: 28px; align-items: baseline;",
+            div {
+                h3 { style: "margin-bottom: 4px;", "Squad cost ratio" }
+                p { class: "stat-value", style: "color: {iff(over, \"var(--danger-color)\", \"var(--text-color)\")};", "{pct(\"ratio\")}" }
+                p { style: "font-size: 0.75rem; color: var(--text-secondary);", "Limit {pct(\"limit\")} · wages, agent fees and spread transfer fees over revenue" }
+            }
+            div {
+                h3 { style: "margin-bottom: 4px;", "Wages to revenue" }
+                p { class: "stat-value", "{pct(\"wageRatio\")}" }
+                p { style: "font-size: 0.75rem; color: var(--text-secondary);", "Senior wages over revenue (no player sales)" }
+            }
+            div { style: "flex: 1 1 260px; font-size: 0.82rem; color: var(--text-secondary);",
+                if notes.is_empty() { "Within the rules." } else { "{notes.join(\" \")}" }
+            }
+        }
+    }
+}
+
+/// Free agents: unattached players who sign for wages only, in a transfer window.
+#[component]
+fn FreeAgentsCard() -> Element {
+    let mut g = use_context::<Game>();
+    let mut message = use_signal(String::new);
+    let mut pool = items(get(&g.world.read(), "freeAgents")).to_vec();
+    if pool.is_empty() {
+        return rsx! {};
+    }
+    crate::js::sort_by(&mut pool, |a, b| {
+        num(get(b, "skill"))
+            .partial_cmp(&num(get(a, "skill")))
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    rsx! {
+        div { class: "card", style: "margin-bottom: 32px;",
+            h3 { style: "margin-bottom: 8px;", "Free agents" }
+            p { style: "color: var(--text-secondary); font-size: 0.75rem; margin: 0 0 10px;", "Unattached players: no fee, only wages. A new group arrives when each window opens; they need a registration place to play." }
+            if !message.read().is_empty() { p { style: "font-size: 0.82rem;", "{message}" } }
+            for p in pool.into_iter() {
+                {
+                    let id = get(&p, "id").clone();
+                    rsx! {
+                        div { key: "{to_str(&id)}", class: "control-row",
+                            span { strong { "{to_str(get(&p, \"name\"))}" } " {to_str(get(&p, \"position\"))}, {to_str(get(&p, \"age\"))} " small { style: "color: var(--text-secondary);", "rating {to_str(get(&p, \"skill\"))} · asks {js::money(num(get(&p, \"askingWage\")))}/week" } }
+                            button { class: "table-action", onclick: move |_| { let m = g.sign_free_agent(&id); message.set(m); }, "Sign" }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn ClausesCard() -> Element {
+    let mut g = use_context::<Game>();
+    let mut message = use_signal(String::new);
+    let world = g.world.read().clone();
+    let list = items(get(&world, "transferClauses")).to_vec();
+    let log = items(get(&world, "disciplinary")).to_vec();
+    if list.is_empty() && log.is_empty() {
+        return rsx! {};
+    }
+    rsx! {
+        div { class: "card", style: "margin-bottom: 32px;",
+            h3 { style: "margin-bottom: 8px;", "Clauses and compensation" }
+            p { style: "color: var(--text-secondary); font-size: 0.75rem; margin: 0 0 10px;", "Appearance payments and add-ons are checked at each season's end and paid once. A buy-back can be used in a transfer window." }
+            if !message.read().is_empty() { p { style: "font-size: 0.82rem;", "{message}" } }
+            for c in list.into_iter() {
+                {
+                    let id = get(&c, "id").clone();
+                    let kind = to_str(get(&c, "type"));
+                    let paid = items(get(&c, "paid")).len();
+                    let total = items(get(&c, "milestones")).len();
+                    let detail = match kind.as_str() {
+                        "buyBack" => format!("Buy back for {} until season {}", js::money(num(get(&c, "price"))), to_str(get(&c, "expiresSeason"))),
+                        "addon" => {
+                            let m = items(get(&c, "milestones")).first().cloned().unwrap_or(Value::Null);
+                            format!("Add-on: {} at {} apps ({} so far)", js::money(num(get(&m, "amount"))), to_str(get(&m, "apps")), to_str(get(&c, "apps")))
+                        }
+                        _ => format!("Appearance payments: {paid} of {total} paid ({} apps so far)", to_str(get(&c, "apps"))),
+                    };
+                    rsx! {
+                        div { key: "{to_str(&id)}", class: "control-row",
+                            span { strong { "{to_str(get(&c, \"playerName\"))}" } " at {to_str(get(&c, \"club\"))} " small { style: "color: var(--text-secondary);", "{detail}" } }
+                            if kind == "buyBack" {
+                                button { class: "table-action", onclick: move |_| { let m = g.activate_buy_back(&id); message.set(m); }, "Buy back" }
+                            }
+                        }
+                    }
+                }
+            }
+            for (i, e) in log.iter().enumerate() {
+                div { key: "log-{i}", class: "control-row",
+                    span { "Illegal approach: {to_str(get(e, \"offender\"))} for {to_str(get(e, \"player\"))} " small { style: "color: var(--text-secondary);", "(season {to_str(get(e, \"season\"))})" } }
+                    span { style: "font-size: 0.8rem; color: var(--text-secondary);", "fined {js::money(num(get(e, \"fine\")))}, you received {js::money(num(get(e, \"compensation\")))}" }
+                }
+            }
+        }
+    }
+}
+
 #[component]
 pub fn Transfers() -> Element {
     let mut g = use_context::<Game>();
@@ -166,6 +312,8 @@ pub fn Transfers() -> Element {
                     }
                 }
             }
+            FreeAgentsCard {}
+            ClausesCard {}
             h3 { style: "margin-bottom: 12px;", "Loans (17+ academy players)" }
             div { class: "card",
                 for p in on_loan.iter().cloned() {
@@ -261,6 +409,7 @@ pub fn Finances() -> Element {
                     p { style: "font-size: 0.75rem; color: var(--text-secondary);", "Results, finances, and progress" }
                 }
             }
+            RegulationsCard {}
             CashComposition { income: income.clone(), expenses: expenses.clone() }
             div { style: "display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 24px;",
                 div { class: "card",

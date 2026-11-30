@@ -172,6 +172,13 @@ impl Session {
             .filter(|m| !m.is_empty() && m != "undefined")
             .unwrap_or_else(|| "technique".into());
         let (squad, academy, next_id) = starting_squads(&dna_type);
+        // Founder Mode starts with a young, weak squad (Phase I); the academy is the same.
+        let (squad, next_id) = if game_mode == "founder" {
+            let (young, next) = crate::finance::founder_squad(next_id);
+            (Value::from(young), next)
+        } else {
+            (squad, next_id)
+        };
         let founder = game_mode == "founder";
         let stadium = trimmed("stadiumName");
         let stadium_name = if !stadium.is_empty() && stadium != "undefined" {
@@ -225,6 +232,15 @@ impl Session {
         });
         let mut world = world;
         jsv::set(&mut world, "rngSeed", number(seed));
+        let mut club = club;
+        crate::youth_contracts::migrate_club(&mut club, 1.0);
+        // Starting wages fit the club's income, so every new save starts compliant (Phase I).
+        let share = if game_mode == "founder" {
+            crate::constants::rules::FOUNDER_WAGE_SHARE
+        } else {
+            crate::constants::rules::DYNASTY_WAGE_SHARE
+        };
+        crate::finance::fit_starting_wages(&mut club, &world, share);
         let mut session = Session {
             week: 1.0,
             season: 1.0,
@@ -237,7 +253,14 @@ impl Session {
             scout_reports: json!([]),
             transfer_targets: json!([]),
         };
+        session.sync_registration();
         session.generate_schedule(1.0);
+        session.ensure_board();
+        session.ensure_finance(false);
+        session.refresh_free_agents();
+        // A new save is not an existing one: its starting academy follows the intake rates.
+        jsv::set(&mut session.world, "prospectsMigrated", json!(true));
+        session.normalize_prospects();
         session
     }
 
@@ -276,7 +299,13 @@ impl Session {
             transfer_targets: or_list("transferTargets"),
         })
         .map(|mut s| {
+            crate::youth_contracts::migrate_club(&mut s.club, s.season);
+            s.sync_registration();
             s.sync_calendar();
+            s.ensure_board();
+            // An existing save gets one grace season under the financial rules.
+            s.ensure_finance(true);
+            s.normalize_prospects();
             s
         })
     }
@@ -438,10 +467,27 @@ impl Session {
             &number(season),
             &number(self.player_id_counter),
         );
-        let mut next_club = get(&tick, "club").clone();
-        let mut next_world = get(&tick, "world").clone();
+        self.club = get(&tick, "club").clone();
+        self.world = get(&tick, "world").clone();
+        // The youth ladder's week: approaches, reminders, the deadline (Phase D).
+        self.settle_pending_departures();
+        self.youth_contract_week(week);
+        self.registration_week(week);
+        self.board_week(week);
+        self.finance_week();
+        self.refresh_free_agents();
+        let mut ladder_events = Vec::new();
+        if week >= 34.0 {
+            ladder_events = self.youth_contracts_season_end();
+            ladder_events.extend(self.finance_season_end());
+            let academy = crate::intake::season_uncertainty(get(&self.club, "academy"));
+            jsv::set(&mut self.club, "academy", academy);
+        }
+        let mut next_club = self.club.clone();
+        let mut next_world = self.world.clone();
         let mut id_counter = get(&tick, "playerIdCounter").clone();
         let mut rollover = Value::Null;
+        let tier_before = nn(get(&self.world, "playerTier"), 2.0);
         if week >= 34.0 {
             rollover = crate::game::native::season_end(
                 &next_club,
@@ -458,6 +504,30 @@ impl Session {
             self.week = 1.0;
             self.club = next_club.clone();
             self.world = next_world.clone();
+            self.youth_contracts_new_season();
+            self.sync_registration();
+            self.board_new_season();
+            if nn(get(&self.world, "playerTier"), 2.0) > tier_before {
+                ladder_events.push(self.apply_relegation_clause());
+            }
+            ladder_events.extend(self.process_transfer_clauses());
+            // Everything the new-season steps changed (they work on self) carries forward.
+            next_club = self.club.clone();
+            next_world = self.world.clone();
+            if !ladder_events.is_empty() {
+                let mut events: Vec<Value> = ladder_events.into_iter().map(Value::from).collect();
+                events.extend(
+                    items(path(&rollover, &["summary", "events"]))
+                        .iter()
+                        .cloned(),
+                );
+                let mut summary = spread(get(&rollover, "summary"));
+                summary.insert("events", Value::from(events));
+                let summary = Value::from(summary);
+                jsv::set(&mut self.world, "lastSeasonSummary", summary.clone());
+                next_world = self.world.clone();
+                jsv::set(&mut rollover, "summary", summary);
+            }
             self.generate_schedule(next_season);
             let tier_name = league_name(get(&next_world, "playerTier"));
             jsv::set(&mut next_club, "leagueName", tier_name);
@@ -486,6 +556,7 @@ impl Session {
         .map(Value::from)
         .unwrap_or_else(|_| json!([]));
         self.sync_calendar();
+        self.normalize_prospects();
         json!({ "tick": tick, "rollover": rollover })
     }
 
@@ -522,7 +593,10 @@ impl Session {
             .find(|f| {
                 num(get(f, "week")) == week
                     && !truthy(get(f, "played"))
-                    && !matches!(get(f, "competition").as_str(), Some("league" | "continental"))
+                    && !matches!(
+                        get(f, "competition").as_str(),
+                        Some("league" | "continental")
+                    )
             })
             .map_or(Value::Null, |f| fixture_match(f, &self.club))
     }
@@ -555,6 +629,8 @@ impl Session {
                     .collect::<Vec<_>>(),
             )
         };
+        // AI clubs register automatically under the same rules (Phase E).
+        let base_squad = crate::registration::ai_eligible(&base_squad);
         let squad = crate::difficulty::native::scale_ai_squad(&base_squad, config);
         let formation = get(&opponent_club, "formation");
         let formation = if truthy(formation) && truthy(get(&FORMATIONS, &to_str(formation))) {
@@ -603,7 +679,6 @@ impl Session {
             );
             m
         };
-        let player_team = json!({ "name": get(club, "name"), "squad": get(club, "squad"), "tactics": get(club, "tactics"), "dna": get(club, "dna"), "academyLevel": get(club, "academyLevel") });
         let fixture = self.due_fixture();
         if !truthy(&fixture) {
             let next = self.next_fixture();
@@ -618,6 +693,11 @@ impl Session {
             }
             return json!({ "ok": false, "message": "No match scheduled this week." });
         }
+        // Only registered (or exempt, or emergency) players are in the team (Phase E), so the
+        // line-up, the best XI and live substitutions all respect the lists.
+        let continental = get(&fixture, "competition") == "continental";
+        let eligible = crate::registration::eligible_squad(club, continental);
+        let player_team = json!({ "name": get(club, "name"), "squad": eligible, "tactics": get(club, "tactics"), "dna": get(club, "dna"), "academyLevel": get(club, "academyLevel") });
         let home = truthy(get(&fixture, "home"));
         let opponent = get(&fixture, "opponent").clone();
         let teams = |rival: Value| {
@@ -749,6 +829,7 @@ impl Session {
             }
             self.club = get(&applied, "club").clone();
             self.world = get(&applied, "world").clone();
+            self.board_cup_result(truthy(get(&applied, "isWinner")));
             let outcome = get(&applied, "outcome");
             let cup_match = get(&applied, "cupMatch");
             let cup_name = path(outcome, &["cup", "name"]).clone();
@@ -872,6 +953,9 @@ impl Session {
             let player = find_by_id(get(&self.club, "squad"), &player_id).cloned();
             self.add_balance(amount);
             self.drop_from_squad(&player_id);
+            if let Some(p) = &player {
+                self.record_departure(p, get(&offer, "from"), amount, "sale");
+            }
             let sell_on = get(&offer, "sellOn");
             // The clause the offer promised (the original never stored it). The offer is removed
             // below, so it is stored exactly once.
@@ -919,6 +1003,7 @@ impl Session {
         let pct = num(get(&valuation, "sellOnPct"));
         self.add_balance(fee);
         self.drop_from_squad(id);
+        self.record_departure(&player, get(&valuation, "buyer"), fee, "sale");
         if pct > 0.0 {
             let clause = crate::transfers::native::sell_on_clause(
                 &json!({ "player": player, "buyer": get(&valuation, "buyer"), "sellOnPct": number(pct), "fee": number(fee), "season": number(self.season) }),
@@ -969,6 +1054,7 @@ impl Session {
         let mut all = items(&self.scout_reports).to_vec();
         all.extend(reports);
         self.scout_reports = Value::from(all);
+        self.normalize_prospects();
     }
 
     /// `addScoutTarget(id)`: a scout report onto the transfer shortlist.
@@ -989,11 +1075,16 @@ impl Session {
         let Some(target) = find_by_id(&self.transfer_targets, id).cloned() else {
             return (false, String::new());
         };
-        if num(get(&self.club, "balance")) < amount {
+        // A young signing also pays training compensation to his former club.
+        let comp = crate::compensation::signing_compensation(&target);
+        if num(get(&self.club, "balance")) < amount + comp {
             return (false, String::new());
         }
         if !crate::constants::native::transfer_window_open(self.week) {
             return (false, "The transfer window is closed.".into());
+        }
+        if let Some(reason) = self.spending_block("transfer", amount) {
+            return (false, reason);
         }
         let money = crate::constants::native::format_money;
         let name = to_str(get(&target, "name"));
@@ -1014,8 +1105,7 @@ impl Session {
             });
             return (false, message);
         }
-        let wage =
-            crate::player::native::wage_demand(&target, nn(get(&self.club, "prestige"), 50.0));
+        let wage = crate::finance::market_wage(&target, &self.club, &self.world);
         let (accepts, _) = crate::transfers::native::accepts_move(
             &target,
             &self.club,
@@ -1039,14 +1129,26 @@ impl Session {
             &target,
             json!({ "morale": number(morale), "contract": contract }),
         );
-        self.add_balance(-amount);
+        self.add_balance(-amount - comp);
+        self.record_transfer_fee(id, amount + comp, 3.0);
         let mut squad = items(get(&self.club, "squad")).to_vec();
         squad.push(signed);
         jsv::set(&mut self.club, "squad", Value::from(squad));
+        self.sync_registration();
+        self.register_if_free(id);
         self.transfer_targets = without_id(&self.transfer_targets, id);
         (
             true,
-            format!("{name} signs for {} on {}/week", money(amount), money(wage)),
+            if comp > 0.0 {
+                format!(
+                    "{name} signs for {} on {}/week (training compensation {}).",
+                    money(amount),
+                    money(wage),
+                    money(comp)
+                )
+            } else {
+                format!("{name} signs for {} on {}/week", money(amount), money(wage))
+            },
         )
     }
 
@@ -1057,6 +1159,9 @@ impl Session {
             return String::new();
         }
         let price = num(get(&offer, "askingPrice"));
+        if accept && let Some(reason) = self.spending_block("transfer", price) {
+            return reason;
+        }
         let mut message = String::new();
         if accept
             && num(get(&self.club, "balance")) >= price
@@ -1065,9 +1170,13 @@ impl Session {
             let player = get(&offer, "player").clone();
             let morale = crate::transfers::native::settling_in_morale(&player);
             self.add_balance(-price);
+            let years = jsv::nn(path(&player, &["contract", "years"]), 3.0);
+            self.record_transfer_fee(get(&player, "id"), price, years);
             let mut squad = items(get(&self.club, "squad")).to_vec();
             squad.push(merged(&player, json!({ "morale": number(morale) })));
             jsv::set(&mut self.club, "squad", Value::from(squad));
+            self.sync_registration();
+            self.register_if_free(get(&player, "id"));
             message = format!(
                 "{} signed via his agent for {}.",
                 to_str(get(&player, "name")),
@@ -1090,7 +1199,30 @@ impl Session {
         let Some(player) = find_by_id(get(&self.club, list), id).cloned() else {
             return (false, String::new());
         };
-        let verdict = crate::transfers::native::contract_offer(&player, &self.club, wage);
+        // The youth ladder's limits (Phase D): no professional deal under 17, at most 3 years
+        // under 18 and 5 from 18.
+        if let Some(refusal) =
+            crate::youth_contracts::offer_refusal(num(get(&player, "age")), "professional", years)
+        {
+            return (false, refusal);
+        }
+        if let Some(reason) =
+            self.wage_pressure_block(num(path(&player, &["contract", "wage"])), wage)
+        {
+            return (false, reason);
+        }
+        // Demands follow the league's wage level (Phase I): the offer is judged against the
+        // player's demand times the league factor.
+        let hardcore = if truthy(path(&self.club, &["hardcoreRules", "reducedSponsorIncome"])) {
+            crate::constants::rules::HARDCORE_WAGE_FACTOR
+        } else {
+            1.0
+        };
+        let factor = (crate::finance::wage_factor(&self.world) * hardcore).max(0.01);
+        let mut verdict =
+            crate::transfers::native::contract_offer(&player, &self.club, wage / factor);
+        let scaled = (num(get(&verdict, "demand")) * factor).round();
+        jsv::set(&mut verdict, "demand", number(scaled));
         let kind = to_str(get(&verdict, "verdict"));
         let name = to_str(get(&player, "name"));
         let money = crate::constants::native::format_money;
@@ -1128,6 +1260,7 @@ impl Session {
             )
         };
         self.add_balance(-fee);
+        self.record_agent_fee(fee);
         let updated = with_id(get(&self.club, list), id, update);
         jsv::set(&mut self.club, list, updated);
         let kind_text = if path(&player, &["contract", "type"]) == "professional" {
@@ -1159,7 +1292,14 @@ pub fn fixture_match(f: &Value, club: &Value) -> Value {
     let opponent = get(f, "opponent").clone();
     let league = get(f, "competition") == "league";
     let mut m = Map::new();
-    m.insert("competition", if league { Value::Null } else { get(f, "name").clone() });
+    m.insert(
+        "competition",
+        if league {
+            Value::Null
+        } else {
+            get(f, "name").clone()
+        },
+    );
     m.insert("competitionId", get(f, "competition").clone());
     m.insert("cupId", get(f, "cupId").clone());
     m.insert("roundName", get(f, "roundName").clone());
@@ -1173,7 +1313,12 @@ pub fn fixture_match(f: &Value, club: &Value) -> Value {
         get(club, "id").clone(),
     );
     m.insert("played", Value::Bool(truthy(get(f, "played"))));
+    m.insert("homeGoals", get(f, "homeGoals").clone());
+    m.insert("awayGoals", get(f, "awayGoals").clone());
     m.insert("isCup", Value::Bool(!league));
-    m.insert("isContinental", Value::Bool(get(f, "competition") == "continental"));
+    m.insert(
+        "isContinental",
+        Value::Bool(get(f, "competition") == "continental"),
+    );
     Value::from(m)
 }
