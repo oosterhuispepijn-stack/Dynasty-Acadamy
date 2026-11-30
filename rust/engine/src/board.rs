@@ -40,7 +40,12 @@ pub fn league_position(s: &Session) -> f64 {
         &number(t),
     );
     let table = crate::league::native::table_from_schedule(&s.schedule, &Value::from(teams));
-    let sorted = crate::league::native::sort_table(&Value::from(table));
+    let sorted = crate::finance::apply_deduction(
+        crate::league::native::sort_table(&Value::from(table)),
+        &s.world,
+        get(&s.club, "name"),
+        s.season,
+    );
     sorted
         .iter()
         .position(|r| same(get(r, "name"), get(&s.club, "name")))
@@ -419,6 +424,10 @@ impl Session {
     /// Why the board would refuse this spending now, if it would. `kind`: "transfer" (a fee of
     /// `amount`) or "upgrade".
     pub fn spending_block(&self, kind: &str, amount: f64) -> Option<String> {
+        // The financial regulations come first (Phase I).
+        if let Some(reason) = self.finance_block(kind, amount) {
+            return Some(reason);
+        }
         let c = confidence(self);
         if c >= BOARD_WARNING {
             return None;

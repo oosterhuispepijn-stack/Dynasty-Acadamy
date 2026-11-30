@@ -240,3 +240,34 @@ pub const DEPARTED_APPS_SQUAD: (f64, f64) = (4.0, 16.0);
 /// Illegal approach: the offender's fine, and the part paid to the affected club.
 pub const ILLEGAL_APPROACH_FINE: f64 = 50_000.0;
 pub const ILLEGAL_APPROACH_COMPENSATION: f64 = 25_000.0;
+
+// --- Financial regulations (Phase I) ---
+
+/// Wage demands follow the league's economy: a multiplier by tier 1-4 on the player's demand
+/// (which is also scaled by the difficulty's income factor).
+pub const TIER_WAGE_FACTOR: [f64; 4] = [1.0, 0.65, 0.42, 0.3];
+/// New saves: senior wages at most this share of weekly income (Founder), and the share the
+/// Dynasty start aims for; both also keep the weekly net at break-even or better.
+pub const FOUNDER_WAGE_SHARE: f64 = 0.6;
+pub const DYNASTY_WAGE_SHARE: f64 = 0.65;
+/// The Founder start: a young, weak squad.
+pub const FOUNDER_SQUAD_SIZE: (f64, f64) = (18.0, 20.0);
+pub const FOUNDER_SQUAD_AGE: (f64, f64) = (17.0, 24.0);
+pub const FOUNDER_QUALITY_BONUS: f64 = -12.0;
+/// Transfer fees are spread over the contract, at most this many years.
+pub const AMORTISATION_MAX_YEARS: f64 = 5.0;
+/// Squad cost ratio limits: continental clubs, then by tier 1-4.
+pub const COST_RATIO_CONTINENTAL: f64 = 0.70;
+pub const COST_RATIO_BY_TIER: [f64; 4] = [0.85, 0.90, 1.0, 1.0];
+/// Points deducted after a third consecutive breach, and for administration.
+pub const BREACH_POINTS: f64 = 6.0;
+pub const ADMINISTRATION_POINTS: f64 = 9.0;
+/// Administration starts when debt exceeds this many seasons of revenue, and ends at season end
+/// once debt is below this share of a season's revenue.
+pub const ADMINISTRATION_DEBT_SEASONS: f64 = 1.0;
+pub const ADMINISTRATION_EXIT_SHARE: f64 = 0.5;
+/// Wage pressure in administration: weekly senior morale loss.
+pub const ADMINISTRATION_MORALE_DROP: f64 = 2.0;
+/// Founder clubs earn much less under their hardcore income rules, so their players' wage
+/// demands are scaled down by this factor too.
+pub const HARDCORE_WAGE_FACTOR: f64 = 0.7;

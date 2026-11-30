@@ -89,3 +89,6 @@ pub mod board;
 
 /// Transfer compensation and clauses (Priority 1, Phase H).
 pub mod compensation;
+
+/// Financial regulations and the repaired economy (Priority 1, Phase I).
+pub mod finance;

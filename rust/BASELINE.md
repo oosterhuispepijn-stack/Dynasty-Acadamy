@@ -162,3 +162,22 @@ Level multipliers (generator, Academy Director): L1 x0.5, L2 x0.75, L4 x1.3, L5 
 academy player at rollover; the generator and "after" columns count the intake only. Players who
 join the academy otherwise (self-applications, scouted youth, recruitment targets) still use the
 original generator and are richer; see PROGRESS.md, known problems.
+
+## Phase I: solvency after the economy repair
+
+12 seeds x 20 seasons per row, autopilot (renews to keep 22 seniors while the week breaks even, promotes youth when short). Per-tier averages: end-of-season debt and the share of seasons ending in debt.
+
+| Mode | Difficulty | Seasons | Administration seasons | Tier: avg end debt (share in debt) |
+|---|---|---|---|---|
+| dynasty | youth-coach | 240 | 0 | T1 0k (0%); T2 0k (0%); T3 0k (0%); T4 0k (0%);  |
+| dynasty | academy-director | 240 | 0 | T1 0k (0%); T2 0k (0%); T3 0k (0%); T4 0k (0%);  |
+| dynasty | dynasty-architect | 240 | 0 | T2 0k (0%); T3 0k (0%); T4 36k (2%);  |
+| dynasty | football-genius | 240 | 21 | T2 0k (0%); T3 2k (2%); T4 927k (25%);  |
+| dynasty | legend | 29 | 0 | T2 11k (9%); T3 46k (7%); T4 267k (50%);  |
+| founder | youth-coach | 240 | 0 | T2 0k (0%); T3 0k (0%); T4 5k (4%);  |
+| founder | academy-director | 240 | 0 | T3 0k (0%); T4 66k (23%);  |
+| founder | dynasty-architect | 240 | 0 | T3 170k (25%); T4 83k (24%);  |
+| founder | football-genius | 240 | 13 | T4 192k (43%);  |
+| founder | legend | 27 | 0 | T4 91k (48%);  |
+
+Before the repair (BASELINE above): tier 3-4 seasons averaged 10-40M of debt and nearly every Founder season ended in debt. Legend runs end early because the board dismisses the manager (Phase G), not because of money. Football Genius still sees administration when a relegated club keeps tier-2 staff and facility costs (those costs do not scale with tier; the autopilot does not cut staff).

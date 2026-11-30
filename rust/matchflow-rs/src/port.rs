@@ -213,8 +213,12 @@ pub mod native {
             get(club, "name"),
             tier,
         ));
-        let table =
-            league::sort_table(&Value::from(league::table_from_schedule(&schedule, &teams)));
+        let table = engine::finance::apply_deduction(
+            league::sort_table(&Value::from(league::table_from_schedule(&schedule, &teams))),
+            world,
+            get(club, "name"),
+            nn(jsv::path(world, &["finance", "season"]), 1.0),
+        );
         let index = table
             .iter()
             .position(|r| same(get(r, "name"), get(club, "name")))

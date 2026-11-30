@@ -52,6 +52,7 @@ pub struct SeasonStats {
     pub overdue_days: usize,
     pub continental_played: usize,
     pub no_legal_xi_days: usize,
+    pub administration: bool,
 }
 
 /// A whole run's figures.
@@ -230,6 +231,7 @@ fn close_season(s: &Session, current: &mut SeasonStats) {
     current.ai_squad_max = sizes.iter().copied().max().unwrap_or(0);
     current.balance = num(get(&s.club, "balance"));
     current.debt = num(get(&s.club, "debt"));
+    current.administration = jsv::truthy(path(&s.world, &["finance", "administration"]));
 }
 
 /// The autopilot's decisions for one day, the way an ordinary careful manager plays: answer
@@ -291,22 +293,48 @@ pub fn autopilot(s: &mut Session) {
         let mut skills: Vec<f64> = squad.iter().map(|p| num(get(p, "skill"))).collect();
         skills.sort_by(f64::total_cmp);
         let bar = skills.get(skills.len() * 3 / 10).copied().unwrap_or(0.0);
-        for p in squad {
-            let years = num(path(&p, &["contract", "years"]));
-            if years <= 1.0 && num(get(&p, "skill")) >= bar && num(get(&p, "age")) <= 32.0 {
-                let demand =
-                    crate::player::native::wage_demand(&p, jsv::nn(get(&s.club, "prestige"), 50.0));
-                let (signed, _) =
-                    s.offer_contract(get(&p, "id"), (demand * 1.1).round(), 3.0, false);
-                if !signed {
-                    let _ = s.offer_contract(get(&p, "id"), (demand * 1.3).round(), 3.0, false);
+        // Keep a squad of 22: renew the best expiring players first until there are enough,
+        // and anyone above the 30th skill percentile, while wages stay under the cost limit.
+        let staying = squad
+            .iter()
+            .filter(|p| num(path(p, &["contract", "years"])) > 1.0)
+            .count();
+        let mut expiring: Vec<Value> = squad
+            .iter()
+            .filter(|p| num(path(p, &["contract", "years"])) <= 1.0 && num(get(p, "age")) <= 32.0)
+            .cloned()
+            .collect();
+        expiring.sort_by(|a, b| num(get(b, "skill")).total_cmp(&num(get(a, "skill"))));
+        let mut kept = staying;
+        for p in expiring {
+            let (_, wage_ratio, limit) = s.cost_ratios();
+            let wanted = kept < 22 || num(get(&p, "skill")) >= bar;
+            // Break-even: the raise must fit this week's net, unless the squad would get thin.
+            let config = crate::difficulty::native::config(&s.world);
+            let week = crate::economy::native::weekly_finances(
+                &s.club,
+                &s.world,
+                &json!({ "incomeMultiplier": crate::difficulty::native::factor(config, "income") }),
+            );
+            let raise = crate::finance::market_wage(&p, &s.club, &s.world) * 1.15
+                - num(path(&p, &["contract", "wage"]));
+            let affordable = num(get(&week, "net")) - raise.max(0.0) >= 0.0 || kept < 16;
+            if wanted && affordable && wage_ratio < limit - 0.1 {
+                let demand = crate::finance::market_wage(&p, &s.club, &s.world);
+                let (signed, _) = s.offer_contract(get(&p, "id"), demand.round(), 3.0, false);
+                let signed = signed
+                    || s.offer_contract(get(&p, "id"), (demand * 1.15).round(), 3.0, false)
+                        .0;
+                if signed {
+                    kept += 1;
                 }
             }
         }
     }
     // Mondays of weeks 2 and 19: promote the best academy players aged 18+ while the senior
     // squad is under 22, and anyone 17+ already better than the squad's median.
-    if s.day == 1.0 && (s.week == 2.0 || s.week == 19.0) {
+    if s.day == 1.0 && (s.week == 2.0 || s.week == 19.0 || items(get(&s.club, "squad")).len() < 16)
+    {
         let mut skills: Vec<f64> = items(get(&s.club, "squad"))
             .iter()
             .map(|p| num(get(p, "skill")))
@@ -322,7 +350,8 @@ pub fn autopilot(s: &mut Session) {
         for p in ready {
             let skill = num(get(&p, "skill"));
             let adult = num(get(&p, "age")) >= 18.0;
-            if skill >= median || (adult && squad_len(s) < 22 && skill >= 40.0) {
+            if skill >= median || (adult && squad_len(s) < 22 && skill >= 40.0) || squad_len(s) < 18
+            {
                 s.promote_player(get(&p, "id"));
             }
         }

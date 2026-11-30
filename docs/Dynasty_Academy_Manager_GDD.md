@@ -622,3 +622,21 @@ Tunable numbers live in `rust/constants-rs/src/port/rules.rs`. Updated per Prior
 - Illegal approaches: the offender is fined 50k and the club receives 25k; both are logged.
 - All clauses are kept in the save, listed on the Transfers screen, paid once and removed when
   paid or expired.
+
+### Economy and financial regulations (Phase I)
+- Wages follow the league: a player's demand is scaled by his club's tier (x1, x0.65, x0.42, x0.3
+  for tiers 1-4), the difficulty's income factor, and x0.7 under Founder Mode's hardcore income
+  rules. A contracted wage only changes when a contract is signed (the original raised it with
+  every training gain).
+- Every new save starts compliant and at least breaking even: starting wages are fitted to the
+  club's income (Dynasty at most 65%, Founder at most 60%). Founder Mode starts with a young, weak
+  squad of 18-20 (ages 17-24).
+- Squad cost ratio = (senior wages + agent fees + transfer fees spread over the contract, at most
+  5 years) / revenue without player sales, shown with the wage-to-revenue ratio on the Finances
+  screen. Academy spending does not count. Limits: continental clubs 70%, tier 1 85%, tier 2 90%,
+  tiers 3-4 100%.
+- At the season's end consecutive breaches bring a warning, then a transfer-fee block for the next
+  season, then a 6-point deduction (next season). Debt above a season's revenue means
+  administration: 9 points deducted, spending frozen, no wage rises, weekly morale pressure, until
+  debt is below half a season's revenue. None of this ends a save.
+- Existing saves get one grace season.

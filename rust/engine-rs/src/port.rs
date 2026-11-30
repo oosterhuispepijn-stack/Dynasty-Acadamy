@@ -1737,9 +1737,16 @@ pub mod native {
                 Value::from(r)
             })
             .collect();
-        let player_table = Value::from(league::sort_table(&Value::from(
-            league::table_from_schedule(&Value::from(identity), &teams),
-        )));
+        // A points deduction this season counts in the final table (Phase I).
+        let player_table = Value::from(engine::finance::apply_deduction(
+            league::sort_table(&Value::from(league::table_from_schedule(
+                &Value::from(identity),
+                &teams,
+            ))),
+            &wv!(),
+            &club_name,
+            num(season),
+        ));
         let outcome = league::promotion_relegation(&wv!(), &player_table, &club_name);
         let position = num(get(&outcome, "playerPosition"));
         let prize = league::league_prize_money(num(&player_tier), position);

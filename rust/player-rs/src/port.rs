@@ -810,9 +810,9 @@ pub mod native {
                 "TypeError: Cannot read properties of {kind} (reading 'wage')"
             ));
         }
-        let mut new_contract = spread(contract);
-        let wage = jsv::max(num(get(contract, "wage")), (skill * 100.0).floor());
-        new_contract.insert("wage", number(wage));
+        // A contracted wage changes only when a contract is signed (Phase I): the original
+        // raised it to skill x 100 every week, whatever the league.
+        let new_contract = spread(contract);
         let mut out = spread(player);
         out.insert("attributes", attributes);
         out.insert("skill", number(skill));

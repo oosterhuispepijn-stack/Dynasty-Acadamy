@@ -15,6 +15,67 @@ const SELECTED: &str =
 
 /// Transfer clauses (Phase H): appearance payments, add-ons and buy-backs from departures, and
 /// the illegal-approach log.
+/// Financial regulations (Phase I): the squad cost ratio next to the wage-to-revenue ratio,
+/// the limit, and any breach, restriction, administration or points deduction.
+#[component]
+fn RegulationsCard() -> Element {
+    let g = use_context::<Game>();
+    let s = g.session();
+    let summary = s.finance_summary();
+    let pct = |k: &str| {
+        format!(
+            "{}%",
+            jsv::number_to_string((num(get(&summary, k)) * 100.0).round())
+        )
+    };
+    let ratio = num(get(&summary, "ratio"));
+    let limit = num(get(&summary, "limit"));
+    let over = ratio > limit;
+    let mut notes: Vec<String> = Vec::new();
+    if truthy(get(&summary, "grace")) {
+        notes.push("Grace season: this season's ratio is not sanctioned.".into());
+    }
+    let breaches = num(get(&summary, "breaches"));
+    if breaches > 0.0 {
+        notes.push(format!(
+            "Consecutive breaches: {}.",
+            jsv::number_to_string(breaches)
+        ));
+    }
+    if truthy(get(&summary, "restricted")) {
+        notes.push("Transfer fees are blocked this season.".into());
+    }
+    if truthy(get(&summary, "administration")) {
+        notes.push(
+            "In administration: spending frozen, no wage rises, morale under pressure.".into(),
+        );
+    }
+    let deduction = get(&summary, "deduction").clone();
+    if truthy(&deduction) && num(get(&deduction, "season")) == s.season {
+        notes.push(format!(
+            "{} points deducted this season.",
+            to_str(get(&deduction, "points"))
+        ));
+    }
+    rsx! {
+        div { class: "card", style: "margin-bottom: 24px; display: flex; flex-wrap: wrap; gap: 28px; align-items: baseline;",
+            div {
+                h3 { style: "margin-bottom: 4px;", "Squad cost ratio" }
+                p { class: "stat-value", style: "color: {iff(over, \"var(--danger-color)\", \"var(--text-color)\")};", "{pct(\"ratio\")}" }
+                p { style: "font-size: 0.75rem; color: var(--text-secondary);", "Limit {pct(\"limit\")} · wages, agent fees and spread transfer fees over revenue" }
+            }
+            div {
+                h3 { style: "margin-bottom: 4px;", "Wages to revenue" }
+                p { class: "stat-value", "{pct(\"wageRatio\")}" }
+                p { style: "font-size: 0.75rem; color: var(--text-secondary);", "Senior wages over revenue (no player sales)" }
+            }
+            div { style: "flex: 1 1 260px; font-size: 0.82rem; color: var(--text-secondary);",
+                if notes.is_empty() { "Within the rules." } else { "{notes.join(\" \")}" }
+            }
+        }
+    }
+}
+
 #[component]
 fn ClausesCard() -> Element {
     let mut g = use_context::<Game>();
@@ -310,6 +371,7 @@ pub fn Finances() -> Element {
                     p { style: "font-size: 0.75rem; color: var(--text-secondary);", "Results, finances, and progress" }
                 }
             }
+            RegulationsCard {}
             CashComposition { income: income.clone(), expenses: expenses.clone() }
             div { style: "display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 24px;",
                 div { class: "card",

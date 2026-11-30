@@ -32,7 +32,7 @@ in new engine modules, not in the recorded unit ports where avoidable. Simulatio
 - [x] F. Academy realism
 - [x] G. Board objectives
 - [x] H. Transfer compensation
-- [ ] I. Financial regulations
+- [x] I. Financial regulations
 - [ ] Final step
 
 ## Done
@@ -126,9 +126,20 @@ in new engine modules, not in the recorded unit ports where avoidable. Simulatio
   academy events (test new_season_world_changes_survive_a_quiet_rollover; written after the fix,
   so it was not seen failing first).
 
+- Phase I (tests rust/engine/tests/phase_i.rs, 7): bug fixed first with a failing test:
+  player::develop raised contracted wages to skill x 100 every week. engine::finance:
+  market_wage (tier x difficulty income x hardcore factor), founder_squad, fit_starting_wages,
+  apply_deduction (used in season_end, matchflow, board and the UI table), the ledger in
+  world.finance (finance_week, record_agent_fee, record_transfer_fee, cost_ratios,
+  finance_season_end with breaches/restriction/deduction/administration, finance_block inside
+  board spending_block, wage_pressure_block in offer_contract, finance_summary). Contract offers
+  and youth retain deals use market wages. UI: Regulations card on Finances; the league table
+  applies a deduction. Sim autopilot: renewals keep 22 seniors while the week breaks even, youth
+  promoted when short. Solvency table in BASELINE.md.
+
 ## Next
 
-- Phase I, in this session. (Session dynasty-acadamy-56 offered, at the user's request,
+- Final step: final checks, HANDOFF.md, report. (Session dynasty-acadamy-56 offered, at the user's request,
   to do H and I on a branch priority-1-hi, but it was no longer listed when C-F were committed, so
   it never got its starting commit acfe439. If it reappears with work, merge it here instead.)
 
@@ -163,7 +174,16 @@ in new engine modules, not in the recorded unit ports where avoidable. Simulatio
   only for graduates. Compensation is paid to the player's club only (AI-to-AI and AI-to-player
   training compensation are not modelled).
 
+- Phase I: tier wage factors 1/0.65/0.42/0.3, Founder hardcore wage factor 0.7, Dynasty start
+  wage share 65%; sanctions and deductions apply to the next season; restriction = transfer fees
+  blocked; administration exits below half a season of revenue; revenue = weekly income (prize
+  money and sales excluded).
+
 ## Known problems
+- Football Genius: 21/240 Dynasty and 13/240 Founder simulated seasons end in administration
+  (relegated clubs keep fixed staff and facility costs that do not scale by tier).
+- Founder squads on hard difficulties stay thin in the sim (13-16 seniors); the autopilot cannot
+  afford signings.
 - Sim after Phase G: the autopilot's weak squads finish low and lose confidence through results;
   Legend still sacks all 12 seeds, now during season 2 (after a final warning).
 - Academy players arriving outside the intake (self-applications, scouted youth, recruitment

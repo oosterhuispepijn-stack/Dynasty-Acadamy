@@ -122,7 +122,7 @@ pub fn needs_decision(p: &Value) -> bool {
 }
 
 /// The contract a retained player gets for next season (age + 1).
-pub fn retain_contract(p: &Value, prestige: f64) -> Value {
+pub fn retain_contract(p: &Value, club: &Value, world: &Value) -> Value {
     let next = num(get(p, "age")) + 1.0;
     let kind = ladder_type(next);
     let (years, wage) = match kind {
@@ -133,7 +133,7 @@ pub fn retain_contract(p: &Value, prestige: f64) -> Value {
         ),
         _ => (
             RETAIN_PRO_YEARS.min(max_years(next)),
-            crate::player::native::wage_demand(p, prestige).round(),
+            crate::finance::market_wage(p, club, world),
         ),
     };
     let mut c = spread(get(p, "contract"));
@@ -229,7 +229,7 @@ impl Session {
     fn offer_ladder_contract(&mut self, p: &Value) -> String {
         let id = get(p, "id").clone();
         let name = to_str(get(p, "name"));
-        let contract = retain_contract(p, nn(get(&self.club, "prestige"), 50.0));
+        let contract = retain_contract(p, &self.club, &self.world);
         let kind = to_str(get(&contract, "type"));
         let accepts =
             kind == "registration" || crate::rng::native::chance(accept_chance(p, &self.club));
