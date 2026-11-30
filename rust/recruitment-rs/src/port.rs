@@ -414,6 +414,7 @@ pub mod native {
         let mut alerts = Vec::new();
         let mut income = 0.0;
         let mut poached: Vec<Value> = Vec::new();
+        let mut raids: Vec<Value> = Vec::new();
         let trait_defense = trait_bonus(
             club,
             &json!(["recruiter", "mentor", "headOfYouth"]),
@@ -463,6 +464,7 @@ pub mod native {
                     let total = num(get(&comp, "total"));
                     income += total;
                     poached.push(get(player, "id").clone());
+                    raids.push(json!({ "player": player.clone(), "buyer": rival.clone(), "sellOnPct": get(&comp, "sellOn"), "fee": number(total) }));
                     let text = format!(
                         "ACADEMY RAID: {rival} poached {name}. Compensation: {} (training + development, {}% sell-on retained).",
                         format_money(total),
@@ -481,7 +483,7 @@ pub mod native {
             .into_iter()
             .filter(|p| !poached.iter().any(|id| same(id, get(p, "id"))))
             .collect();
-        json!({ "academy": academy, "alerts": alerts, "compensationIncome": number(income), "poachedCount": poached.len() })
+        json!({ "academy": academy, "alerts": alerts, "compensationIncome": number(income), "poachedCount": poached.len(), "raids": raids })
     }
 
     /// `maybeSelfApplication` (GDD #14/#23): elite academies get applications.

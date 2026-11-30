@@ -5,6 +5,9 @@
 
 #![forbid(unsafe_code)]
 
+#[path = "port/rules.rs"]
+pub mod rules;
+
 use jsv::{Value, json};
 use std::sync::LazyLock;
 

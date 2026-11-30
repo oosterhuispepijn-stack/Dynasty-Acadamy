@@ -1095,6 +1095,17 @@ pub mod native {
         );
         c.insert("academy", get(&poaching, "academy").clone());
         extra_income += num(get(&poaching, "compensationIncome"));
+        // The sell-on a raid announces is kept (the original only announced it).
+        let raids = items(get(&poaching, "raids"));
+        if !raids.is_empty() {
+            let mut clauses = items(&cf(&w, "sellOnClauses")).to_vec();
+            for raid in raids {
+                let mut args = spread(raid);
+                args.insert("season", season.clone());
+                clauses.push(transfers::sell_on_clause(&Value::from(args)));
+            }
+            w.insert("sellOnClauses", Value::from(clauses));
+        }
         for alert in items(get(&poaching, "alerts")) {
             r_alerts.push(get(alert, "text").clone());
             let title = if get(alert, "level") == "critical" {
@@ -1927,6 +1938,31 @@ pub mod native {
         c.insert("squad", Value::from(kept));
         let mut academy_kept = Vec::new();
         for p in academy {
+            // A youth contract that has run out: retained for a year at potential 70+,
+            // otherwise released (the original kept such players forever).
+            let mut p = p;
+            if nn(path(&p, &["contract", "years"]), 1.0) <= 0.0 && num(get(&p, "age")) <= 21.0 {
+                let name = to_str(get(&p, "name"));
+                let potential = num(get(&p, "potential"));
+                if potential >= engine::constants::rules::ACADEMY_RETAIN_POTENTIAL {
+                    let mut contract = spread(get(&p, "contract"));
+                    contract.insert(
+                        "years",
+                        number(engine::constants::rules::ACADEMY_RETAIN_YEARS),
+                    );
+                    jsv::set(&mut p, "contract", Value::from(contract));
+                    events_out.push(Value::from(format!(
+                        "{name} retained on a 1-year academy deal (potential {}).",
+                        jsv::number_to_string(potential)
+                    )));
+                } else {
+                    events_out.push(Value::from(format!(
+                        "{name} released by the academy (contract expired, potential {}).",
+                        jsv::number_to_string(potential)
+                    )));
+                    continue;
+                }
+            }
             if num(get(&p, "age")) <= 21.0 {
                 academy_kept.push(p);
             } else {

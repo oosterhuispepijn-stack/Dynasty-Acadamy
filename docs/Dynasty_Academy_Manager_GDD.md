@@ -503,3 +503,25 @@ After 100 seasons, the game presents the manager with a final **Legacy Score** �
 *⚽ Dynasty Academy Manager | Game Design Document v1.0 ⚽*
 
 *Internal Development Document | Not for Distribution*
+
+---
+
+## Appendix: Implemented rules (Rust app)
+
+What the Rust game actually does where it differs from, or makes concrete, the design above.
+Tunable numbers live in `rust/constants-rs/src/port/rules.rs`. Updated per Priority 1 phase.
+
+### Calendar and randomness (Phase A)
+- A season is 34 league weeks; day 1 of a week is Monday (season start: Monday 31 August 2026).
+- Every save runs on one seeded random generator; the seed is stored with the save.
+
+### Transfers: sell-on clauses (Phase B)
+- Accepting an incoming offer that carries a sell-on stores the clause (once).
+- An academy raid (poaching) keeps the announced 15% sell-on as a stored clause.
+
+### Contracts (Phase B)
+- A new save's contracts are spread over 1-4 years (under-18s at most 3), so they do not all
+  expire together.
+- Temporary academy rule until the youth contract ladder: an academy contract that runs out is
+  renewed for one year if the player's potential is 70+, otherwise he is released; the season
+  review lists both.

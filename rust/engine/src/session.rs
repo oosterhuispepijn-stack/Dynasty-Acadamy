@@ -110,7 +110,26 @@ pub fn starting_squads(dna_type: &str) -> (Value, Value, f64) {
     .map(Value::from)
     .unwrap_or_else(|_| json!([]));
     id += items(&academy).len() as f64;
-    (Value::from(squad), academy, id)
+    // Contracts are staggered so they do not all expire together (the original gave everyone
+    // 3 years): 1-4 years, at most 3 for an under-18.
+    let stagger = |list: Vec<Value>| -> Vec<Value> {
+        list.into_iter()
+            .map(|p| {
+                let (min, max) = crate::constants::rules::STARTING_CONTRACT_YEARS;
+                let cap = if num(get(&p, "age")) < 18.0 {
+                    crate::constants::rules::MAX_CONTRACT_YEARS_UNDER_18
+                } else {
+                    max
+                };
+                let years = crate::rng::native::rand_int(min, cap.min(max));
+                let contract = merged(get(&p, "contract"), json!({ "years": number(years) }));
+                merged(&p, json!({ "contract": contract }))
+            })
+            .collect()
+    };
+    let squad = stagger(squad);
+    let academy = stagger(items(&academy).to_vec());
+    (Value::from(squad), Value::from(academy), id)
 }
 
 /// A short calendar date for messages: "Sat 5 Sep".
@@ -801,9 +820,21 @@ impl Session {
                 return String::new();
             }
             let amount = num(get(&offer, "amount"));
+            let player = find_by_id(get(&self.club, "squad"), &player_id).cloned();
             self.add_balance(amount);
             self.drop_from_squad(&player_id);
             let sell_on = get(&offer, "sellOn");
+            // The clause the offer promised (the original never stored it). The offer is removed
+            // below, so it is stored exactly once.
+            if num(sell_on) > 0.0 {
+                let clause = crate::transfers::native::sell_on_clause(&json!({
+                    "player": player.unwrap_or(Value::Null), "buyer": get(&offer, "from"),
+                    "sellOnPct": number(num(sell_on)), "fee": number(amount), "season": number(self.season)
+                }));
+                let mut list = items(get(&self.world, "sellOnClauses")).to_vec();
+                list.push(clause);
+                jsv::set(&mut self.world, "sellOnClauses", Value::from(list));
+            }
             let clause = if truthy(sell_on) {
                 format!(" with a {}% sell-on clause", to_str(sell_on))
             } else {

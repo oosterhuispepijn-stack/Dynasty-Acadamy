@@ -25,7 +25,7 @@ in new engine modules, not in the recorded unit ports where avoidable. Simulatio
 
 - [x] 1. Resume and safety (branch, PROGRESS.md, ADR superseding parity)
 - [x] A. Safety net (session extraction, native tests, headless sim, BASELINE.md)
-- [ ] B. Existing bugs
+- [x] B. Existing bugs
 - [ ] C. Competition calendar
 - [ ] D. Youth contract ladder
 - [ ] E. Squad registration and homegrown rules
@@ -57,14 +57,19 @@ in new engine modules, not in the recorded unit ports where avoidable. Simulatio
 
 ## Next
 
-- Phase B: B1 (offer sell-on stored), B2 (poaching sell-on stored), B3 (academy 0-year contracts), B4 (staggered starting contracts).
-- Checks after Phase A: engine 75 + 10 tests, clippy clean (engine all targets, ui wasm), release build ok, e2e 9/9.
+- Phase C (competition calendar). Plan: engine/src/calendar.rs builds the player's fixture list
+  (league Sat/Sun from the schedule, cups Wed with Thu/Fri fallback, continental Tue as real
+  playable fixtures stored on the campaign), resolves rest days, gives the due fixture; Session
+  plays due fixtures before advancing; daily fitness recovery replaces the weekly one; fatigue
+  raises injury risk; auto line-ups rest tired players. Constants already in rules.rs.
 
 ## Decisions made without the user
 
 - The game loop moved from the UI into `engine::session` (needed for headless tests/sim).
 - Seeding: a new save's seed is the clock (ms mod 2^32), stored as `world.rngSeed`; a load seeds
   `rngSeed ^ (position * 0x9E3779B9)` with position = season*1000 + week*10 + day.
+- B3 uses the player's  field (not ), as the prompt says.
+- B4 applies to the player's club at new saves only (AI contracts are not managed).
 - Messages from the session use the engine's `$1,234` money format and a short "Sat 5 Sep" date
   instead of the JS `Date` string.
 
