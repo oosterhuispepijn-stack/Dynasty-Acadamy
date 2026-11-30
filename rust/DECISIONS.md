@@ -359,3 +359,18 @@ cup ties in gold #e3b341; blue for the future and the target (potential bars, th
 leader's line); weekly cash as a green ramp for income and a red ramp for expenses. Also fixed
 here: a loss is written "-$2,585", not the original's "$-2,585".
 Consequences: e2e 9/9; clippy clean.
+
+## ADR-031: Rust is the source of truth; JavaScript parity ends
+Status: accepted (2026-11-30). Supersedes ADR-005, ADR-006 and the "React stays the reference"
+part of ADR-012.
+Context: The user confirmed that the Rust app is now the game and asked for new rules (Priority 1:
+calendar, youth contracts, registration, academy realism, board, compensation, financial rules)
+that the React app does not have.
+Decision: Game behaviour is defined by the Rust engine. Units may change; their recorded JS
+comparisons (`rust-anything gate`) stop being the proof for changed units and native Rust tests
+(`cargo test` in rust/engine) replace them. Saves written by either app still load in Rust (every
+new field gets a migration default and an old-save test); saves the Rust app writes need not load
+in React. `src/` (the React app) is not changed. The game loop moves out of the UI into
+`engine::session` so it can be tested and simulated headless.
+Consequences: `docs/` and the GDD describe the Rust rules ("Implemented rules" notes). The
+recorded-comparison workflow in HANDOFF.md applies only to units that still match JS.
