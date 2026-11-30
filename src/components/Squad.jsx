@@ -1,16 +1,20 @@
 import React from 'react';
+import { displayPositionForAge } from '../logic/player';
+import { getRatingBadgeClass } from '../logic/playerDisplay';
+import Face from './Face';
 
-const Squad = ({ squad, onPlayerClick }) => {
+const Squad = ({ squad, onPlayerClick, compareIds, onToggleCompare }) => {
     return (
         <div>
             <h2>First Team Squad</h2>
             <table>
                 <thead>
                     <tr>
+                        <th></th>
                         <th>Player</th>
                         <th>Pos</th>
                         <th>Age</th>
-                        <th>Skill</th>
+                        <th>Rating</th>
                         <th>Potential</th>
                         <th>Status</th>
                     </tr>
@@ -18,14 +22,25 @@ const Squad = ({ squad, onPlayerClick }) => {
                 <tbody>
                     {squad.map(p => (
                         <tr key={p.id} onClick={() => onPlayerClick(p)}>
-                            <td>
-                                <div style={{ fontWeight: 700 }}>{p.name}</div>
+                            <td onClick={e => e.stopPropagation()}>
+                                <input
+                                    type="checkbox"
+                                    title="Add to comparison"
+                                    checked={compareIds?.includes(p.id) ?? false}
+                                    onChange={() => onToggleCompare(p.id)}
+                                />
                             </td>
-                            <td><span className="stat-badge">{p.position}</span></td>
+                            <td>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                    <Face seed={`${p.id}-${p.name}`} age={p.age} size={30} title={p.name} />
+                                    <span style={{ fontWeight: 700 }}>{p.name}</span>
+                                </div>
+                            </td>
+                            <td><span className="stat-badge">{displayPositionForAge(p.position, p.age)}</span></td>
                             <td>{p.age}</td>
                             <td>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                                    <span style={{ minWidth: '24px', fontWeight: 800 }}>{p.skill}</span>
+                                    <span className={`rating-badge ${getRatingBadgeClass(p.skill)}`}>{p.skill}</span>
                                     <div className="progress-bar" style={{ flexGrow: 1, height: '6px' }}>
                                         <div className="progress-fill" style={{ width: `${p.skill}%` }}></div>
                                     </div>
@@ -39,7 +54,13 @@ const Squad = ({ squad, onPlayerClick }) => {
                                     </div>
                                 </div>
                             </td>
-                            <td><span style={{ fontSize: '0.75rem', color: 'var(--success-color)', fontWeight: 700 }}>MATCH READY</span></td>
+                            <td>
+                                {p.injury && p.injury.weeksOut > 0
+                                    ? <span className="status-pill status-warn">{p.injury.type} ({p.injury.weeksOut}w)</span>
+                                    : p.suspension > 0
+                                        ? <span className="status-pill status-down">Suspended ({p.suspension}w)</span>
+                                        : <span className="status-pill status-up">Match Ready</span>}
+                            </td>
                         </tr>
                     ))}
                 </tbody>

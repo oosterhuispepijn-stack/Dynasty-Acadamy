@@ -1,0 +1,12 @@
+target/
+*.node
+pkg/
+.rust-anything/
+*.so
+*.pyd
+__pycache__/
+# 52 MB of recordings, regenerated deterministically (ADR-017):
+#   node --import ./bench/ext-hook.mjs rust/shims/capture-match.mjs rust/matchengine-rs/inputs/all.jsonl
+#   rust-anything record rust/matchengine-rs --count 0 --inputs rust/matchengine-rs/inputs/all.jsonl --pin-clock --float-tolerance 1e-9
+cases.jsonl
+inputs/all.jsonl

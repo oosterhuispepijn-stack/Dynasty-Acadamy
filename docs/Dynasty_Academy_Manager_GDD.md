@@ -4,6 +4,8 @@
 
 > **CONFIDENTIAL | INTERNAL DEVELOPMENT DOCUMENT**
 
+> **⚠️ Design vs. Implementation.** This GDD is the long-term *design vision* and intentionally aims higher than the shipped MVP. Where the two differ, the code is the source of truth. Key reconciliations: senior leagues ship as **18 teams / 34 weeks** (not 20/38); the National Cup is **32** teams and the League Cup **16** (not 80/40); attributes are stored on a **1–99** internal scale and displayed 1–20; and the "no sacking" rule has one exception in **Legend Mode**. For a full per-feature status audit (Implemented / Partially Implemented / Missing / Deliberately Simplified) with links to source files and tests, see [`Implementation_Status.md`](./Implementation_Status.md).
+
 ---
 
 ## Table of Contents
@@ -76,10 +78,10 @@
 
 | Mode | Tier | Scope | Target Audience |
 |------|------|-------|-----------------|
-| 🧢 **Coach Mode** | Entry level | Tactics, squad, matchday management only. | New players, casual fans |
-| 👔 **Manager Mode** | Standard | Coach Mode + academy, scouting, contracts, staff. | Core audience |
-| 👑 **Dynasty Mode** | Full experience | Manager Mode + finances, stadium, sponsors, club DNA, infrastructure. | Veterans |
-| 🏗️ **Founder Mode** | Hardcore challenge | Build your own club from League Two with a 2,500-seat stadium and no history. | Hardcore players |
+| 🧢 **Coach Mode** | Entry level | Squad, tactics, training, league, matchday, analytics, inbox, and settings. | New players, casual fans |
+| 👔 **Manager Mode** | Standard | Coach Mode + academy, youth competitions, recruitment, scouting, transfers, contracts, and staff. | Core audience |
+| 👑 **Dynasty Mode** | Full experience | Manager Mode + finances, facilities, sponsors, club DNA, senior competitions, and legacy. | Veterans |
+| 🏗️ **Founder Mode** | Hardcore challenge | Full Dynasty scope while building from League Two with a 2,500-seat stadium, no budget, and no history. | Hardcore players |
 
 ### Founder Mode — Long-term Goal
 
@@ -107,27 +109,33 @@ The game is structured around a **7-day weekly cycle**. Each day has a distinct 
 
 ### Professional Leagues
 
-| League | Teams | Level |
-|--------|-------|-------|
-| **Premier Division** | 20 | First Division |
-| **Championship** | 20 | Second Division |
-| **League One** | 20 | Third Division |
-| **League Two** | 20 | Fourth Division |
+> **Implemented as 18 teams / 34 weeks.** Each division runs **18 clubs** (17 AI + the player's club), producing a **34-round** double round-robin that fits the 34-week senior calendar (`createPyramid`/`teamsForTier` in `src/logic/league.js`, schedule generation in `src/App.jsx`). The 20-team/38-week figures below are the original design target; prefer 18/34. Promotion & relegation are **3 up / 3 down** (`processPromotionRelegation`).
+
+| League | Teams (design → shipped) | Level |
+|--------|--------------------------|-------|
+| **Premier Division** | 20 → **18** | First Division |
+| **Championship** | 20 → **18** | Second Division |
+| **League One** | 20 → **18** | Third Division |
+| **League Two** | 20 → **18** | Fourth Division |
 
 ### International Competitions
 
-| Competition | Teams | Format |
-|-------------|-------|--------|
-| **Champions League** | 32 | Group + Knockout |
-| **Europa League** | 32 | Group + Knockout |
-| **Conference League** | 32 | Group + Knockout |
+> **Deliberately Simplified.** Continental football is modelled as an abstracted group stage + knockout for the player's club only (`createContinentalCampaign`/`simulateContinentalWeek` in `src/logic/league.js`), not a full 32-team field.
+
+| Competition | Format |
+|-------------|--------|
+| **Champions League** | Group + Knockout (abstracted) |
+| **Europa League** | Group + Knockout (abstracted) |
+| **Conference League** | Group + Knockout (abstracted) |
 
 ### Domestic Cup Competitions
 
-| Cup | Teams | Qualifier |
-|-----|-------|-----------|
-| **National Cup** | 80 | All professional clubs |
-| **League Cup** | 40 | Top two divisions |
+> **Implemented cup fields:** National Cup **32**, League Cup **16** (`createCup` in `src/logic/league.js`, `CUPS` in `src/logic/constants.js`). The 80/40 figures were the design target; prefer 32/16. The Super Cup is a one-off Final between the league champion and a domestic cup winner (`createSuperCup`), created at season rollover.
+
+| Cup | Teams (design → shipped) | Qualifier |
+|-----|--------------------------|-----------|
+| **National Cup** | 80 → **32** | Knockout bracket |
+| **League Cup** | 40 → **16** | Knockout bracket |
 | **Super Cup** | 2 | League Champion vs Cup Winner |
 
 ---
@@ -145,6 +153,8 @@ Each age group operates its own national league system with four regional divisi
 | **U21 / Reserve** | National League | — | 60 | Bridge to first team |
 | **Youth Champions League** | European Competition | — | 32 | Elite clubs only |
 | **Elite Academy Cup** | Prestige Cup | — | 32 | Top 32 academies |
+
+> **Implementation note (regional format).** The table above is the long-term design vision. The shipped game abstracts each age group's national pyramid down to the **single regional division the player's academy actually competes in** — a practical `REGION_DIVISION_SIZE` (12) club division that plays a full home-and-away season (22 rounds) inside the existing **34-week senior calendar**. A literal 80-team division would need 158 rounds and could never finish in a season, so it is deliberately not modelled. Age banding follows the canonical `AGE_GROUPS` constant (U13 13–14, U15 15–16, U17 17–18, U19 19–20, U21 21), which is the single source of truth for grouping, eligibility, contracts, loans, promotion, and UI labels.
 
 ---
 
@@ -180,7 +190,9 @@ The academy is structured across four age groups, each with progressively deeper
 
 ## 9. Player Attributes
 
-Player attributes are grouped into three categories. All attributes are rated **1–20**.
+Player attributes are grouped into three categories.
+
+> **Scale (implemented):** attributes are stored on a **1–99** internal scale (`clampRating` in `src/logic/player.js`) and **displayed on a 1–20 scale** via `toTwentyScale()` (`src/logic/constants.js`). The design tables in this GDD quote the 1–20 display scale. See [`FM26_Attributes_Reference.md`](./FM26_Attributes_Reference.md) for the full attribute set and mapping.
 
 | Technical (1–20) | Physical (1–20) | Mental (1–20) |
 |-----------------|-----------------|---------------|
@@ -345,7 +357,7 @@ Academy Prestige is a **0–100 score** reflecting the club's global reputation 
 - **4-2-3-1** — Balanced structure with creative freedom
 - **4-4-2** — Classic defensive solidity and directness
 - **3-5-2** — Wing-back dominance, compact midfield
-- **Custom formations** — unlock at Manager Level 5+
+- **Tactical instruction sliders** — customise the behaviour of every supported formation
 
 ### Playing Styles
 
@@ -370,26 +382,29 @@ Academy Prestige is a **0–100 score** reflecting the club's global reputation 
 
 ## 20. Match Engine
 
-Matches are visualised through a **2D live match view** with full interactive management capability.
+Matches are visualised through a **2D live match view** with interactive management — **implemented** in `src/logic/match.js` (minute-by-minute live engine) and `src/components/LiveMatch.jsx` (the watchable pitch). The one-shot `simulate()` is a thin wrapper over the same live engine. Tested in `tests/unit/game.test.js` ("live match engine…" suites).
 
 ### Display Features
 
-- Live position heatmaps per player
-- Real-time momentum indicator and swing events
-- Possession zone visualisation
-- Live statistics panel (shots, passes, duels, xG)
-- Highlight-reel replays for key moments
+| Feature | Status |
+|--------|--------|
+| Real-time momentum indicator and swing events | ✅ Implemented (`state.momentum`) |
+| Live statistics panel (shots, on-target, xG, subs) | ✅ Implemented |
+| Moving ball / player dots on a 2D pitch | ✅ Implemented (`LivePitch`) |
+| Live position **heatmaps** per player | ❌ Missing (dots only, no heatmap) |
+| Possession-zone visualisation | ⚠️ Partial (possession stat only, no zone map) |
+| Highlight-reel replays | ⚠️ Partial (a text Highlights/Full-report event feed, no video replay) |
 
 ### In-Match Manager Controls
 
-| Action | Description |
-|--------|-------------|
-| **Change Formation** | Switch shape in-game with instant player repositioning |
-| **Adjust Roles** | Reassign individual player roles without substitution |
-| **Pressing Instructions** | Increase or reduce press intensity per zone |
-| **Team Talk** | Half-time and in-game motivational interventions affecting morale |
-| **Time-Wasting** | Tactical foul and game management instructions |
-| **All-Out Attack** | Emergency late-game instruction overriding defensive shape |
+| Action | Status |
+|--------|--------|
+| **Change Formation** | ✅ Implemented — `setLiveFormation` remaps on-pitch players by best fit, no duplicates |
+| **Substitutions (up to 5)** | ✅ Implemented — `substituteLive`, with forced injury subs and opponent-AI subs (`aiManage`) |
+| **Tactical sliders** (tempo, pressing, defensive line, team width, pass risk) + **playing style** | ✅ Implemented — `setLiveTactic`; also quick presets (`applyPresetLive`) |
+| **Team Talk** | ✅ Implemented — **half-time** talk with personality-dependent reactions (`applyHalfTimeTalk`) |
+| **Adjust Roles** (advanced-forward/poacher/etc. without subbing) | ❌ Missing — only raw `position`, no role system |
+| **Time-Wasting / tactical fouls** | ❌ Missing |
 
 ---
 
@@ -434,7 +449,9 @@ Agents act as intermediaries between clubs and players. They introduce complexit
 
 ## 24. Career & Reputation System
 
-The player **cannot be sacked**. Instead, the game tracks **Manager Reputation (0–100)** as the primary measure of long-term success.
+The player **cannot be sacked** on the standard difficulties. Instead, the game tracks **Manager Reputation (0–100)** as the primary measure of long-term success.
+
+> **Exception (implemented):** **Legend Mode** is the one difficulty that *can* end a career — if board confidence collapses to `<= 5`, `processWeeklyTick` (`src/logic/engine.js`) sets `world.gameOver = 'SACKED…'`. This is the deliberate "no second chances" clause of Legend Mode (see §25).
 
 | Reputation Increases | Reputation Decreases |
 |---------------------|---------------------|
@@ -486,3 +503,25 @@ After 100 seasons, the game presents the manager with a final **Legacy Score** �
 *⚽ Dynasty Academy Manager | Game Design Document v1.0 ⚽*
 
 *Internal Development Document | Not for Distribution*
+
+---
+
+## Appendix: Implemented rules (Rust app)
+
+What the Rust game actually does where it differs from, or makes concrete, the design above.
+Tunable numbers live in `rust/constants-rs/src/port/rules.rs`. Updated per Priority 1 phase.
+
+### Calendar and randomness (Phase A)
+- A season is 34 league weeks; day 1 of a week is Monday (season start: Monday 31 August 2026).
+- Every save runs on one seeded random generator; the seed is stored with the save.
+
+### Transfers: sell-on clauses (Phase B)
+- Accepting an incoming offer that carries a sell-on stores the clause (once).
+- An academy raid (poaching) keeps the announced 15% sell-on as a stored clause.
+
+### Contracts (Phase B)
+- A new save's contracts are spread over 1-4 years (under-18s at most 3), so they do not all
+  expire together.
+- Temporary academy rule until the youth contract ladder: an academy contract that runs out is
+  renewed for one year if the player's potential is 70+, otherwise he is released; the season
+  review lists both.

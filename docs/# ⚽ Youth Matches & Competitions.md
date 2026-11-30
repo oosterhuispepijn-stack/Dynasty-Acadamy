@@ -41,7 +41,15 @@ Managers must balance:
 | U15  | 15-16 |
 | U17  | 17-18 |
 | U19  | 19-20 |
-| U21  | 20-21 |
+| U21  | 21    |
+
+> These bands are non-overlapping so every academy age maps to exactly one team.
+> They are defined once, in the `AGE_GROUPS` constant, and reused everywhere
+> (grouping, eligibility, contracts, loans, promotion, and UI labels).
+>
+> **Regional format:** each age group plays a single home-and-away season in the
+> academy's own regional division (a practical 12-club division), not a literal
+> 80-team league, so the youth season completes within the 34-week calendar.
 
 Each team has:
 
@@ -192,17 +200,25 @@ Most prestigious youth competition.
 
 # Match Simulation
 
+The lineup the manager sets for an age group is authoritative: it decides who
+starts, and only players who take the field earn appearances, ratings, goals,
+and match development.
+
 ### Instant Result
 
-Fast simulation.
+Unwatched fixtures auto-resolve when the week advances, from the fielded XI.
 
 ### Highlights
 
-Key moments only.
+Watch a fixture and see key moments only.
 
-### Full Match
+### Full Report
 
-Complete match management.
+Watch a fixture and read the complete event timeline. (Live half-time
+management is provided by the senior LiveMatch system, not the youth previewer.)
+
+A watched result is cached and reused verbatim by weekly processing — it is
+never re-rolled into a second, inconsistent scoreline.
 
 ---
 

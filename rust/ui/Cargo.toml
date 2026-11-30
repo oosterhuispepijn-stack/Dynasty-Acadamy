@@ -1,0 +1,25 @@
+[package]
+name = "dynasty-ui"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+description = "The Dynasty Academy browser app in Rust: Dioxus over the ported engine (ADR-008)"
+
+[dependencies]
+dioxus = { version = "0.7", default-features = false, features = ["web", "launch", "macro", "html", "signals", "hooks"] }
+engine = { path = "../engine" }
+jsv = { path = "../jsv" }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+wasm-bindgen = "0.2"
+web-sys = { version = "0.3", features = ["Window", "Storage", "Document", "Element", "HtmlElement", "Blob", "Url", "HtmlAnchorElement", "FileReader", "File", "FileList", "HtmlInputElement", "console", "Navigator", "Crypto", "BlobPropertyBag", "HtmlSelectElement"] }
+js-sys = "0.3"
+wasm-bindgen-futures = "0.4"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

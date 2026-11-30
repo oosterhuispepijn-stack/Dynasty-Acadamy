@@ -1,0 +1,7 @@
+[
+  {"check": "focus-ring", "target": ":focus:not(:focus-visible)", "reason": "Keyboard focus keeps a 2px lime ring (:focus-visible at App.css:1915); the rule only drops the ring after a mouse click."},
+  {"check": "copy-actions", "target": "div#home-screen > div.home-menu", "reason": "This is the game's start menu, not a marketing hero: Load, Continue and New Save are the three ways into the game."},
+  {"check": "moment-none", "target": "(the page)", "reason": "A game interface (Operate mode), not a marketing page; scroll moments would get in the way of play."},
+  {"check": "container", "target": "page", "reason": "An app shell (sidebar plus content grid), not a sectioned marketing page; there is no .wrap by design."},
+  {"check": "copy-fact", "target": "div#home-screen > div.home-title-container > h1", "reason": "The game's title screen; the genre line 'Football Academy Simulator' sits directly above the title."}
+]

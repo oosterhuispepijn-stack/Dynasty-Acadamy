@@ -2,6 +2,8 @@
 
 This document is a detailed backlog for taking Dynasty Academy Manager beyond the current MVP. Each idea includes the gameplay value, concrete feature behavior, likely implementation scope, and a practical definition of done.
 
+> **Backlog, not a status record.** Some ideas here have since shipped (e.g. the live 2D match with substitutions and half-time talks, persistent AI squads, personality pros/cons, save rename/duplicate/export-import). For the current built-vs-unbuilt picture, see [`Implementation_Status.md`](./Implementation_Status.md) and [`Missing_Features.md`](./Missing_Features.md); this file is retained as the forward-looking wishlist.
+
 Priority guide:
 
 - `[High]` Strong impact on the core academy-management fantasy or major usability.
