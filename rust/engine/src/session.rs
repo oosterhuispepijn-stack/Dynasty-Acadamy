@@ -241,6 +241,7 @@ impl Session {
         };
         session.sync_registration();
         session.generate_schedule(1.0);
+        session.ensure_board();
         session
     }
 
@@ -282,6 +283,7 @@ impl Session {
             crate::youth_contracts::migrate_club(&mut s.club, s.season);
             s.sync_registration();
             s.sync_calendar();
+            s.ensure_board();
             s
         })
     }
@@ -448,6 +450,7 @@ impl Session {
         // The youth ladder's week: approaches, reminders, the deadline (Phase D).
         self.youth_contract_week(week);
         self.registration_week(week);
+        self.board_week(week);
         let mut ladder_events = Vec::new();
         if week >= 34.0 {
             ladder_events = self.youth_contracts_season_end();
@@ -476,6 +479,7 @@ impl Session {
             self.world = next_world.clone();
             self.youth_contracts_new_season();
             self.sync_registration();
+            self.board_new_season();
             next_club = self.club.clone();
             if !ladder_events.is_empty() {
                 let mut events: Vec<Value> = ladder_events.into_iter().map(Value::from).collect();
@@ -791,6 +795,7 @@ impl Session {
             }
             self.club = get(&applied, "club").clone();
             self.world = get(&applied, "world").clone();
+            self.board_cup_result(truthy(get(&applied, "isWinner")));
             let outcome = get(&applied, "outcome");
             let cup_match = get(&applied, "cupMatch");
             let cup_name = path(outcome, &["cup", "name"]).clone();
@@ -1037,6 +1042,9 @@ impl Session {
         if !crate::constants::native::transfer_window_open(self.week) {
             return (false, "The transfer window is closed.".into());
         }
+        if let Some(reason) = self.spending_block("transfer", amount) {
+            return (false, reason);
+        }
         let money = crate::constants::native::format_money;
         let name = to_str(get(&target, "name"));
         let verdict = crate::transfers::native::evaluate_bid(&target, amount);
@@ -1101,6 +1109,9 @@ impl Session {
             return String::new();
         }
         let price = num(get(&offer, "askingPrice"));
+        if accept && let Some(reason) = self.spending_block("transfer", price) {
+            return reason;
+        }
         let mut message = String::new();
         if accept
             && num(get(&self.club, "balance")) >= price

@@ -1609,16 +1609,8 @@ pub mod native {
             inbox.push(inbox_item(week, season, "board", "Sponsor meeting", "Your sponsorship deal is expiring. New offers are on the table in the Finances screen."));
         }
 
-        // 15. Legend Mode sacking.
-        if difficulty::career_can_end(&config) && num(&cf(&w, "boardConfidence")) <= 5.0 {
-            let score = legacy::score(&cf(&w, "legacy"), &cv!());
-            let text = format!(
-                "SACKED. In Legend Mode there are no second chances. Your final legacy score: {}",
-                jsv::number_to_string(score)
-            );
-            w.insert("gameOver", Value::from(text.clone()));
-            inbox.push(inbox_item(week, season, "board", "SACKED", text));
-        }
+        // 15. Dismissal is decided at the board's reviews (Phase G, engine::board): only in
+        // Legend Mode and only after a final warning.
 
         let players: Vec<Value> = items(&cf(&c, "squad"))
             .iter()

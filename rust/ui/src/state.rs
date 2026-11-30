@@ -1231,6 +1231,11 @@ impl Game {
 
     /// `expandStadium()`.
     pub fn expand_stadium(&mut self) {
+        // The board may freeze upgrades when its confidence is low (Phase G).
+        if let Some(reason) = self.session().spending_block("upgrade", 0.0) {
+            self.save_message.set(reason);
+            return;
+        }
         let capacity = num(path(&self.club.read(), &["stadium", "capacity"]));
         let cost = engine::economy::native::expansion_cost(capacity);
         let seats = engine::economy::native::expansion_seats(capacity);
@@ -1254,6 +1259,11 @@ impl Game {
 
     /// `upgradeAcademy()`.
     pub fn upgrade_academy(&mut self) {
+        // The board may freeze upgrades when its confidence is low (Phase G).
+        if let Some(reason) = self.session().spending_block("upgrade", 0.0) {
+            self.save_message.set(reason);
+            return;
+        }
         let level = num(get(&self.club.read(), "academyLevel"));
         let next = items(&ACADEMY_LEVELS).get(level as usize).cloned();
         let Some(next) = next.filter(|_| level >= 0.0 && level.fract() == 0.0) else {
@@ -1403,6 +1413,11 @@ impl Game {
 
     /// `upgradeFacility(key)`.
     pub fn upgrade_facility(&mut self, key: &str) {
+        // The board may freeze upgrades when its confidence is low (Phase G).
+        if let Some(reason) = self.session().spending_block("upgrade", 0.0) {
+            self.save_message.set(reason);
+            return;
+        }
         let club = self.club.read().clone();
         let level = num(path(&club, &["facilities", key]));
         let multiplier = if truthy(path(&club, &["hardcoreRules", "expensiveFacilityUpgrades"])) {

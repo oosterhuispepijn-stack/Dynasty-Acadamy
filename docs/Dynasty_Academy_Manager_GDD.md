@@ -591,3 +591,19 @@ Tunable numbers live in `rust/constants-rs/src/port/rules.rs`. Updated per Prior
   do not guarantee anything, and a golden generation spans at least two age groups.
 - Every season academy players aged 15-20 may stall (10% for a dynamic potential of 80+, -4 to -10)
   or break through (6% below 75, +5 to +12). Existing players' potential is never rewritten.
+
+### Board objectives (Phase G)
+- Each season the board sets six objectives scaled to the club: a league position (two places
+  below where the squad's strength ranks it), a National Cup round (by tier), finances (no more
+  debt than at the start), senior minutes for academy graduates (by academy level), the youth share
+  of senior appearances (by tier) and one infrastructure improvement. One long-term objective runs
+  three seasons: promotion, or European qualification in the top tier.
+- Reviews at the end of weeks 12, 24 and 34 (on track +1 / behind -1 per objective; at the season
+  review met +3 / missed -3; the long-term objective +10 / -12). League and cup results still move
+  confidence match by match.
+- Below 35 the board warns, below 20 it gives a final warning. The Dashboard shows confidence,
+  each objective's state and any warning.
+- "No Sacking" pillar: dismissal is Legend Mode only, at confidence 5 or lower at a review after an
+  earlier final warning (the list of difficulties that may dismiss is a constant). Everywhere,
+  low confidence limits spending until it recovers: below 35 no upgrades and transfer fees at most
+  20% of the balance; below 20 no transfer fees.

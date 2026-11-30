@@ -30,7 +30,7 @@ in new engine modules, not in the recorded unit ports where avoidable. Simulatio
 - [x] D. Youth contract ladder
 - [x] E. Squad registration and homegrown rules
 - [x] F. Academy realism
-- [ ] G. Board objectives
+- [x] G. Board objectives
 - [ ] H. Transfer compensation
 - [ ] I. Financial regulations
 - [ ] Final step
@@ -110,11 +110,18 @@ in new engine modules, not in the recorded unit ports where avoidable. Simulatio
 - Phases C, D, E and F are committed together: their edits share session.rs, state.rs and the tick;
   the release build and e2e were run on the combined tree (C+D e2e 9/9 too).
 
+- Phase G (tests rust/engine/tests/phase_g.rs, 9): engine::board (objectives, objective_state,
+  reviews in board_week, warnings and Legend-only dismissal in board_warnings, board_new_season for
+  the long-term objective, board_cup_result, spending_block(kind, amount)). The tick's any-time
+  Legend sacking is removed. Session hooks: board_week after the tick, board_new_season after the
+  rollover, ensure_board on new save/load; bids and agent signings check spending_block; UI
+  upgrades check it (message in the top bar). UI: Board card on the Dashboard.
+
 ## Next
 
-- Phase G (board objectives) in this session. Phases H and I are being done in parallel by session
-  dynasty-acadamy-56 on branch priority-1-hi (worktree) at the user's request; it hands back a
-  summary and the branch for merging here. Final step stays here.
+- Phase H, then I, in this session. (Session dynasty-acadamy-56 offered, at the user's request,
+  to do H and I on a branch priority-1-hi, but it was no longer listed when C-F were committed, so
+  it never got its starting commit acfe439. If it reappears with work, merge it here instead.)
 
 ## Decisions made without the user
 
@@ -139,10 +146,14 @@ in new engine modules, not in the recorded unit ports where avoidable. Simulatio
 - Phase F: neutral point = head-of-youth ability 60, youth campus 3, prestige 50; class multipliers
   golden x2.5, strong x1.4, standard balances to 1. Only the yearly intake follows the targets.
 
+- Phase G: the league target is the strength rank + 2 (capped 1-17); spending limits apply in
+  every difficulty (Legend also dismisses). The existing per-match confidence changes are kept.
+
 ## Known problems
+- Sim after Phase G: the autopilot's weak squads finish low and lose confidence through results;
+  Legend still sacks all 12 seeds, now during season 2 (after a final warning).
 - Academy players arriving outside the intake (self-applications, scouted youth, recruitment
   targets) still use the original rich potential generator.
-- Legend Mode still sacks every simulated seed in season 1 (Phase G).
 
 - Sim after Phase E: larger AI squads relegate the autopilot more (tier-4 seasons 107 -> 193 of
   240), squads average 13-14 and are often short; the economy (Phase I) is the fix.

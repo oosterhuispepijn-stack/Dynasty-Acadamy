@@ -180,3 +180,38 @@ pub const INTAKE_POTENTIAL_FLOOR: f64 = 50.0;
 /// dynamic potential of 80+, and of a breakthrough below 75.
 pub const POTENTIAL_STALL: (f64, f64, f64) = (0.10, 4.0, 10.0);
 pub const POTENTIAL_BREAKTHROUGH: (f64, f64, f64) = (0.06, 5.0, 12.0);
+
+// --- Board objectives (Phase G) ---
+
+/// Board reviews at the end of these weeks (the last one is the season review).
+pub const BOARD_REVIEW_WEEKS: [f64; 3] = [12.0, 24.0, 34.0];
+/// Confidence per objective at a mid-season review: on track, behind.
+pub const BOARD_MID_ON_TRACK: f64 = 1.0;
+pub const BOARD_MID_BEHIND: f64 = -1.0;
+/// Confidence per objective at the season review: met, missed.
+pub const BOARD_FINAL_MET: f64 = 3.0;
+pub const BOARD_FINAL_MISSED: f64 = -3.0;
+/// The multi-year objective at its deadline: met, missed; and its length in seasons.
+pub const BOARD_MULTI_MET: f64 = 10.0;
+pub const BOARD_MULTI_MISSED: f64 = -12.0;
+pub const BOARD_MULTI_SEASONS: f64 = 3.0;
+/// A cup tie won or lost moves confidence like a league result.
+pub const BOARD_CUP_WIN: f64 = 1.0;
+pub const BOARD_CUP_LOSS: f64 = -1.0;
+/// Below these the board warns, then gives a final warning.
+pub const BOARD_WARNING: f64 = 35.0;
+pub const BOARD_FINAL_WARNING: f64 = 20.0;
+/// Dismissal: confidence at or below this, after a final warning, in the difficulties listed.
+/// (The "No Sacking" pillar: only Legend Mode may end a career.)
+pub const BOARD_DISMISSAL_CONFIDENCE: f64 = 5.0;
+pub const BOARD_DISMISSAL_DIFFICULTIES: [&str; 1] = ["legend"];
+/// Spending limits on low confidence (outside Legend's dismissal): below the warning line a
+/// transfer may cost at most this share of the balance and no upgrades are approved; below the
+/// final-warning line no transfer fees at all.
+pub const BOARD_RESTRICTED_FEE_SHARE: f64 = 0.2;
+/// Season objective shape: academy debuts wanted by academy level 1-5, and the youth share of
+/// senior appearances (players 21 or younger) wanted by tier 1-4.
+pub const BOARD_DEBUTS_BY_LEVEL: [f64; 5] = [1.0, 1.0, 2.0, 2.0, 3.0];
+pub const BOARD_YOUTH_SHARE_BY_TIER: [f64; 4] = [0.08, 0.12, 0.15, 0.18];
+/// Cup target round index (0 = first round) for the National Cup by tier 1-4.
+pub const BOARD_CUP_ROUND_BY_TIER: [f64; 4] = [3.0, 2.0, 1.0, 1.0];

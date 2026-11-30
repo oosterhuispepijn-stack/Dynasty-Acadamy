@@ -83,3 +83,6 @@ pub mod registration;
 
 /// Academy intake potential and uncertainty (Priority 1, Phase F).
 pub mod intake;
+
+/// Board objectives, reviews, warnings and spending limits (Priority 1, Phase G).
+pub mod board;
