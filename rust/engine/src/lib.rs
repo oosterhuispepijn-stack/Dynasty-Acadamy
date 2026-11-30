@@ -86,3 +86,6 @@ pub mod intake;
 
 /// Board objectives, reviews, warnings and spending limits (Priority 1, Phase G).
 pub mod board;
+
+/// Transfer compensation and clauses (Priority 1, Phase H).
+pub mod compensation;

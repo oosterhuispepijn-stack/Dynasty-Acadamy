@@ -328,6 +328,7 @@ impl Session {
         let mut former = items(get(&self.world, "formerPlayers")).to_vec();
         let mut prestige = nn(get(&self.club, "prestige"), 0.0);
         let mut kept = Vec::new();
+        let mut walkouts: Vec<Value> = Vec::new();
         for p in items(get(&self.club, "academy")) {
             if truthy(get(p, "releaseAtSeasonEnd")) {
                 let potential = num(get(p, "potential"));
@@ -345,6 +346,9 @@ impl Session {
                 } else {
                     String::new()
                 };
+                if reason == "rejected" {
+                    walkouts.push(p.clone());
+                }
                 events.push(if reason == "rejected" {
                     format!(
                         "{} left the academy after turning down a new deal{cost_text}.",
@@ -362,6 +366,12 @@ impl Session {
             kept.push(p.clone());
         }
         jsv::set(&mut self.club, "academy", Value::from(kept));
+        // A player who walked out signs elsewhere: training compensation (Phase H).
+        for p in walkouts {
+            if let Some(line) = self.walkout_compensation(&p) {
+                events.push(line);
+            }
+        }
         jsv::set(
             &mut self.club,
             "prestige",

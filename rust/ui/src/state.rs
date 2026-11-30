@@ -695,6 +695,14 @@ impl Game {
         out.unwrap_or_else(|e| e)
     }
 
+    /// Uses a buy-back clause (Phase H); the message.
+    pub fn activate_buy_back(&mut self, id: &Value) -> String {
+        let mut s = self.session();
+        let m = s.activate_buy_back(id);
+        self.commit(s);
+        m
+    }
+
     /// Retain or release an academy player whose deal ends (Phase D); the outcome message.
     pub fn decide_youth(&mut self, id: &Value, retain: bool) -> String {
         let mut s = self.session();

@@ -13,6 +13,54 @@ use crate::state::Game;
 const SELECTED: &str =
     "background: var(--accent-color); color: var(--plate-ink); font-weight: 600;";
 
+/// Transfer clauses (Phase H): appearance payments, add-ons and buy-backs from departures, and
+/// the illegal-approach log.
+#[component]
+fn ClausesCard() -> Element {
+    let mut g = use_context::<Game>();
+    let mut message = use_signal(String::new);
+    let world = g.world.read().clone();
+    let list = items(get(&world, "transferClauses")).to_vec();
+    let log = items(get(&world, "disciplinary")).to_vec();
+    if list.is_empty() && log.is_empty() {
+        return rsx! {};
+    }
+    rsx! {
+        div { class: "card", style: "margin-bottom: 32px;",
+            h3 { style: "margin-bottom: 8px;", "Clauses and compensation" }
+            p { style: "color: var(--text-secondary); font-size: 0.75rem; margin: 0 0 10px;", "Appearance payments and add-ons are checked at each season's end and paid once. A buy-back can be used in a transfer window." }
+            if !message.read().is_empty() { p { style: "font-size: 0.82rem;", "{message}" } }
+            for c in list.into_iter() {
+                {
+                    let id = get(&c, "id").clone();
+                    let kind = to_str(get(&c, "type"));
+                    let paid = items(get(&c, "paid")).len();
+                    let total = items(get(&c, "milestones")).len();
+                    let detail = match kind.as_str() {
+                        "buyBack" => format!("Buy back for {} until season {}", js::money(num(get(&c, "price"))), to_str(get(&c, "expiresSeason"))),
+                        "addon" => format!("Add-on: {} at {} apps ({} so far)", js::money(num(path(&c, &["milestones", "0", "amount"]))), to_str(path(&c, &["milestones", "0", "apps"])), to_str(get(&c, "apps"))),
+                        _ => format!("Appearance payments: {paid} of {total} paid ({} apps so far)", to_str(get(&c, "apps"))),
+                    };
+                    rsx! {
+                        div { key: "{to_str(&id)}", class: "control-row",
+                            span { strong { "{to_str(get(&c, \"playerName\"))}" } " at {to_str(get(&c, \"club\"))} " small { style: "color: var(--text-secondary);", "{detail}" } }
+                            if kind == "buyBack" {
+                                button { class: "table-action", onclick: move |_| { let m = g.activate_buy_back(&id); message.set(m); }, "Buy back" }
+                            }
+                        }
+                    }
+                }
+            }
+            for (i, e) in log.iter().enumerate() {
+                div { key: "log-{i}", class: "control-row",
+                    span { "Illegal approach: {to_str(get(e, \"offender\"))} for {to_str(get(e, \"player\"))} " small { style: "color: var(--text-secondary);", "(season {to_str(get(e, \"season\"))})" } }
+                    span { style: "font-size: 0.8rem; color: var(--text-secondary);", "fined {js::money(num(get(e, \"fine\")))}, you received {js::money(num(get(e, \"compensation\")))}" }
+                }
+            }
+        }
+    }
+}
+
 #[component]
 pub fn Transfers() -> Element {
     let mut g = use_context::<Game>();
@@ -166,6 +214,7 @@ pub fn Transfers() -> Element {
                     }
                 }
             }
+            ClausesCard {}
             h3 { style: "margin-bottom: 12px;", "Loans (17+ academy players)" }
             div { class: "card",
                 for p in on_loan.iter().cloned() {

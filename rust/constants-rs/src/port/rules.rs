@@ -215,3 +215,28 @@ pub const BOARD_DEBUTS_BY_LEVEL: [f64; 5] = [1.0, 1.0, 2.0, 2.0, 3.0];
 pub const BOARD_YOUTH_SHARE_BY_TIER: [f64; 4] = [0.08, 0.12, 0.15, 0.18];
 /// Cup target round index (0 = first round) for the National Cup by tier 1-4.
 pub const BOARD_CUP_ROUND_BY_TIER: [f64; 4] = [3.0, 2.0, 1.0, 1.0];
+
+// --- Transfer compensation (Phase H) ---
+
+/// Training compensation per season trained (aged 15-21, at least one), by academy level 1-5.
+pub const TRAINING_COMP_PER_SEASON: [f64; 5] = [10_000.0, 20_000.0, 40_000.0, 70_000.0, 100_000.0];
+/// Payments when a departed graduate reaches these senior appearances at his new club.
+pub const APPEARANCE_MILESTONES: [(f64, f64); 3] =
+    [(10.0, 25_000.0), (25.0, 50_000.0), (50.0, 100_000.0)];
+/// Appearance clauses lapse this many seasons after the sale.
+pub const APPEARANCE_CLAUSE_SEASONS: f64 = 8.0;
+/// Buy-back: the club may re-sign a graduate it sold for this multiple of the fee, for this many
+/// seasons.
+pub const BUY_BACK_MULTIPLIER: f64 = 2.0;
+pub const BUY_BACK_SEASONS: f64 = 3.0;
+/// Performance add-on in every sale: this share of the fee when the player reaches this many
+/// senior appearances for the buyer.
+pub const ADDON_SHARE: f64 = 0.1;
+pub const ADDON_APPEARANCES: f64 = 25.0;
+/// A departed player's appearances per season at his new club: (min, max) for a regular and for
+/// a squad player (regular: skill within 5 of the buying club's strength or better).
+pub const DEPARTED_APPS_REGULAR: (f64, f64) = (20.0, 34.0);
+pub const DEPARTED_APPS_SQUAD: (f64, f64) = (4.0, 16.0);
+/// Illegal approach: the offender's fine, and the part paid to the affected club.
+pub const ILLEGAL_APPROACH_FINE: f64 = 50_000.0;
+pub const ILLEGAL_APPROACH_COMPENSATION: f64 = 25_000.0;

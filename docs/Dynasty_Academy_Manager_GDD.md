@@ -607,3 +607,18 @@ Tunable numbers live in `rust/constants-rs/src/port/rules.rs`. Updated per Prior
   earlier final warning (the list of difficulties that may dismiss is a constant). Everywhere,
   low confidence limits spending until it recovers: below 35 no upgrades and transfer fees at most
   20% of the balance; below 20 no transfer fees.
+
+### Transfer compensation (Phase H)
+- Training compensation: per season trained at the club aged 15-21 (at least one), by academy
+  level 10k / 20k / 40k / 70k / 100k. Paid when a raid takes an academy player (it replaces the
+  training part of the old poaching payment; the development part stays) and when a player walks
+  out after turning down a deal. Each player is compensated for once.
+- Every departed graduate (sold, poached or walked out) brings 25k, 50k and 100k when he reaches
+  10, 25 and 50 senior appearances at his new club; departed players' appearances are simulated
+  each season from their quality against the buying club. These clauses lapse after 8 seasons.
+- Every sale carries a performance add-on (10% of the fee at 25 appearances for the buyer). Selling
+  a graduate also gives a buy-back: re-sign him for twice the fee within 3 seasons, in a window.
+  Sell-on clauses stay as before (at most 30%, paid once on a resale, 4 seasons).
+- Illegal approaches: the offender is fined 50k and the club receives 25k; both are logged.
+- All clauses are kept in the save, listed on the Transfers screen, paid once and removed when
+  paid or expired.

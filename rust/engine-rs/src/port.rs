@@ -1096,6 +1096,19 @@ pub mod native {
             }
             w.insert("sellOnClauses", Value::from(clauses));
         }
+        // Departures and illegal approaches for the session to turn into clauses and log entries
+        // (Phase H).
+        if !raids.is_empty() {
+            let mut pending = items(&cf(&w, "pendingDepartures")).to_vec();
+            pending.extend(raids.iter().cloned());
+            w.insert("pendingDepartures", Value::from(pending));
+        }
+        let illegal = items(get(&poaching, "illegal"));
+        if !illegal.is_empty() {
+            let mut pending = items(&cf(&w, "pendingIllegal")).to_vec();
+            pending.extend(illegal.iter().cloned());
+            w.insert("pendingIllegal", Value::from(pending));
+        }
         for alert in items(get(&poaching, "alerts")) {
             r_alerts.push(get(alert, "text").clone());
             let title = if get(alert, "level") == "critical" {

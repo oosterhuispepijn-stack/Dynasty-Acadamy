@@ -31,7 +31,7 @@ in new engine modules, not in the recorded unit ports where avoidable. Simulatio
 - [x] E. Squad registration and homegrown rules
 - [x] F. Academy realism
 - [x] G. Board objectives
-- [ ] H. Transfer compensation
+- [x] H. Transfer compensation
 - [ ] I. Financial regulations
 - [ ] Final step
 
@@ -117,9 +117,18 @@ in new engine modules, not in the recorded unit ports where avoidable. Simulatio
   rollover, ensure_board on new save/load; bids and agent signings check spending_block; UI
   upgrades check it (message in the top bar). UI: Board card on the Dashboard.
 
+- Phase H (tests rust/engine/tests/phase_h.rs, 9): engine::compensation (training_compensation,
+  poaching_payment, record_departure -> appearance/add-on/buy-back clauses in
+  world.transferClauses, walkout_compensation, process_transfer_clauses at the rollover,
+  activate_buy_back, settle_pending_departures for the tick's raids and illegal approaches into
+  world.disciplinary). Raids in recruitment use the new payment. UI: Clauses card on Transfers.
+  Also fixed: the rollover dropped world changes from the new-season steps when there were no
+  academy events (test new_season_world_changes_survive_a_quiet_rollover; written after the fix,
+  so it was not seen failing first).
+
 ## Next
 
-- Phase H, then I, in this session. (Session dynasty-acadamy-56 offered, at the user's request,
+- Phase I, in this session. (Session dynasty-acadamy-56 offered, at the user's request,
   to do H and I on a branch priority-1-hi, but it was no longer listed when C-F were committed, so
   it never got its starting commit acfe439. If it reappears with work, merge it here instead.)
 
@@ -148,6 +157,11 @@ in new engine modules, not in the recorded unit ports where avoidable. Simulatio
 
 - Phase G: the league target is the strength rank + 2 (capped 1-17); spending limits apply in
   every difficulty (Legend also dismisses). The existing per-match confidence changes are kept.
+
+- Phase H: departed players' appearances are simulated per season (20-34 for a regular, 4-16
+  otherwise); appearance clauses last 8 seasons; the add-on is part of every sale; the buy-back
+  only for graduates. Compensation is paid to the player's club only (AI-to-AI and AI-to-player
+  training compensation are not modelled).
 
 ## Known problems
 - Sim after Phase G: the autopilot's weak squads finish low and lose confidence through results;

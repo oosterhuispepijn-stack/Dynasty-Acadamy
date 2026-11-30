@@ -448,6 +448,7 @@ impl Session {
         self.club = get(&tick, "club").clone();
         self.world = get(&tick, "world").clone();
         // The youth ladder's week: approaches, reminders, the deadline (Phase D).
+        self.settle_pending_departures();
         self.youth_contract_week(week);
         self.registration_week(week);
         self.board_week(week);
@@ -480,7 +481,10 @@ impl Session {
             self.youth_contracts_new_season();
             self.sync_registration();
             self.board_new_season();
+            ladder_events.extend(self.process_transfer_clauses());
+            // Everything the new-season steps changed (they work on self) carries forward.
             next_club = self.club.clone();
+            next_world = self.world.clone();
             if !ladder_events.is_empty() {
                 let mut events: Vec<Value> = ladder_events.into_iter().map(Value::from).collect();
                 events.extend(
@@ -919,6 +923,9 @@ impl Session {
             let player = find_by_id(get(&self.club, "squad"), &player_id).cloned();
             self.add_balance(amount);
             self.drop_from_squad(&player_id);
+            if let Some(p) = &player {
+                self.record_departure(p, get(&offer, "from"), amount, "sale");
+            }
             let sell_on = get(&offer, "sellOn");
             // The clause the offer promised (the original never stored it). The offer is removed
             // below, so it is stored exactly once.
@@ -966,6 +973,7 @@ impl Session {
         let pct = num(get(&valuation, "sellOnPct"));
         self.add_balance(fee);
         self.drop_from_squad(id);
+        self.record_departure(&player, get(&valuation, "buyer"), fee, "sale");
         if pct > 0.0 {
             let clause = crate::transfers::native::sell_on_clause(
                 &json!({ "player": player, "buyer": get(&valuation, "buyer"), "sellOnPct": number(pct), "fee": number(fee), "season": number(self.season) }),
