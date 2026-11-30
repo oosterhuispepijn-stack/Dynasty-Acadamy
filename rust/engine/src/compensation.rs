@@ -29,6 +29,17 @@ pub fn training_compensation(club: &Value, p: &Value) -> f64 {
     TRAINING_COMP_PER_SEASON[(level - 1.0) as usize] * seasons_trained(p)
 }
 
+/// Training compensation the club owes when it signs a young player (age 23 or younger): seasons
+/// he trained aged 15-21 elsewhere (1-7) at the rate of a level-3 academy.
+pub fn signing_compensation(p: &Value) -> f64 {
+    let age = num(get(p, "age"));
+    if age > SIGNING_COMP_MAX_AGE {
+        return 0.0;
+    }
+    let seasons = (age.min(21.0) - 15.0 + 1.0).clamp(1.0, 7.0);
+    TRAINING_COMP_PER_SEASON[(SIGNING_COMP_ACADEMY_LEVEL - 1.0) as usize] * seasons
+}
+
 /// A player developed by the club: from its academy, or trained there aged 15-21.
 pub fn is_graduate(p: &Value) -> bool {
     truthy(get(p, "homegrown"))

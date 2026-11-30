@@ -257,6 +257,10 @@ impl Session {
         session.generate_schedule(1.0);
         session.ensure_board();
         session.ensure_finance(false);
+        session.refresh_free_agents();
+        // A new save is not an existing one: its starting academy follows the intake rates.
+        jsv::set(&mut session.world, "prospectsMigrated", json!(true));
+        session.normalize_prospects();
         session
     }
 
@@ -301,6 +305,7 @@ impl Session {
             s.ensure_board();
             // An existing save gets one grace season under the financial rules.
             s.ensure_finance(true);
+            s.normalize_prospects();
             s
         })
     }
@@ -470,6 +475,7 @@ impl Session {
         self.registration_week(week);
         self.board_week(week);
         self.finance_week();
+        self.refresh_free_agents();
         let mut ladder_events = Vec::new();
         if week >= 34.0 {
             ladder_events = self.youth_contracts_season_end();
@@ -481,6 +487,7 @@ impl Session {
         let mut next_world = self.world.clone();
         let mut id_counter = get(&tick, "playerIdCounter").clone();
         let mut rollover = Value::Null;
+        let tier_before = nn(get(&self.world, "playerTier"), 2.0);
         if week >= 34.0 {
             rollover = crate::game::native::season_end(
                 &next_club,
@@ -500,6 +507,9 @@ impl Session {
             self.youth_contracts_new_season();
             self.sync_registration();
             self.board_new_season();
+            if nn(get(&self.world, "playerTier"), 2.0) > tier_before {
+                ladder_events.push(self.apply_relegation_clause());
+            }
             ladder_events.extend(self.process_transfer_clauses());
             // Everything the new-season steps changed (they work on self) carries forward.
             next_club = self.club.clone();
@@ -546,6 +556,7 @@ impl Session {
         .map(Value::from)
         .unwrap_or_else(|_| json!([]));
         self.sync_calendar();
+        self.normalize_prospects();
         json!({ "tick": tick, "rollover": rollover })
     }
 
@@ -1043,6 +1054,7 @@ impl Session {
         let mut all = items(&self.scout_reports).to_vec();
         all.extend(reports);
         self.scout_reports = Value::from(all);
+        self.normalize_prospects();
     }
 
     /// `addScoutTarget(id)`: a scout report onto the transfer shortlist.
@@ -1063,7 +1075,9 @@ impl Session {
         let Some(target) = find_by_id(&self.transfer_targets, id).cloned() else {
             return (false, String::new());
         };
-        if num(get(&self.club, "balance")) < amount {
+        // A young signing also pays training compensation to his former club.
+        let comp = crate::compensation::signing_compensation(&target);
+        if num(get(&self.club, "balance")) < amount + comp {
             return (false, String::new());
         }
         if !crate::constants::native::transfer_window_open(self.week) {
@@ -1115,8 +1129,8 @@ impl Session {
             &target,
             json!({ "morale": number(morale), "contract": contract }),
         );
-        self.add_balance(-amount);
-        self.record_transfer_fee(id, amount, 3.0);
+        self.add_balance(-amount - comp);
+        self.record_transfer_fee(id, amount + comp, 3.0);
         let mut squad = items(get(&self.club, "squad")).to_vec();
         squad.push(signed);
         jsv::set(&mut self.club, "squad", Value::from(squad));
@@ -1125,7 +1139,16 @@ impl Session {
         self.transfer_targets = without_id(&self.transfer_targets, id);
         (
             true,
-            format!("{name} signs for {} on {}/week", money(amount), money(wage)),
+            if comp > 0.0 {
+                format!(
+                    "{name} signs for {} on {}/week (training compensation {}).",
+                    money(amount),
+                    money(wage),
+                    money(comp)
+                )
+            } else {
+                format!("{name} signs for {} on {}/week", money(amount), money(wage))
+            },
         )
     }
 

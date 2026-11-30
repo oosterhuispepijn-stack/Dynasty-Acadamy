@@ -239,14 +239,41 @@ fn close_season(s: &Session, current: &mut SeasonStats) {
 pub fn autopilot(s: &mut Session) {
     let squad_len = |s: &Session| items(get(&s.club, "squad")).len();
     let weekly_wages = |s: &Session| s.wage_bill();
-    // Offers: sell only for a clear profit and never below 20 seniors.
+    // Money trouble (in debt and losing money each week): sell at a fair price and list the
+    // highest earners, as a careful manager would.
+    let config = crate::difficulty::native::config(&s.world);
+    let week_net = num(get(
+        &crate::economy::native::weekly_finances(
+            &s.club,
+            &s.world,
+            &json!({ "incomeMultiplier": crate::difficulty::native::factor(config, "income") }),
+        ),
+        "net",
+    ));
+    let trouble = num(get(&s.club, "debt")) > 0.0 && week_net < 0.0;
+    if trouble && squad_len(s) > 16 {
+        let mut earners: Vec<Value> = items(get(&s.club, "squad")).to_vec();
+        earners.sort_by(|a, b| {
+            num(path(b, &["contract", "wage"])).total_cmp(&num(path(a, &["contract", "wage"])))
+        });
+        let mut list = items(get(&s.club, "transferList")).to_vec();
+        for p in earners.iter().take(2) {
+            if !list.iter().any(|x| jsv::same(x, get(p, "id"))) {
+                list.push(get(p, "id").clone());
+            }
+        }
+        jsv::set(&mut s.club, "transferList", Value::from(list));
+    }
+    // Offers: sell only for a clear profit and never below 20 seniors (in money trouble: at a
+    // fair price, keeping 16).
     let offers: Vec<Value> = items(get(&s.world, "incomingOffers")).to_vec();
     for offer in offers {
         let player = find_by_id(get(&s.club, "squad"), get(&offer, "playerId")).cloned();
         let accept = match &player {
             Some(p) => {
-                num(get(&offer, "amount")) >= crate::player::native::market_value(p) * 1.3
-                    && squad_len(s) > 20
+                let value = crate::player::native::market_value(p);
+                (num(get(&offer, "amount")) >= value * 1.3 && squad_len(s) > 20)
+                    || (trouble && num(get(&offer, "amount")) >= value * 0.9 && squad_len(s) > 16)
             }
             None => false,
         };
@@ -258,6 +285,18 @@ pub fn autopilot(s: &mut Session) {
         let price = num(path(&s.world, &["agentOffer", "askingPrice"]));
         let accept = window && squad_len(s) < 20 && num(get(&s.club, "balance")) > price * 2.0;
         s.respond_to_agent_offer(accept);
+    }
+    // Tuesdays in a window: a free agent when short, if his wage fits the week (or the squad is
+    // very thin).
+    if window && s.day == 2.0 && squad_len(s) < 18 {
+        let mut pool: Vec<Value> = items(get(&s.world, "freeAgents")).to_vec();
+        pool.sort_by(|a, b| num(get(b, "skill")).total_cmp(&num(get(a, "skill"))));
+        if let Some(p) = pool
+            .into_iter()
+            .find(|p| week_net - num(get(p, "askingWage")) >= 0.0 || squad_len(s) < 15)
+        {
+            let _ = s.sign_free_agent(get(&p, "id"));
+        }
     }
     // Tuesdays in a window: scout, and buy the best affordable senior-age report when short.
     if window && s.day == 2.0 && squad_len(s) < 20 {
@@ -284,6 +323,15 @@ pub fn autopilot(s: &mut Session) {
                 }
                 s.transfer_targets =
                     crate::session::without_id(&s.transfer_targets, get(best, "id"));
+            }
+        }
+    }
+    // In money trouble, release expiring academy players below potential 80 before the
+    // deadline instead of retaining them on professional wages.
+    if trouble && s.day == 5.0 && s.week == 28.0 {
+        for p in s.pending_youth_decisions() {
+            if num(get(&p, "potential")) < 80.0 && num(get(&p, "age")) >= 16.0 {
+                s.decide_youth(get(&p, "id"), false);
             }
         }
     }
@@ -320,7 +368,12 @@ pub fn autopilot(s: &mut Session) {
                 - num(path(&p, &["contract", "wage"]));
             let affordable = num(get(&week, "net")) - raise.max(0.0) >= 0.0 || kept < 16;
             if wanted && affordable && wage_ratio < limit - 0.1 {
-                let demand = crate::finance::market_wage(&p, &s.club, &s.world);
+                let in_admin = jsv::truthy(path(&s.world, &["finance", "administration"]));
+                let demand = if in_admin {
+                    num(path(&p, &["contract", "wage"]))
+                } else {
+                    crate::finance::market_wage(&p, &s.club, &s.world)
+                };
                 let (signed, _) = s.offer_contract(get(&p, "id"), demand.round(), 3.0, false);
                 let signed = signed
                     || s.offer_contract(get(&p, "id"), (demand * 1.15).round(), 3.0, false)

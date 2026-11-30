@@ -599,8 +599,10 @@ Tunable numbers live in `rust/constants-rs/src/port/rules.rs`. Updated per Prior
   of senior appearances (by tier) and one infrastructure improvement. One long-term objective runs
   three seasons: promotion, or European qualification in the top tier.
 - Reviews at the end of weeks 12, 24 and 34 (on track +1 / behind -1 per objective; at the season
-  review met +3 / missed -3; the long-term objective +10 / -12). League and cup results still move
-  confidence match by match.
+  review met +3 / missed -3; the long-term objective +10 / -12). Every league result moves
+  confidence against expectation: a win, draw or loss against a stronger side counts +3 / +1 / -1,
+  against an even side +2 / 0 / -2, against a weaker side +1 / -1 / -3; being 3+ places better than
+  the board's target adds 1, 3+ places worse costs 1. Cup ties count +1 / -1.
 - Below 35 the board warns, below 20 it gives a final warning. The Dashboard shows confidence,
   each objective's state and any warning.
 - "No Sacking" pillar: dismissal is Legend Mode only, at confidence 5 or lower at a review after an
@@ -640,3 +642,22 @@ Tunable numbers live in `rust/constants-rs/src/port/rules.rs`. Updated per Prior
   administration: 9 points deducted, spending frozen, no wage rises, weekly morale pressure, until
   debt is below half a season's revenue. None of this ends a save.
 - Existing saves get one grace season.
+
+### Follow-ups after Priority 1
+- Relegation clauses: when the club goes down a tier, player and staff wages fall by 25%.
+- Facility upkeep (1,500 a week per facility level) scales with the league: x1, x0.8, x0.6, x0.45 for
+  tiers 1-4.
+- Administration is an embargo with one exception: free agents on no more than the squad's
+  median wage, so a club in administration can always field a squad. Renewals at the current wage
+  are allowed; wage rises are not.
+- Free agents: eight unattached players appear when each transfer window opens, a little below
+  the club's league level. They sign for wages only (no fee), for 2 years (1 year from age 30), and
+  need a registration place to play. Listed on the Transfers screen.
+- Young players who arrive outside the yearly intake (scout reports, scouting missions,
+  recruitment targets, self-applications, a new save's starting academy) get their potential from
+  the same difficulty rates as the intake (with the club's scouting modifier, without the academy
+  level or intake class). Players already in a save keep their potential.
+- Signing a player aged 23 or younger pays training compensation to his former club: 40k per
+  season he trained aged 15-21 (a level-3 academy rate). AI clubs do not trade players with each
+  other (their squads refill from their own academies), so there is nothing between them to
+  compensate.

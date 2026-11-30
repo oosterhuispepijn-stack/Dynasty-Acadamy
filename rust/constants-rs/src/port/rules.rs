@@ -271,3 +271,31 @@ pub const ADMINISTRATION_MORALE_DROP: f64 = 2.0;
 /// Founder clubs earn much less under their hardcore income rules, so their players' wage
 /// demands are scaled down by this factor too.
 pub const HARDCORE_WAGE_FACTOR: f64 = 0.7;
+
+// --- Follow-ups after Priority 1 ---
+
+/// Relegation clause: senior and staff wages fall by this share when the club goes down a tier.
+pub const RELEGATION_WAGE_CUT: f64 = 0.25;
+/// Free agents: how many unattached players are on the market each transfer window, their age
+/// range, their quality relative to the club's league (points of strength below it), and the
+/// contract they sign (years by age: under 30, 30 and older).
+pub const FREE_AGENT_COUNT: usize = 8;
+pub const FREE_AGENT_AGE: (f64, f64) = (21.0, 33.0);
+pub const FREE_AGENT_QUALITY_GAP: f64 = 8.0;
+pub const FREE_AGENT_YEARS: (f64, f64) = (2.0, 1.0);
+/// Board confidence per league result, judged against expectation (the opponent's strength
+/// against the club's best XI; within this margin the match is even): [win, draw, loss] against a
+/// stronger, an even and a weaker side.
+pub const BOARD_EVEN_MARGIN: f64 = 2.0;
+pub const BOARD_RESULT_VS_STRONGER: [f64; 3] = [3.0, 1.0, -1.0];
+pub const BOARD_RESULT_VS_EVEN: [f64; 3] = [2.0, 0.0, -2.0];
+pub const BOARD_RESULT_VS_WEAKER: [f64; 3] = [1.0, -1.0, -3.0];
+/// League position against the board's target after each match: this many places better earns
+/// +1, this many worse costs -1.
+pub const BOARD_POSITION_MARGIN: f64 = 3.0;
+/// Signing a player this age or younger pays training compensation to his former club, at the
+/// rate of an academy of this level (the selling club's academy is not modelled).
+pub const SIGNING_COMP_MAX_AGE: f64 = 23.0;
+pub const SIGNING_COMP_ACADEMY_LEVEL: f64 = 3.0;
+/// Facility upkeep (1,500 a week per facility level) scales with the league, tiers 1-4.
+pub const FACILITY_UPKEEP_BY_TIER: [f64; 4] = [1.0, 0.8, 0.6, 0.45];

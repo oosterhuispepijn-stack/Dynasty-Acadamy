@@ -59,7 +59,10 @@ pub mod native {
             + values(get(club, "staff")).fold(0.0, |sum, s| sum + or(get(s, "wage"), 0.0));
 
         let facility_levels = values(get(club, "facilities")).fold(0.0, |a, b| a + num(b));
-        let maintenance = round(capacity * 1.2 + facility_levels * 1500.0);
+        // Facility upkeep is cheaper in lower leagues (follow-up to Phase I).
+        let upkeep = engine::constants::rules::FACILITY_UPKEEP_BY_TIER
+            [(tier.clamp(1.0, 4.0) - 1.0) as usize];
+        let maintenance = round(capacity * 1.2 + facility_levels * 1500.0 * upkeep);
         let academy_costs = or(get(club, "academyLevel"), 1.0) * 2000.0;
         let scouts = staff_list
             .iter()

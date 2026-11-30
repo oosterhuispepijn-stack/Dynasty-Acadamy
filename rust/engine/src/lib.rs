@@ -92,3 +92,6 @@ pub mod compensation;
 
 /// Financial regulations and the repaired economy (Priority 1, Phase I).
 pub mod finance;
+
+/// Free agents: unattached players who sign for wages only.
+pub mod free_agents;

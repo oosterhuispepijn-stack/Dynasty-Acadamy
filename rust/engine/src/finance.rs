@@ -348,6 +348,51 @@ impl Session {
         None
     }
 
+    /// Relegation clause: senior and staff wages fall when the club goes down a tier. Returns
+    /// the season-review line.
+    pub fn apply_relegation_clause(&mut self) -> String {
+        let cut = 1.0 - RELEGATION_WAGE_CUT;
+        let squad: Vec<Value> = items(get(&self.club, "squad"))
+            .iter()
+            .map(|p| {
+                let wage = (nn(path(p, &["contract", "wage"]), 0.0) * cut).round();
+                let contract =
+                    crate::session::merged(get(p, "contract"), json!({ "wage": number(wage) }));
+                crate::session::merged(p, json!({ "contract": contract }))
+            })
+            .collect();
+        jsv::set(&mut self.club, "squad", Value::from(squad));
+        let mut staff = jsv::Map::new();
+        if let Some(roles) = get(&self.club, "staff").as_object() {
+            for (role, s) in roles.iter() {
+                let next = if truthy(get(s, "wage")) {
+                    crate::session::merged(
+                        s,
+                        json!({ "wage": number((num(get(s, "wage")) * cut).round()) }),
+                    )
+                } else {
+                    s.clone()
+                };
+                staff.insert(role.to_string(), next);
+            }
+            jsv::set(&mut self.club, "staff", Value::from(staff));
+        }
+        let list: Vec<Value> = items(get(&self.club, "staffList"))
+            .iter()
+            .map(|s| {
+                crate::session::merged(
+                    s,
+                    json!({ "wage": number((nn(get(s, "wage"), 0.0) * cut).round()) }),
+                )
+            })
+            .collect();
+        jsv::set(&mut self.club, "staffList", Value::from(list));
+        format!(
+            "Relegation clauses: player and staff wages fall by {}%.",
+            jsv::number_to_string(RELEGATION_WAGE_CUT * 100.0)
+        )
+    }
+
     /// The finance summary for the UI.
     pub fn finance_summary(&self) -> Value {
         let (ratio, wage_ratio, limit) = self.cost_ratios();

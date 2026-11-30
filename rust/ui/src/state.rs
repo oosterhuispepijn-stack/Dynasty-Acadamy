@@ -695,6 +695,14 @@ impl Game {
         out.unwrap_or_else(|e| e)
     }
 
+    /// Signs a free agent; the message.
+    pub fn sign_free_agent(&mut self, id: &Value) -> String {
+        let mut s = self.session();
+        let m = s.sign_free_agent(id);
+        self.commit(s);
+        m
+    }
+
     /// Uses a buy-back clause (Phase H); the message.
     pub fn activate_buy_back(&mut self, id: &Value) -> String {
         let mut s = self.session();
@@ -1107,6 +1115,10 @@ impl Game {
             list.extend(targets);
             jsv::set(w, "recruitmentTargets", Value::from(list));
         });
+        // Their potential follows the intake rates (normalize_prospects).
+        let mut s = self.session();
+        s.normalize_prospects();
+        self.commit(s);
         self.recruit_message
             .set("3 new external prospects identified by your youth scouts.".into());
     }

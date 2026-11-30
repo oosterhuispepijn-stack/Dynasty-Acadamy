@@ -1,5 +1,9 @@
 # Implementation Status — Docs ⇄ Code Reconciliation
 
+> **Rust app:** this document describes the React app in `src/`. The Rust app (branch
+> `priority-1`, ADR-031) is now the game; its rules are in the "Implemented rules" appendix of
+> [Dynasty_Academy_Manager_GDD.md](./Dynasty_Academy_Manager_GDD.md) and in `rust/PROGRESS.md`.
+
 This is the authoritative, feature-by-feature audit of every design document in `docs/` against the current `src/` and `tests/` implementation. It is the tie-breaker: where a design doc and this table disagree, **this table (and the code it links) wins**.
 
 ## Status legend

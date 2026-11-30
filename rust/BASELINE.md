@@ -181,3 +181,22 @@ original generator and are richer; see PROGRESS.md, known problems.
 | founder | legend | 27 | 0 | T4 91k (48%);  |
 
 Before the repair (BASELINE above): tier 3-4 seasons averaged 10-40M of debt and nearly every Founder season ended in debt. Legend runs end early because the board dismisses the manager (Phase G), not because of money. Football Genius still sees administration when a relegated club keeps tier-2 staff and facility costs (those costs do not scale with tier; the autopilot does not cut staff).
+
+## After the follow-ups (relegation clauses, tier-scaled upkeep, free agents, results judged against expectation, administration embargo exception)
+
+Same runs as above (12 seeds x 20 seasons). Per tier: average senior squad, end-of-season debt and the share of seasons ending in debt.
+
+| Mode | Difficulty | Seasons | Sackings | Administration seasons | Days under 11 fit seniors | Per tier |
+|---|---|---|---|---|---|---|
+| dynasty | youth-coach | 240 | 0 | 0 | 0 | T1 18.8 players, 0k (0%); T2 19.6 players, 0k (0%); T3 20.2 players, 0k (0%); T4 21.1 players, 0k (0%);  |
+| dynasty | academy-director | 240 | 0 | 0 | 68 | T1 18.2 players, 0k (0%); T2 18.5 players, 0k (0%); T3 19.4 players, 6k (2%); T4 20.2 players, 0k (0%);  |
+| dynasty | dynasty-architect | 240 | 0 | 0 | 16 | T1 20.0 players, 0k (0%); T2 18.8 players, 0k (0%); T3 18.9 players, 3k (1%); T4 18.8 players, 8k (4%);  |
+| dynasty | football-genius | 240 | 0 | 0 | 0 | T1 20.0 players, 0k (0%); T2 18.9 players, 0k (0%); T3 18.6 players, 0k (0%); T4 18.8 players, 13k (6%);  |
+| dynasty | legend | 240 | 0 | 0 | 186 | T1 20.0 players, 0k (0%); T2 17.3 players, 0k (0%); T3 17.3 players, 11k (9%); T4 17.2 players, 49k (23%);  |
+| founder | youth-coach | 240 | 0 | 0 | 121 | T2 18.4 players, 0k (0%); T3 18.5 players, 6k (5%); T4 19.1 players, 1k (3%);  |
+| founder | academy-director | 240 | 0 | 0 | 117 | T2 17.5 players, 0k (0%); T3 18.5 players, 1k (3%); T4 17.7 players, 6k (12%);  |
+| founder | dynasty-architect | 240 | 0 | 0 | 226 | T3 17.8 players, 0k (0%); T4 16.4 players, 17k (19%);  |
+| founder | football-genius | 240 | 0 | 0 | 757 | T3 10.0 players, 94k (100%); T4 15.1 players, 91k (40%);  |
+| founder | legend | 186 | 6 | 0 | 521 | T3 16.0 players, 16k (100%); T4 14.4 players, 56k (38%);  |
+
+Legend saves now run 20 seasons unless the club falls well short of expectation: 0 of 12 Dynasty and 6 of 12 Founder Legend saves were dismissed (all 12 by season 2 before). No combination ends a season in administration.

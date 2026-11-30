@@ -76,6 +76,40 @@ fn RegulationsCard() -> Element {
     }
 }
 
+/// Free agents: unattached players who sign for wages only, in a transfer window.
+#[component]
+fn FreeAgentsCard() -> Element {
+    let mut g = use_context::<Game>();
+    let mut message = use_signal(String::new);
+    let mut pool = items(get(&g.world.read(), "freeAgents")).to_vec();
+    if pool.is_empty() {
+        return rsx! {};
+    }
+    crate::js::sort_by(&mut pool, |a, b| {
+        num(get(b, "skill"))
+            .partial_cmp(&num(get(a, "skill")))
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    rsx! {
+        div { class: "card", style: "margin-bottom: 32px;",
+            h3 { style: "margin-bottom: 8px;", "Free agents" }
+            p { style: "color: var(--text-secondary); font-size: 0.75rem; margin: 0 0 10px;", "Unattached players: no fee, only wages. A new group arrives when each window opens; they need a registration place to play." }
+            if !message.read().is_empty() { p { style: "font-size: 0.82rem;", "{message}" } }
+            for p in pool.into_iter() {
+                {
+                    let id = get(&p, "id").clone();
+                    rsx! {
+                        div { key: "{to_str(&id)}", class: "control-row",
+                            span { strong { "{to_str(get(&p, \"name\"))}" } " {to_str(get(&p, \"position\"))}, {to_str(get(&p, \"age\"))} " small { style: "color: var(--text-secondary);", "rating {to_str(get(&p, \"skill\"))} · asks {js::money(num(get(&p, \"askingWage\")))}/week" } }
+                            button { class: "table-action", onclick: move |_| { let m = g.sign_free_agent(&id); message.set(m); }, "Sign" }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 #[component]
 fn ClausesCard() -> Element {
     let mut g = use_context::<Game>();
@@ -278,6 +312,7 @@ pub fn Transfers() -> Element {
                     }
                 }
             }
+            FreeAgentsCard {}
             ClausesCard {}
             h3 { style: "margin-bottom: 12px;", "Loans (17+ academy players)" }
             div { class: "card",

@@ -231,8 +231,27 @@ pub mod native {
         } else {
             "L"
         });
-        let confidence = nn(get(world, "boardConfidence"), 60.0)
-            + board_confidence_delta(&letter, position, tier);
+        // Judged against expectation (the opponent's strength, the board's target position).
+        let opponent = get(
+            prep,
+            if truthy(is_player_home) {
+                "awayTeam"
+            } else {
+                "homeTeam"
+            },
+        );
+        let delta = if truthy(jsv::path(world, &["board", "objectives"])) {
+            engine::board::match_confidence_delta(
+                world,
+                club,
+                opponent,
+                letter.as_str().unwrap_or("L"),
+                position,
+            )
+        } else {
+            board_confidence_delta(&letter, position, tier)
+        };
+        let confidence = nn(get(world, "boardConfidence"), 60.0) + delta;
         let mut w = spread(world);
         w.insert("boardConfidence", number(clamp(confidence, 0.0, 100.0)));
         json!({

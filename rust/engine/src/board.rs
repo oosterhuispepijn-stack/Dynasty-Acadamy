@@ -105,6 +105,49 @@ fn cup_round_name(index: f64) -> String {
     )
 }
 
+/// Board confidence after a league match, judged against expectation (Follow-up to Phase G):
+/// the result against the opponent's strength, and the table position against the board's
+/// target. `opponent`: the rival team as the match engine got it; `letter`: W, D or L.
+pub fn match_confidence_delta(
+    world: &Value,
+    club: &Value,
+    opponent: &Value,
+    letter: &str,
+    position: f64,
+) -> f64 {
+    let xi = crate::r#match::native::match_engine::get_best_eleven(
+        get(club, "squad"),
+        path(club, &["tactics", "formation"]),
+        path(club, &["tactics", "lineup"]),
+    );
+    let ours = crate::r#match::native::match_engine::calculate_strength(&xi);
+    let theirs = nn(get(opponent, "strength"), ours);
+    let row = if theirs > ours + BOARD_EVEN_MARGIN {
+        BOARD_RESULT_VS_STRONGER
+    } else if theirs < ours - BOARD_EVEN_MARGIN {
+        BOARD_RESULT_VS_WEAKER
+    } else {
+        BOARD_RESULT_VS_EVEN
+    };
+    let result = match letter {
+        "W" => row[0],
+        "D" => row[1],
+        _ => row[2],
+    };
+    let target = items(path(world, &["board", "objectives"]))
+        .iter()
+        .find(|o| get(o, "id") == "league")
+        .map_or(10.0, |o| num(get(o, "target")));
+    let place = if position <= target - BOARD_POSITION_MARGIN {
+        1.0
+    } else if position > target + BOARD_POSITION_MARGIN {
+        -1.0
+    } else {
+        0.0
+    };
+    result + place
+}
+
 /// This season's objectives, scaled to the club's tier, squad and academy.
 pub fn season_objectives(s: &Session) -> Value {
     let t = tier(s).clamp(1.0, 4.0);

@@ -17,6 +17,9 @@ fn youth(id: f64, age: f64, potential: f64, kind: &str, years: f64) -> Value {
         json!({ "type": kind, "years": years, "wage": 250 }),
     );
     jsv::set(&mut p, "familyTrust", json!(60));
+    // An existing academy player: his potential is already settled (follow-up rule: unmarked
+    // young arrivals get their potential from the intake rates).
+    jsv::set(&mut p, "potentialDrawn", json!(true));
     p
 }
 

@@ -13,13 +13,14 @@ Architecture:
   days and weeks, matches, transfers, contracts. The Dioxus UI (rust/ui/src/state.rs) reads its
   signals into a Session, calls a method and writes it back (`Game::session()` / `commit()`).
 - Rules added in Priority 1 live in their own engine modules: `calendar` (C), `youth_contracts`
-  (D), `registration` (E), `intake` (F), `board` (G), `compensation` (H), `finance` (I).
+  (D), `registration` (E), `intake` (F), `board` (G), `compensation` (H), `finance` (I), and
+  `free_agents` from the follow-ups (see PROGRESS.md, "Follow-ups after Priority 1").
 - Every tunable number is in `rust/constants-rs/src/port/rules.rs` (`engine::constants::rules`).
 - All randomness is seeded; a save keeps its seed (`world.rngSeed`).
 
 How to check (run `. rust/env.sh` first):
 - Native tests: `cargo test --release` in rust/engine (unit tests plus tests/session.rs and
-  tests/phase_b.rs ... phase_i.rs).
+  tests/phase_b.rs ... phase_i.rs and tests/followups.rs).
 - Lint: `cargo clippy --all-targets -- -D warnings` (rust/engine);
   `cargo clippy --target wasm32-unknown-unknown -- -D warnings` (rust/ui).
 - Build: `rust/ui/build.sh` (release, about 5 minutes). Serve: `node node_modules/vite/bin/vite.js

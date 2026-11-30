@@ -148,7 +148,7 @@ in new engine modules, not in the recorded unit ports where avoidable. Simulatio
 
 ## Next
 
-- Priority 1 is complete. Open items are listed under Known problems.
+- Priority 1 and its follow-ups are complete. Open items are listed under Known problems.
 - Note: session dynasty-acadamy-56 offered, at the user's request, to do H and I on a branch
   priority-1-hi, but it was no longer listed when C-F were committed and never started (no such
   branch or worktree exists). H and I were done here.
@@ -189,19 +189,49 @@ in new engine modules, not in the recorded unit ports where avoidable. Simulatio
   blocked; administration exits below half a season of revenue; revenue = weekly income (prize
   money and sales excluded).
 
-## Known problems
-- Football Genius: 21/240 Dynasty and 13/240 Founder simulated seasons end in administration
-  (relegated clubs keep fixed staff and facility costs that do not scale by tier).
-- Founder squads on hard difficulties stay thin in the sim (13-16 seniors); the autopilot cannot
-  afford signings.
-- Sim after Phase G: the autopilot's weak squads finish low and lose confidence through results;
-  Legend still sacks all 12 seeds, now during season 2 (after a final warning).
-- Academy players arriving outside the intake (self-applications, scouted youth, recruitment
-  targets) still use the original rich potential generator.
+## Follow-ups after Priority 1 (user request 2026-11-30: "finish these")
 
-- Sim after Phase E: larger AI squads relegate the autopilot more (tier-4 seasons 107 -> 193 of
-  240), squads average 13-14 and are often short; the economy (Phase I) is the fix.
-- Baseline findings to fix in later phases are listed at the top of BASELINE.md.
+Tests: rust/engine/tests/followups.rs (7); 152 engine tests pass. One test fixture changed on
+purpose: tests/phase_d.rs builds academy players by hand, and the new prospect rule redrew their
+potential, so the helper now marks them as existing players (potentialDrawn). Checks: clippy clean
+(engine, ui), release build ok, e2e 9/9, browser bot 60 and 40 days with 0 issues.
+- Football Genius administration (was 21/240 Dynasty, 13/240 Founder seasons): relegation clauses
+  cut player and staff wages 25% on relegation (`Session::apply_relegation_clause`); facility
+  upkeep scales by tier (`rules::FACILITY_UPKEEP_BY_TIER`, economy unit); administration allows
+  renewals at the current wage and free agents up to the squad's median wage. Now 0 seasons in
+  administration in every mode and difficulty (BASELINE.md, last table).
+- Thin Founder squads: free agents (`engine::free_agents`: 8 per window, wages only; Transfers
+  screen card). Sim autopilot: signs free agents when short, lists high earners and sells at a
+  fair price when in debt and losing money, releases academy players below potential 80 when in
+  trouble, renews at the current wage in administration. Founder squads 16-19 on Youth Coach to
+  Dynasty Architect, about 15 on Football Genius and Legend (academy cover fills the rest). Free
+  agents are drawn around the league level minus 8 and never above it (the first version produced
+  ratings up to 97; test free_agents_are_below_the_league_level, written after the fix).
+- Legend sackings (was all 12 seeds in season 2): league results now move board confidence
+  against expectation (`board::match_confidence_delta`: opponent strength vs the best XI, table
+  position vs the board's target). Now 0/12 Dynasty and 6/12 Founder Legend saves are dismissed
+  within 20 seasons.
+- Prospects outside the intake: `Session::normalize_prospects` draws their potential from the
+  difficulty's rates (with the club's scouting modifier) once; existing saves' players are only
+  marked (`world.prospectsMigrated`). New prospects' 80+ share is now under 20% (was over 50%).
+- Compensation both ways: signing a player aged 23 or younger pays training compensation
+  (`compensation::signing_compensation`, level-3 rate per season trained 15-21). AI clubs do not
+  trade players with each other in this game (their squads refill internally), so there is no
+  AI-to-AI transfer to compensate.
+- Commit grouping: Phases C-F stay in one commit (acfe439); splitting it would rewrite history,
+  which the task rules out. The files per phase: C calendar.rs, match-rs fatigue/rotation,
+  engine-rs tick fitness and continental, ui calendar.rs, tests/phase_c.rs; D youth_contracts.rs,
+  engine-rs season_end fallback, ui academy.rs, tests/phase_d.rs; E registration.rs,
+  league-rs top_up_ai_squad, objectives-rs, gamemodes-rs, ui registration.rs/sidebar/app,
+  tests/phase_e.rs; F intake.rs, engine-rs season_end intake, tests/phase_f.rs; shared:
+  session.rs, sim.rs, rules.rs, ui state.rs, GDD, PROGRESS.md, BASELINE.md.
+
+## Known problems
+
+- Founder Mode on Football Genius and Legend still runs thin (about 15 seniors on average) and the
+  Founder Legend board dismisses 6 of 12 simulated saves; both are the intended hardship, with no
+  administration.
+- The simulated manager does not manage staff (it never hires or fires).
 - Branches: the local rust-port branch was deleted by another session (its tip 0bf3a90 is an
   ancestor of priority-1, so nothing is lost). origin/priority-1 is at a179fe8 (pushed by that
   session); every later commit here is local only.
