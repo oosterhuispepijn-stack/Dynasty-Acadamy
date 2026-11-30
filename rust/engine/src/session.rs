@@ -225,6 +225,8 @@ impl Session {
         });
         let mut world = world;
         jsv::set(&mut world, "rngSeed", number(seed));
+        let mut club = club;
+        crate::youth_contracts::migrate_club(&mut club, 1.0);
         let mut session = Session {
             week: 1.0,
             season: 1.0,
@@ -237,6 +239,7 @@ impl Session {
             scout_reports: json!([]),
             transfer_targets: json!([]),
         };
+        session.sync_registration();
         session.generate_schedule(1.0);
         session
     }
@@ -276,6 +279,8 @@ impl Session {
             transfer_targets: or_list("transferTargets"),
         })
         .map(|mut s| {
+            crate::youth_contracts::migrate_club(&mut s.club, s.season);
+            s.sync_registration();
             s.sync_calendar();
             s
         })
@@ -438,8 +443,19 @@ impl Session {
             &number(season),
             &number(self.player_id_counter),
         );
-        let mut next_club = get(&tick, "club").clone();
-        let mut next_world = get(&tick, "world").clone();
+        self.club = get(&tick, "club").clone();
+        self.world = get(&tick, "world").clone();
+        // The youth ladder's week: approaches, reminders, the deadline (Phase D).
+        self.youth_contract_week(week);
+        self.registration_week(week);
+        let mut ladder_events = Vec::new();
+        if week >= 34.0 {
+            ladder_events = self.youth_contracts_season_end();
+            let academy = crate::intake::season_uncertainty(get(&self.club, "academy"));
+            jsv::set(&mut self.club, "academy", academy);
+        }
+        let mut next_club = self.club.clone();
+        let mut next_world = self.world.clone();
         let mut id_counter = get(&tick, "playerIdCounter").clone();
         let mut rollover = Value::Null;
         if week >= 34.0 {
@@ -458,6 +474,23 @@ impl Session {
             self.week = 1.0;
             self.club = next_club.clone();
             self.world = next_world.clone();
+            self.youth_contracts_new_season();
+            self.sync_registration();
+            next_club = self.club.clone();
+            if !ladder_events.is_empty() {
+                let mut events: Vec<Value> = ladder_events.into_iter().map(Value::from).collect();
+                events.extend(
+                    items(path(&rollover, &["summary", "events"]))
+                        .iter()
+                        .cloned(),
+                );
+                let mut summary = spread(get(&rollover, "summary"));
+                summary.insert("events", Value::from(events));
+                let summary = Value::from(summary);
+                jsv::set(&mut self.world, "lastSeasonSummary", summary.clone());
+                next_world = self.world.clone();
+                jsv::set(&mut rollover, "summary", summary);
+            }
             self.generate_schedule(next_season);
             let tier_name = league_name(get(&next_world, "playerTier"));
             jsv::set(&mut next_club, "leagueName", tier_name);
@@ -522,7 +555,10 @@ impl Session {
             .find(|f| {
                 num(get(f, "week")) == week
                     && !truthy(get(f, "played"))
-                    && !matches!(get(f, "competition").as_str(), Some("league" | "continental"))
+                    && !matches!(
+                        get(f, "competition").as_str(),
+                        Some("league" | "continental")
+                    )
             })
             .map_or(Value::Null, |f| fixture_match(f, &self.club))
     }
@@ -555,6 +591,8 @@ impl Session {
                     .collect::<Vec<_>>(),
             )
         };
+        // AI clubs register automatically under the same rules (Phase E).
+        let base_squad = crate::registration::ai_eligible(&base_squad);
         let squad = crate::difficulty::native::scale_ai_squad(&base_squad, config);
         let formation = get(&opponent_club, "formation");
         let formation = if truthy(formation) && truthy(get(&FORMATIONS, &to_str(formation))) {
@@ -603,7 +641,6 @@ impl Session {
             );
             m
         };
-        let player_team = json!({ "name": get(club, "name"), "squad": get(club, "squad"), "tactics": get(club, "tactics"), "dna": get(club, "dna"), "academyLevel": get(club, "academyLevel") });
         let fixture = self.due_fixture();
         if !truthy(&fixture) {
             let next = self.next_fixture();
@@ -618,6 +655,11 @@ impl Session {
             }
             return json!({ "ok": false, "message": "No match scheduled this week." });
         }
+        // Only registered (or exempt, or emergency) players are in the team (Phase E), so the
+        // line-up, the best XI and live substitutions all respect the lists.
+        let continental = get(&fixture, "competition") == "continental";
+        let eligible = crate::registration::eligible_squad(club, continental);
+        let player_team = json!({ "name": get(club, "name"), "squad": eligible, "tactics": get(club, "tactics"), "dna": get(club, "dna"), "academyLevel": get(club, "academyLevel") });
         let home = truthy(get(&fixture, "home"));
         let opponent = get(&fixture, "opponent").clone();
         let teams = |rival: Value| {
@@ -1043,6 +1085,8 @@ impl Session {
         let mut squad = items(get(&self.club, "squad")).to_vec();
         squad.push(signed);
         jsv::set(&mut self.club, "squad", Value::from(squad));
+        self.sync_registration();
+        self.register_if_free(id);
         self.transfer_targets = without_id(&self.transfer_targets, id);
         (
             true,
@@ -1068,6 +1112,8 @@ impl Session {
             let mut squad = items(get(&self.club, "squad")).to_vec();
             squad.push(merged(&player, json!({ "morale": number(morale) })));
             jsv::set(&mut self.club, "squad", Value::from(squad));
+            self.sync_registration();
+            self.register_if_free(get(&player, "id"));
             message = format!(
                 "{} signed via his agent for {}.",
                 to_str(get(&player, "name")),
@@ -1090,6 +1136,13 @@ impl Session {
         let Some(player) = find_by_id(get(&self.club, list), id).cloned() else {
             return (false, String::new());
         };
+        // The youth ladder's limits (Phase D): no professional deal under 17, at most 3 years
+        // under 18 and 5 from 18.
+        if let Some(refusal) =
+            crate::youth_contracts::offer_refusal(num(get(&player, "age")), "professional", years)
+        {
+            return (false, refusal);
+        }
         let verdict = crate::transfers::native::contract_offer(&player, &self.club, wage);
         let kind = to_str(get(&verdict, "verdict"));
         let name = to_str(get(&player, "name"));
@@ -1159,7 +1212,14 @@ pub fn fixture_match(f: &Value, club: &Value) -> Value {
     let opponent = get(f, "opponent").clone();
     let league = get(f, "competition") == "league";
     let mut m = Map::new();
-    m.insert("competition", if league { Value::Null } else { get(f, "name").clone() });
+    m.insert(
+        "competition",
+        if league {
+            Value::Null
+        } else {
+            get(f, "name").clone()
+        },
+    );
     m.insert("competitionId", get(f, "competition").clone());
     m.insert("cupId", get(f, "cupId").clone());
     m.insert("roundName", get(f, "roundName").clone());
@@ -1173,7 +1233,12 @@ pub fn fixture_match(f: &Value, club: &Value) -> Value {
         get(club, "id").clone(),
     );
     m.insert("played", Value::Bool(truthy(get(f, "played"))));
+    m.insert("homeGoals", get(f, "homeGoals").clone());
+    m.insert("awayGoals", get(f, "awayGoals").clone());
     m.insert("isCup", Value::Bool(!league));
-    m.insert("isContinental", Value::Bool(get(f, "competition") == "continental"));
+    m.insert(
+        "isContinental",
+        Value::Bool(get(f, "competition") == "continental"),
+    );
     Value::from(m)
 }

@@ -74,3 +74,12 @@ pub mod sim;
 
 /// The fixture calendar: every senior match of the club, with rest days (Priority 1, Phase C).
 pub mod calendar;
+
+/// The youth contract ladder and retain-or-release decisions (Priority 1, Phase D).
+pub mod youth_contracts;
+
+/// Squad registration and homegrown rules (Priority 1, Phase E).
+pub mod registration;
+
+/// Academy intake potential and uncertainty (Priority 1, Phase F).
+pub mod intake;

@@ -183,6 +183,37 @@ pub mod native {
             .collect()
     }
 
+    /// An AI squad topped up to its size (22-28, Phase E; drawn once and kept as
+    /// `squadTarget`) with young players from the club's academy.
+    pub fn top_up_ai_squad(club: &Value) -> Value {
+        let (lo, hi) = engine::constants::rules::AI_SQUAD_SIZE_RANGE;
+        let target = if truthy(get(club, "squadTarget")) {
+            num(get(club, "squadTarget"))
+        } else {
+            rand_int(lo, hi)
+        };
+        let mut squad = items(get(club, "squad")).to_vec();
+        let bonus = jsv::round(num(get(club, "academyQuality")) / 3.0) - 20.0;
+        let base = num(get(club, "strength")) - 60.0;
+        while (squad.len() as f64) < target {
+            let quality = if squad.is_empty() {
+                base
+            } else {
+                bonus.max(base - 6.0)
+            };
+            squad.push(ai_player(
+                ai_player_id(get(club, "name")),
+                17.0,
+                30.0,
+                quality,
+            ));
+        }
+        let mut c = spread(club);
+        c.insert("squadTarget", number(target));
+        c.insert("squad", Value::from(squad));
+        Value::from(c)
+    }
+
     /// `aiSquadStrength`: the average of the best eleven, 50 for none.
     pub fn ai_squad_strength(squad: &Value) -> f64 {
         let list = items(squad);
@@ -285,7 +316,12 @@ pub mod native {
                         !(age >= 34.0 && chance((age - 33.0) * 0.35))
                     })
                     .collect();
-                while squad.len() < AI_SQUAD_SIZE {
+                let target = if truthy(get(club, "squadTarget")) {
+                    num(get(club, "squadTarget")) as usize
+                } else {
+                    AI_SQUAD_SIZE
+                };
+                while squad.len() < target {
                     let bonus = jsv::round(num(get(club, "academyQuality")) / 3.0) - 20.0;
                     squad.push(ai_player(
                         ai_player_id(get(club, "name")),

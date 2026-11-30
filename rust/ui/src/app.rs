@@ -427,6 +427,7 @@ fn ActiveView(view: String) -> Element {
         "dashboard" => rsx! { Dashboard {} },
         "inbox" => rsx! { Inbox {} },
         "squad" => rsx! { Squad {} },
+        "registration" => rsx! { Registration {} },
         "academy" => rsx! { Academy {} },
         "youth-competitions" => rsx! { YouthCompetitions {} },
         "recruitment" => rsx! { Recruitment {} },

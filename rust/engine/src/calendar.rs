@@ -39,9 +39,7 @@ fn candidate_days(f: &Value) -> Vec<f64> {
     match get(f, "competition").as_str() {
         Some("league") => LEAGUE_DAYS.to_vec(),
         Some("continental") => Vec::new(),
-        _ => std::iter::once(CUP_DAY)
-            .chain(CUP_FALLBACK_DAYS)
-            .collect(),
+        _ => std::iter::once(CUP_DAY).chain(CUP_FALLBACK_DAYS).collect(),
     }
 }
 
@@ -50,13 +48,18 @@ fn raw_fixtures(s: &Session) -> Vec<Value> {
     let club = &s.club;
     let world = &s.world;
     let name = get(club, "name");
-    let club_id = get(club, "id").as_str().unwrap_or("player-club").to_string();
+    let club_id = get(club, "id")
+        .as_str()
+        .unwrap_or("player-club")
+        .to_string();
     let mut out = Vec::new();
     for week in items(&s.schedule) {
         let w = num(get(week, "week"));
         for m in items(get(week, "matches")) {
-            let home = crate::save_compatibility::native::is_player_fixture_team(m, &json!("home"), club);
-            let away = crate::save_compatibility::native::is_player_fixture_team(m, &json!("away"), club);
+            let home =
+                crate::save_compatibility::native::is_player_fixture_team(m, &json!("home"), club);
+            let away =
+                crate::save_compatibility::native::is_player_fixture_team(m, &json!("away"), club);
             if !home && !away {
                 continue;
             }
@@ -166,8 +169,14 @@ fn draw_opponent(campaign: &Value, strength: (f64, f64)) -> (Value, f64) {
         .copied()
         .filter(|c| !met.iter().any(|m| m == c))
         .collect();
-    let pool = if pool.is_empty() { CONTINENTAL_CLUBS.to_vec() } else { pool };
-    let name = crate::rng::native::pick(&pool).copied().unwrap_or("Porto Azul");
+    let pool = if pool.is_empty() {
+        CONTINENTAL_CLUBS.to_vec()
+    } else {
+        pool
+    };
+    let name = crate::rng::native::pick(&pool)
+        .copied()
+        .unwrap_or("Porto Azul");
     let s = crate::rng::native::rand_int(strength.0, strength.1);
     (Value::from(name), s)
 }
@@ -176,7 +185,10 @@ fn draw_opponent(campaign: &Value, strength: (f64, f64)) -> (Value, f64) {
 /// next knockout round after a win. Old campaigns (no fixtures yet) get theirs here.
 pub fn ensure_continental_fixtures(world: &mut Value) {
     let campaign = get(world, "continental").clone();
-    if !truthy(&campaign) || truthy(get(&campaign, "eliminated")) || truthy(get(&campaign, "winner")) {
+    if !truthy(&campaign)
+        || truthy(get(&campaign, "eliminated"))
+        || truthy(get(&campaign, "winner"))
+    {
         return;
     }
     let mut c = campaign.clone();
@@ -187,11 +199,11 @@ pub fn ensure_continental_fixtures(world: &mut Value) {
     }
     if get(&c, "stage") == "group" {
         let done = items(get(&c, "groupResults")).len();
-        for k in done..CONTINENTAL_GROUP_WEEKS.len() {
+        for (k, &week) in CONTINENTAL_GROUP_WEEKS.iter().enumerate().skip(done) {
             jsv::set(&mut c, "fixtures", Value::from(fixtures.clone()));
             let (opponent, strength) = draw_opponent(&c, CONTINENTAL_GROUP_STRENGTH);
             fixtures.push(json!({
-                "stage": "group", "week": number(CONTINENTAL_GROUP_WEEKS[k]), "opponent": opponent,
+                "stage": "group", "week": number(week), "opponent": opponent,
                 "strength": number(strength), "home": k % 2 == 0, "played": false,
                 "roundName": format!("Group game {}", k + 1)
             }));
@@ -349,7 +361,9 @@ impl Session {
             .unwrap_or_default();
         tactics.insert(
             "formation",
-            crate::rng::native::pick(&keys).cloned().unwrap_or_else(|| json!("4-3-3")),
+            crate::rng::native::pick(&keys)
+                .cloned()
+                .unwrap_or_else(|| json!("4-3-3")),
         );
         json!({ "name": get(fixture, "opponent"), "squad": squad, "tactics": Value::from(tactics), "strength": number(strength) })
     }
@@ -369,8 +383,16 @@ impl Session {
         let (ours, theirs) = if home { (hg, ag) } else { (ag, hg) };
         let knockout = get(&fixture, "stage") == "knockout";
         let penalties = knockout && ours == theirs;
-        let won = if penalties { crate::rng::native::chance(0.5) } else { ours > theirs };
-        let score = format!("{} - {}", jsv::number_to_string(hg), jsv::number_to_string(ag));
+        let won = if penalties {
+            crate::rng::native::chance(0.5)
+        } else {
+            ours > theirs
+        };
+        let score = format!(
+            "{} - {}",
+            jsv::number_to_string(hg),
+            jsv::number_to_string(ag)
+        );
         let mut c = get(&self.world, "continental").clone();
         let mut fixtures = items(get(&c, "fixtures")).to_vec();
         if let Some(f) = fixtures.get_mut(index) {
@@ -420,7 +442,11 @@ impl Session {
         let text = format!(
             "{name} {label}: {score}{pens} - {}{}",
             if won { "won" } else { "lost" },
-            if final_won { " - CHAMPIONS OF EUROPE!" } else { "" }
+            if final_won {
+                " - CHAMPIONS OF EUROPE!"
+            } else {
+                ""
+            }
         );
         let mut inbox = vec![inbox_item(self.week, self.season, "result", &name, &text)];
         if final_won {
@@ -432,7 +458,16 @@ impl Session {
             let p = (jsv::or(get(&self.club, "prestige"), 0.0) + 8.0).clamp(0.0, 100.0);
             jsv::set(&mut self.club, "prestige", number(p));
             if !truthy(path(&self.world, &["founderObjective", "completed"])) {
-                let args = json!({ "club": self.club.clone(), "competitionId": get(&c, "id"), "won": true, "season": number(self.season), "week": number(self.week), "result": result, "isPlayerHome": home });
+                let lineup = get(result, if home { "homeLineup" } else { "awayLineup" });
+                let xi: Vec<Value> = items(lineup)
+                    .iter()
+                    .filter_map(|id| {
+                        crate::session::find_by_id(get(&self.club, "squad"), id)
+                            .or_else(|| crate::session::find_by_id(get(&self.club, "academy"), id))
+                            .cloned()
+                    })
+                    .collect();
+                let args = json!({ "club": self.club.clone(), "competitionId": get(&c, "id"), "won": true, "season": number(self.season), "week": number(self.week), "xi": xi });
                 let objective = crate::objectives::native::evaluate(&args);
                 jsv::set(&mut self.world, "founderObjective", objective.clone());
                 if truthy(get(&objective, "completed")) {
@@ -447,9 +482,15 @@ impl Session {
         jsv::set(&mut self.world, "inbox", Value::from(all));
         self.sync_calendar();
         let (left, right) = if home {
-            (to_str(get(&self.club, "name")), to_str(get(&fixture, "opponent")))
+            (
+                to_str(get(&self.club, "name")),
+                to_str(get(&fixture, "opponent")),
+            )
         } else {
-            (to_str(get(&fixture, "opponent")), to_str(get(&self.club, "name")))
+            (
+                to_str(get(&fixture, "opponent")),
+                to_str(get(&self.club, "name")),
+            )
         };
         let report = json!({
             "homeName": left.clone(), "awayName": right.clone(), "homeGoals": number(hg), "awayGoals": number(ag),

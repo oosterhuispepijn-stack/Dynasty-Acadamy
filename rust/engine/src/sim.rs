@@ -112,7 +112,10 @@ pub fn run(cfg: &RunConfig) -> RunStats {
         let now = crate::calendar::abs_day(s.week, s.day);
         current.overdue_days += fixtures
             .iter()
-            .filter(|f| !truthy(get(f, "played")) && crate::calendar::abs_day(num(get(f, "week")), num(get(f, "day"))) < now)
+            .filter(|f| {
+                !truthy(get(f, "played"))
+                    && crate::calendar::abs_day(num(get(f, "week")), num(get(f, "day"))) < now
+            })
             .count();
         if available_seniors(&s) < 11 {
             current.no_legal_xi_days += 1;
@@ -135,7 +138,8 @@ pub fn run(cfg: &RunConfig) -> RunStats {
             // New players this rollover: the intake.
             for p in items(get(&s.club, "academy")) {
                 let id = to_str(get(p, "id"));
-                if seen.insert(id.clone()) {
+                // Only the season's intake (other arrivals, such as self-applications, are not).
+                if seen.insert(id.clone()) && jsv::truthy(get(p, "intakeClass")) {
                     stats.intake.insert(
                         id,
                         Tracked {

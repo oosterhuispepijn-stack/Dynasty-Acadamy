@@ -150,6 +150,7 @@ pub fn Academy() -> Element {
             h2 { style: "margin-bottom: 8px;", "Youth Academy" }
             p { style: "color: var(--text-secondary); margin-bottom: 24px;", "{count} prospects across the age groups. Promotion requires age 17+, a professional contract, and a 45+ rating." }
             if count > 0 { AcademyPipeline { academy: academy.clone(), width: 1000.0 } }
+            RetainRelease { academy: academy.clone() }
             for (id, players) in groups.iter().map(|(k, v)| (k.to_string(), v.clone())).filter(|(_, v)| !items(v).is_empty()) {
                 div { key: "{id}", style: "margin-bottom: 36px;",
                     h3 { style: "margin-bottom: 4px;", "{id} " span { style: "font-size: 0.75rem; color: var(--text-secondary); font-weight: 400;", "({items(&players).len()} players)" } }
@@ -166,6 +167,84 @@ pub fn Academy() -> Element {
             }
             if count == 0 {
                 div { class: "card", p { style: "color: var(--text-secondary); margin: 0;", "The academy is empty. New intakes arrive each season." } }
+            }
+        }
+    }
+}
+
+/// Retain or release (Phase D): academy players whose deal ends this season, with the
+/// manager's decision or the buttons to make it before the week-30 deadline.
+#[component]
+fn RetainRelease(academy: Value) -> Element {
+    let mut g = use_context::<Game>();
+    let mut message = use_signal(String::new);
+    let expiring: Vec<Value> = items(&academy)
+        .iter()
+        .filter(|p| engine::youth_contracts::needs_decision(p))
+        .cloned()
+        .collect();
+    if expiring.is_empty() {
+        return rsx! {};
+    }
+    let week = g.week.cloned();
+    let deadline = engine::constants::rules::RETAIN_DEADLINE_WEEK;
+    let open = week <= deadline;
+    let when = if open {
+        format!(
+            "Decide by the end of week {} (now week {}). Undecided players are retained at potential {}+ and released otherwise.",
+            jsv::number_to_string(deadline),
+            jsv::number_to_string(week),
+            jsv::number_to_string(engine::constants::rules::ACADEMY_RETAIN_POTENTIAL)
+        )
+    } else {
+        "The deadline has passed; decisions take effect at the end of the season.".to_string()
+    };
+    rsx! {
+        div { class: "card", style: "margin-bottom: 28px;",
+            h3 { style: "margin-bottom: 4px;", "Retain or release" }
+            p { style: "color: var(--text-secondary); font-size: 0.8rem; margin-bottom: 12px;", "{when}" }
+            if !message.read().is_empty() {
+                p { style: "font-size: 0.82rem; margin-bottom: 10px;", "{message}" }
+            }
+            table {
+                thead { tr { th { "Prospect" } th { "Age" } th { "Deal" } th { "Potential" } th { "Next season" } } }
+                tbody {
+                    for p in expiring.into_iter() {
+                        {
+                            let id = get(&p, "id").clone();
+                            let id2 = id.clone();
+                            let leaving = truthy(get(&p, "releaseAtSeasonEnd"));
+                            let pending = get(&p, "pendingContract").clone();
+                            let approached = to_str(get(&p, "approachedBy"));
+                            rsx! {
+                                tr { key: "{to_str(&id)}",
+                                    td { "{to_str(get(&p, \"name\"))}"
+                                        if truthy(get(&p, "approachedBy")) {
+                                            span { style: "display: block; font-size: 0.72rem; color: var(--warn);", "Approached by {approached}" }
+                                        }
+                                    }
+                                    td { "{to_str(get(&p, \"age\"))}" }
+                                    td { "{to_str(path(&p, &[\"contract\", \"type\"]))}" }
+                                    td { "{to_str(get(&p, \"potential\"))}" }
+                                    td {
+                                        if leaving {
+                                            span { style: "color: var(--down);", if get(&p, "releaseReason") == "rejected" { "Turned down the offer: leaves" } else { "Released: leaves" } }
+                                        } else if truthy(&pending) {
+                                            span { style: "color: var(--up);", "Retained: {to_str(get(&pending, \"years\"))}-year {to_str(get(&pending, \"type\"))}" }
+                                        } else if open {
+                                            div { style: "display: flex; gap: 6px; flex-wrap: wrap;",
+                                                button { class: "table-action", onclick: move |_| { let m = g.decide_youth(&id, true); message.set(m); }, "Retain" }
+                                                button { class: "table-action", onclick: move |_| { let m = g.decide_youth(&id2, false); message.set(m); }, "Release" }
+                                            }
+                                        } else {
+                                            span { style: "color: var(--text-secondary);", "Default at season end" }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

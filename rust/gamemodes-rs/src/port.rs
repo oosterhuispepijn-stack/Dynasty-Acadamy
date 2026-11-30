@@ -22,7 +22,8 @@ const COACH_VIEWS: [&str; 9] = [
     "inbox",
     "settings",
 ];
-const MANAGER_ADDITIONS: [&str; 8] = [
+const MANAGER_ADDITIONS: [&str; 9] = [
+    "registration",
     "academy",
     "youth-competitions",
     "recruitment",

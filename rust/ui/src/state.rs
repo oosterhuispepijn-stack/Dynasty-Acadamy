@@ -67,11 +67,27 @@ pub fn day_plan(day: f64) -> Value {
 }
 
 /// `getEffectiveTasksForDay(day, gameMode)`.
-pub fn tasks_for_day(day: f64, game_mode: &Value) -> Vec<Value> {
+/// The first-team fixture follows the calendar (Phase C): a day with a match gets it, a day
+/// without one loses it, so the plan for a Tuesday or Sunday game asks for the match too.
+pub fn tasks_for_day(day: f64, game_mode: &Value, fixture_today: bool) -> Vec<Value> {
     let plan = day_plan(day);
     let fallback = json!({ "id": "coach-default", "title": "Match Preparation", "description": "Review the squad and tune attacking style before matchday.", "view": "tactics", "action": "Review Tactics" });
+    let mut activities: Vec<Value> = items(get(&plan, "activities"))
+        .iter()
+        .filter(|a| fixture_today || get(a, "id") != "play-match")
+        .cloned()
+        .collect();
+    if fixture_today && !activities.iter().any(|a| get(a, "id") == "play-match") {
+        let play = items(get(&day_plan(6.0), "activities"))
+            .iter()
+            .find(|a| get(a, "id") == "play-match")
+            .cloned();
+        if let Some(play) = play {
+            activities.insert(0, play);
+        }
+    }
     let filtered = j(engine::game_modes::filter_tasks_for_mode(
-        s(get(&plan, "activities")),
+        s(&Value::from(activities)),
         s(game_mode),
         s(&fallback),
     ));
@@ -79,8 +95,8 @@ pub fn tasks_for_day(day: f64, game_mode: &Value) -> Vec<Value> {
 }
 
 /// `initialCompletedTaskIds(day, gameMode, currentView)`.
-pub fn initial_completed(day: f64, game_mode: &Value, view: &str) -> Vec<String> {
-    tasks_for_day(day, game_mode)
+pub fn initial_completed(tasks: &[Value], view: &str) -> Vec<String> {
+    tasks
         .iter()
         .filter(|t| get(t, "view") == view)
         .map(|t| to_str(get(t, "id")))
@@ -256,7 +272,6 @@ impl Game {
             number((js_sys::Date::now() % 4_294_967_296.0).floor()),
         );
         let s = Session::new_save(&form);
-        let game_mode = get(&s.club, "gameMode").clone();
         self.view.set("dashboard".into());
         self.selected_player.set(Value::Null);
         self.compare_ids.set(Vec::new());
@@ -265,9 +280,10 @@ impl Game {
         self.last_match_report.set(Value::Null);
         self.active_save_id.set(None);
         self.save_message.set(String::new());
-        self.completed_task_ids
-            .set(initial_completed(1.0, &game_mode, "dashboard"));
         self.commit(s);
+        let tasks = self.tasks_today();
+        self.completed_task_ids
+            .set(initial_completed(&tasks, "dashboard"));
         self.game_started.set(true);
     }
 
@@ -649,12 +665,42 @@ impl Game {
     pub fn advance_day(&mut self) {
         let mut s = self.session();
         s.advance_day();
-        let next_day = s.day;
         self.commit(s);
-        let mode = get(&self.club.read(), "gameMode").clone();
         let view = self.view.read().clone();
+        let tasks = self.tasks_today();
         self.completed_task_ids
-            .set(initial_completed(next_day, &mode, &view));
+            .set(initial_completed(&tasks, &view));
+    }
+
+    /// Puts a player on or off a registration list (Phase E); the message to show.
+    pub fn set_registered(&mut self, id: &Value, on: bool, continental: bool) -> String {
+        let mut s = self.session();
+        let out = s.set_registered(id, on, continental);
+        self.commit(s);
+        out.err().unwrap_or_default()
+    }
+
+    /// Registers the strongest legal lists.
+    pub fn auto_register(&mut self) {
+        let mut s = self.session();
+        s.auto_register();
+        self.commit(s);
+    }
+
+    /// Confirms this window's lists; the message to show.
+    pub fn confirm_registration(&mut self) -> String {
+        let mut s = self.session();
+        let out = s.confirm_registration();
+        self.commit(s);
+        out.unwrap_or_else(|e| e)
+    }
+
+    /// Retain or release an academy player whose deal ends (Phase D); the outcome message.
+    pub fn decide_youth(&mut self, id: &Value, retain: bool) -> String {
+        let mut s = self.session();
+        let message = s.decide_youth(id, retain);
+        self.commit(s);
+        message
     }
 
     /// `promotePlayer(id)`.
@@ -690,22 +736,25 @@ impl Game {
         self.show_compare_modal.set(false);
     }
 
-    /// `getPlayerCupMatchForWeek(week)`.
-    pub fn cup_match_for_week(&self, week: f64) -> Value {
-        self.session().cup_match_for_week(week)
-    }
-
     /// `prepareMatch()`: this week's fixture checked and both teams assembled.
     fn prepare_match(&self) -> Value {
         self.session().prepare_match()
     }
 
-    fn todays_tasks_visited(&self) -> bool {
-        let mode = get(&self.club.read(), "gameMode").clone();
-        let done = self.completed_task_ids.read();
-        tasks_for_day(*self.day.read(), &mode)
+    /// Today's tasks, with the first-team fixture when the calendar has a match today.
+    pub fn tasks_today(&self) -> Vec<Value> {
+        let s = self.session();
+        let today = s
+            .player_fixtures()
             .iter()
-            .all(|t| done.contains(&to_str(get(t, "id"))))
+            .any(|f| num(get(f, "week")) == s.week && num(get(f, "day")) == s.day);
+        tasks_for_day(s.day, get(&s.club, "gameMode"), today)
+    }
+
+    fn todays_tasks_visited(&self) -> bool {
+        let tasks = self.tasks_today();
+        let done = self.completed_task_ids.read();
+        tasks.iter().all(|t| done.contains(&to_str(get(t, "id"))))
     }
 
     /// `completeCupMatch` / `completeLeagueMatch`: applies the result, then the optional
@@ -821,8 +870,7 @@ impl Game {
 
     /// (today's tasks, all visited, matchday blocked, due fixture).
     pub fn task_status(&self) -> (Vec<Value>, bool, bool, Value) {
-        let mode = get(&self.club.read(), "gameMode").clone();
-        let tasks = tasks_for_day(*self.day.read(), &mode);
+        let tasks = self.tasks_today();
         let due = self.due_unplayed_fixture();
         let done = self.completed_task_ids.read();
         let visited = tasks.iter().all(|t| done.contains(&to_str(get(t, "id"))));
@@ -850,8 +898,12 @@ impl Game {
                 to_str(get(&due, "opponent"))
             ));
             let mode = get(&self.club.read(), "gameMode").clone();
-            self.view.set(safe_view("matchday", &mode));
-            return;
+            // A mode without the Matchday screen plays the fixture on instant result as the
+            // day advances (the session never skips a due fixture).
+            if safe_view("matchday", &mode) == "matchday" {
+                self.view.set("matchday".into());
+                return;
+            }
         }
         self.advance_day();
         self.save_message.set(String::new());
@@ -882,7 +934,8 @@ impl Game {
         let mode = get(&self.club.read(), "gameMode").clone();
         let view = safe_view(target, &mode);
         self.view.set(view.clone());
-        let matching: Vec<String> = tasks_for_day(*self.day.read(), &mode)
+        let matching: Vec<String> = self
+            .tasks_today()
             .iter()
             .filter(|t| get(t, "view") == view.as_str())
             .map(|t| to_str(get(t, "id")))
@@ -1389,46 +1442,22 @@ impl Game {
         }
     }
 
-    /// `getPlayerMatchForWeek(week)`.
-    pub fn player_match_for_week(&self, week: f64) -> Value {
-        let schedule = self.schedule.read();
-        let club = self.club.read();
-        let Some(w) = items(&schedule)
-            .iter()
-            .find(|m| num(get(m, "week")) == week)
-        else {
-            return Value::Null;
-        };
-        let fixture = |m: &Value, side: &str| {
-            engine::save_compatibility::native::is_player_fixture_team(m, &json!(side), &club)
-        };
-        let Some(m) = items(get(w, "matches"))
-            .iter()
-            .find(|m| fixture(m, "home") || fixture(m, "away"))
-        else {
-            return Value::Null;
-        };
-        let opponent = get(m, if fixture(m, "home") { "away" } else { "home" }).clone();
-        let result = if truthy(get(m, "played")) {
-            Value::from(format!(
-                "{} - {}",
-                to_str(get(m, "homeGoals")),
-                to_str(get(m, "awayGoals"))
-            ))
-        } else {
-            Value::Null
-        };
-        merged(m, json!({ "opponent": opponent, "result": result }))
-    }
-
     /// `currentWeekMatch`.
+    /// The next unplayed match this week from the calendar, else this week's last one.
     pub fn current_week_match(&self) -> Value {
-        let week = *self.week.read();
-        let cup = self.cup_match_for_week(week);
-        if truthy(&cup) {
-            cup
-        } else {
-            self.player_match_for_week(week)
+        let s = self.session();
+        let this_week: Vec<Value> = s
+            .player_fixtures()
+            .into_iter()
+            .filter(|f| num(get(f, "week")) == s.week)
+            .collect();
+        let pick = this_week
+            .iter()
+            .find(|f| !truthy(get(f, "played")))
+            .or_else(|| this_week.last());
+        match pick {
+            Some(f) => engine::session::fixture_match(f, &s.club),
+            None => Value::Null,
         }
     }
 

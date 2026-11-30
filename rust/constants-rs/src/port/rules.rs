@@ -39,11 +39,30 @@ pub const CONTINENTAL_KNOCKOUT_STRENGTH: (f64, f64) = (72.0, 92.0);
 pub const CONTINENTAL_WIN_PRIZE_SHARE: f64 = 1.0 / 8.0;
 /// Foreign clubs met in continental competitions (fictional).
 pub const CONTINENTAL_CLUBS: [&str; 24] = [
-    "Porto Azul", "Real Valdora", "Sporting Lisvana", "Ajax Noordhaven", "Olympique Marlon",
-    "Dynamo Kurev", "Inter Castellano", "Bayern Edelsee", "Celtic Glenmoor", "Galatas Bosfor",
-    "Benfica Tajo", "Zenit Nevagrad", "Club Brugeval", "PSV Eindmark", "Shakhtar Donval",
-    "Lazio Albano", "Atletico Sorvan", "Feyenoord Maasburg", "Basel Rheinau", "Salzburg Alpen",
-    "Red Star Danub", "Copenhagen Oresund", "Anderlecht Senne", "Napoli Vesuvio",
+    "Porto Azul",
+    "Real Valdora",
+    "Sporting Lisvana",
+    "Ajax Noordhaven",
+    "Olympique Marlon",
+    "Dynamo Kurev",
+    "Inter Castellano",
+    "Bayern Edelsee",
+    "Celtic Glenmoor",
+    "Galatas Bosfor",
+    "Benfica Tajo",
+    "Zenit Nevagrad",
+    "Club Brugeval",
+    "PSV Eindmark",
+    "Shakhtar Donval",
+    "Lazio Albano",
+    "Atletico Sorvan",
+    "Feyenoord Maasburg",
+    "Basel Rheinau",
+    "Salzburg Alpen",
+    "Red Star Danub",
+    "Copenhagen Oresund",
+    "Anderlecht Senne",
+    "Napoli Vesuvio",
 ];
 
 // --- Fitness (Phase C) ---
@@ -57,6 +76,107 @@ pub const MEDICAL_RECOVERY_DAYS: f64 = 7.0;
 /// Below this match fitness a player's injury risk rises...
 pub const FATIGUE_INJURY_THRESHOLD: f64 = 75.0;
 /// ...by +100% for every this many points below it.
-pub const FATIGUE_INJURY_SCALE: f64 = 25.0;
+pub const FATIGUE_INJURY_SCALE: f64 = 12.5;
 /// Auto-picked line-ups leave out players below this fitness when enough fit ones are left.
 pub const ROTATION_FITNESS_FLOOR: f64 = 60.0;
+
+// --- Youth contract ladder (Phase D) ---
+
+/// Ages 13 to this one are on a youth registration (no professional contract).
+pub const REGISTRATION_MAX_AGE: f64 = 15.0;
+/// The age a scholarship is offered at, and its length range.
+pub const SCHOLARSHIP_AGE: f64 = 16.0;
+pub const SCHOLARSHIP_YEARS: (f64, f64) = (1.0, 2.0);
+/// The first age a professional contract is possible.
+pub const FIRST_PRO_AGE: f64 = 17.0;
+/// Weekly pay of a youth registration or a scholarship.
+pub const SCHOLARSHIP_WAGE: f64 = 250.0;
+/// Retained players' default contract length (scholarship / professional), capped by age.
+pub const RETAIN_SCHOLARSHIP_YEARS: f64 = 2.0;
+pub const RETAIN_PRO_YEARS: f64 = 2.0;
+/// Retain-or-release: inbox reminders in these weeks, decisions due by the end of this week.
+pub const RETAIN_REMINDER_WEEKS: [f64; 2] = [24.0, 28.0];
+pub const RETAIN_DEADLINE_WEEK: f64 = 30.0;
+/// Rival clubs approach unsigned 16+ players with an expiring deal from this week to the deadline.
+pub const RIVAL_APPROACH_FROM_WEEK: f64 = 20.0;
+/// Weekly approach chance for an unsigned player: base + per potential point above 60.
+pub const RIVAL_APPROACH_BASE: f64 = 0.01;
+pub const RIVAL_APPROACH_PER_POTENTIAL: f64 = 0.002;
+/// Offer acceptance for a scholarship or professional deal (clamped to the range below).
+pub const OFFER_ACCEPT_BASE: f64 = 0.78;
+pub const OFFER_ACCEPT_RANGE: (f64, f64) = (0.1, 0.98);
+/// Per point of family trust above or below 50 (0-100 scale).
+pub const OFFER_FAMILY_TRUST_WEIGHT: f64 = 0.004;
+/// Per point of loyalty above or below 10 (personality, 1-20).
+pub const OFFER_LOYALTY_WEIGHT: f64 = 0.02;
+/// Per point of agent aggression (1-10).
+pub const OFFER_AGENT_WEIGHT: f64 = 0.02;
+/// An ambitious player (ambition 15+) at a club below this prestige is harder to keep.
+pub const OFFER_AMBITION_PRESTIGE: f64 = 50.0;
+pub const OFFER_AMBITION_PENALTY: f64 = 0.1;
+/// A clear pathway (academy player already at the senior squad's median skill) helps.
+pub const OFFER_PATHWAY_BONUS: f64 = 0.1;
+/// A rival's approach before the deadline makes him harder to keep.
+pub const OFFER_APPROACH_PENALTY: f64 = 0.15;
+/// Academy reputation (prestige) lost for releasing a high-potential player: (potential, cost).
+pub const RELEASE_PRESTIGE_COST: [(f64, f64); 2] = [(90.0, 2.0), (80.0, 1.0)];
+/// Club-history window: seasons aged 15 to 21 count towards club-trained and homegrown.
+pub const TRAINING_AGE_WINDOW: (f64, f64) = (15.0, 21.0);
+
+// --- Squad registration and homegrown rules (Phase E) ---
+
+/// Places on a registered senior list.
+pub const SQUAD_LIST_PLACES: usize = 25;
+/// Homegrown players a full list needs, and how many of them must be club-trained.
+pub const LIST_HOMEGROWN_MIN: usize = 8;
+pub const LIST_CLUB_TRAINED_MIN: usize = 4;
+/// Players this age or younger at the season's start need no place and may always play.
+pub const LIST_EXEMPT_MAX_AGE: f64 = 21.0;
+/// Seasons aged 15-21 at the club (club-trained) or in the country (homegrown) that count.
+pub const TRAINED_SEASONS: f64 = 3.0;
+/// Below this many eligible seniors, academy players this age or older may play as cover.
+pub const EMERGENCY_ELIGIBLE_MIN: usize = 14;
+pub const EMERGENCY_ACADEMY_MIN_AGE: f64 = 16.0;
+/// Migration: the share of existing non-academy and AI seniors marked homegrown (seeded),
+/// and the share of AI homegrown players who are club-trained.
+pub const MIGRATION_HOMEGROWN_SHARE: f64 = 0.7;
+pub const AI_CLUB_TRAINED_SHARE: f64 = 0.5;
+/// AI senior squads hold this many players.
+pub const AI_SQUAD_SIZE_RANGE: (f64, f64) = (22.0, 28.0);
+/// Founder objective: share of club-trained players in the XI of the won Champions League final.
+pub const FOUNDER_CLUB_TRAINED_TARGET: f64 = 0.8;
+
+// --- Academy realism (Phase F) ---
+
+/// Intake potential targets at academy level 3 with neutral staff, by difficulty:
+/// (difficulty id, share with potential 80+, share with potential 90+).
+pub const INTAKE_TARGETS: [(&str, f64, f64); 5] = [
+    ("youth-coach", 0.20, 0.04),
+    ("academy-director", 0.12, 0.02),
+    ("dynasty-architect", 0.09, 0.012),
+    ("football-genius", 0.06, 0.007),
+    ("legend", 0.04, 0.004),
+];
+/// Academy level multiplies those rates (levels 1-5).
+pub const INTAKE_LEVEL_MULTIPLIER: [f64; 5] = [0.5, 0.75, 1.0, 1.3, 1.6];
+/// Head of youth, youth campus and reputation together move the rates by at most this share.
+pub const INTAKE_MODIFIER_CAP: f64 = 0.3;
+/// Neutral points of those modifiers and their weight per point away from neutral.
+pub const INTAKE_NEUTRAL_YOUTH_ABILITY: f64 = 60.0;
+pub const INTAKE_YOUTH_ABILITY_WEIGHT: f64 = 0.006;
+pub const INTAKE_NEUTRAL_CAMPUS: f64 = 3.0;
+pub const INTAKE_CAMPUS_WEIGHT: f64 = 0.05;
+pub const INTAKE_NEUTRAL_PRESTIGE: f64 = 50.0;
+pub const INTAKE_PRESTIGE_WEIGHT: f64 = 0.002;
+/// Intake classes: (class, chance per season, rate multiplier). The standard class's multiplier
+/// keeps the long-run average at 1.
+pub const INTAKE_GOLDEN: (f64, f64) = (1.0 / 12.0, 2.5);
+pub const INTAKE_STRONG: (f64, f64) = (0.25, 1.4);
+/// A golden generation spreads over at least this many age groups (13-16 at intake).
+pub const GOLDEN_MIN_AGE_GROUPS: usize = 2;
+/// Below 80, potential is drawn between these.
+pub const INTAKE_POTENTIAL_FLOOR: f64 = 50.0;
+/// Uncertainty each season for academy players 15-20: (chance, min, max) of a stall for a
+/// dynamic potential of 80+, and of a breakthrough below 75.
+pub const POTENTIAL_STALL: (f64, f64, f64) = (0.10, 4.0, 10.0);
+pub const POTENTIAL_BREAKTHROUGH: (f64, f64, f64) = (0.06, 5.0, 12.0);

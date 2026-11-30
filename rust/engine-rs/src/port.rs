@@ -1933,7 +1933,14 @@ pub mod native {
             // A youth contract that has run out: retained for a year at potential 70+,
             // otherwise released (the original kept such players forever).
             let mut p = p;
-            if nn(path(&p, &["contract", "years"]), 1.0) <= 0.0 && num(get(&p, "age")) <= 21.0 {
+            // (The youth ladder of Phase D decides first: a pending deal or a registration is
+            // handled by the session, so this is only the fallback for anyone it missed.)
+            let decided = truthy(get(&p, "pendingContract"))
+                || path(&p, &["contract", "type"]) == "registration";
+            if !decided
+                && nn(path(&p, &["contract", "years"]), 1.0) <= 0.0
+                && num(get(&p, "age")) <= 21.0
+            {
                 let name = to_str(get(&p, "name"));
                 let potential = num(get(&p, "potential"));
                 if potential >= engine::constants::rules::ACADEMY_RETAIN_POTENTIAL {
@@ -2010,20 +2017,18 @@ pub mod native {
             .map(Value::from)
             .collect();
         let options = json!({ "dnaTypes": dna_types, "dnaType": get(&dna, "type"), "qualityBonus": number(systems::intake_quality_bonus(&cv!())) });
-        let mut intake = player::academy_intake(id_counter, intake_size, &options);
+        // Potential from the difficulty's target rates and the intake's class (Phase F); the
+        // class no longer adds a flat potential boost on top.
+        let (intake, class) =
+            engine::intake::generate(id_counter, intake_size, &options, &wv!(), &cv!());
         id_counter += intake_size;
-        let classification = player::classify_intake(&intake);
-        let boost = match classification.as_str() {
-            Some("golden") => Some((8.0, 6.0)),
-            Some("strong") => Some((3.0, 2.0)),
+        let classification = Value::from(class);
+        let prestige_gain = match class {
+            "golden" => Some(6.0),
+            "strong" => Some(2.0),
             _ => None,
         };
-        if let Some((up, prestige)) = boost {
-            for p in &mut intake {
-                let potential = jsv::min(99.0, num(get(p, "potential")) + up);
-                jsv::set(p, "potential", number(potential));
-                jsv::set(p, "dynamicPotential", number(potential));
-            }
+        if let Some(prestige) = prestige_gain {
             let pr = clamp(or(&cf(&c, "prestige"), 0.0) + prestige, 0.0, 100.0);
             c.insert("prestige", number(pr));
         }

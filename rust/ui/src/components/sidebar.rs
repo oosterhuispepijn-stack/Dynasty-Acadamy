@@ -18,6 +18,7 @@ const NAV_SECTIONS: &[Section] = &[
             ("dashboard", "Dashboard", "dashboard"),
             ("inbox", "Inbox", "inbox"),
             ("squad", "Squad", "squad"),
+            ("registration", "Registration", "contracts"),
             ("tactics", "Tactics", "tactics"),
             ("training", "Training", "training"),
         ],

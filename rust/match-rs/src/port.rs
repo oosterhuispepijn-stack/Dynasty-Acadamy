@@ -178,7 +178,11 @@ pub mod native {
                     .copied()
                     .filter(|p| nn(get(p, "fitness"), 100.0) >= floor)
                     .collect();
-                if rested.len() >= slots.len().max(11) { rested } else { pool }
+                if rested.len() >= slots.len().max(11) {
+                    rested
+                } else {
+                    pool
+                }
             } else {
                 pool
             };
@@ -1086,7 +1090,9 @@ pub mod native {
                         // Tired legs get hurt more (Phase C): +100% risk per
                         // FATIGUE_INJURY_SCALE points below FATIGUE_INJURY_THRESHOLD.
                         let tired = {
-                            use engine::constants::rules::{FATIGUE_INJURY_SCALE, FATIGUE_INJURY_THRESHOLD};
+                            use engine::constants::rules::{
+                                FATIGUE_INJURY_SCALE, FATIGUE_INJURY_THRESHOLD,
+                            };
                             let f = self.side(side_key).eleven[index].match_fitness;
                             1.0 + jsv::max(0.0, FATIGUE_INJURY_THRESHOLD - f) / FATIGUE_INJURY_SCALE
                         };
@@ -1101,12 +1107,13 @@ pub mod native {
                         ));
                         let private_life = if p.injury_risk_weeks > 0.0 { 1.75 } else { 1.0 };
                         let susceptibility = p.injury_susceptibility.unwrap_or(50.0);
-                        if let Some(injury) =
-                            roll_injury(susceptibility, side_multiplier * private_life * tired * 0.6)
-                            && !self
-                                .injuries
-                                .iter()
-                                .any(|i| same(get(i, "playerId"), &p.id))
+                        if let Some(injury) = roll_injury(
+                            susceptibility,
+                            side_multiplier * private_life * tired * 0.6,
+                        ) && !self
+                            .injuries
+                            .iter()
+                            .any(|i| same(get(i, "playerId"), &p.id))
                         {
                             let mut entry = Map::new();
                             entry.insert("playerId", p.id.clone());

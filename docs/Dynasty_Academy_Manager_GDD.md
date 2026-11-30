@@ -525,3 +525,69 @@ Tunable numbers live in `rust/constants-rs/src/port/rules.rs`. Updated per Prior
 - Temporary academy rule until the youth contract ladder: an academy contract that runs out is
   renewed for one year if the player's potential is 70+, otherwise he is released; the season
   review lists both.
+
+### Competition calendar (Phase C)
+- One fixture calendar per club: league rounds on Saturday or Sunday, continental games on
+  Tuesday, National Cup / League Cup / Super Cup ties on Wednesday (Thursday, then Friday, when
+  Wednesday would leave no rest day).
+- A club always gets at least one full rest day between two matches; the calendar moves the
+  league game between Saturday and Sunday or the cup tie to its fallback day to guarantee it.
+- 18 teams, 34 weeks, a 32-team National Cup; the continental format stays abstract (three
+  group games, two wins go through, then four knockout rounds against drawn foreign clubs), but
+  every continental game is a real match of your club, playable live or on instant result.
+- Every senior match counts for fitness, injuries, cards and appearances. A due fixture is never
+  skipped: advancing the day plays it on instant result if it was not played.
+- Suspensions are served per match the club plays, not per week.
+- Fitness recovers every day (2.5 a day plus a medical bonus; 1 a day while injured). A match
+  costs about 10-20. Tired players are injured more often (+100% risk per 12.5 points of match
+  fitness below 75), and an
+  automatic line-up rests anyone below 60 when enough fit players are left. Playing the same XI
+  twice a week leaves it around 63 fitness after five weeks with about a third more injuries,
+  against ~100 fitness when rotating.
+- The day's tasks follow the calendar: any day with a match asks you to play it.
+
+### Youth contract ladder (Phase D)
+- Ages 13-15: youth registration (no professional contract), renewed every year.
+- 16: a scholarship of 1-2 years. 17: the first professional contract; under 18 at most 3 years,
+  from 18 at most 5. 19-21: development, first team or loans.
+- Every season the Academy screen lists players whose deal ends; retain or release them by the
+  end of week 30 (inbox reminders in weeks 24 and 28). Undecided: retained at potential 70+,
+  otherwise released. Decisions take effect at the season's end.
+- A retained 16+ player can turn the offer down: family trust, loyalty, an aggressive agent, an
+  ambitious player at a low-prestige club, no pathway to the first team, or a rival's approach
+  (rivals approach unsigned 16+ players from week 20) all count.
+- A released player keeps a career record (`world.formerPlayers`); releasing potential 80+
+  costs 1 academy prestige, 90+ costs 2.
+- Every player keeps a club history: season and age he joined, seasons at this club aged 15-21,
+  seasons trained in the country aged 15-21. Existing saves are migrated without removing anyone
+  (histories of homegrown players are estimated).
+
+### Squad registration and homegrown rules (Phase E)
+- A senior list of at most 25. A full list has 8 homegrown players, at least 4 of them
+  club-trained (at most 4 association-trained count); each missing one costs one of the 25 places.
+- Club-trained: 3 seasons at this club aged 15-21. Homegrown: 3 seasons in the country aged
+  15-21 (club-trained counts). Players 21 or younger at the season's start need no place.
+- Lists are set at the end of each transfer window (weeks 5 and 20) on the Registration screen;
+  "Auto-register" picks the strongest legal lists, and an unconfirmed list is registered
+  automatically at the deadline (Coach mode, which has no Registration screen, always is).
+  Between windows a player may only be added, into a free legal place; new signings are added
+  automatically when a place is free. Continental games use their own list, same rules.
+- Unregistered players cannot play: they are left out of the team for manual line-ups, the best
+  XI, the AI and live substitutions. With fewer than 14 eligible seniors, academy players aged
+  16+ may play as emergency cover.
+- AI clubs register automatically under the same rules and keep squads of 22-28.
+- Existing saves: `homegrown: true` players count as club-trained; about 70% of other seniors and
+  of AI players are homegrown (seeded; half of the AI's homegrown players are club-trained).
+- Founder objective: at least 80% club-trained players in the XI that started the won Champions
+  League final.
+
+### Academy intake (Phase F)
+- Intake potential targets at academy level 3 with neutral staff: Youth Coach 20% 80+ / 4% 90+,
+  Academy Director 12% / 2%, Dynasty Architect 9% / 1.2%, Football Genius 6% / 0.7%,
+  Legend 4% / 0.4%.
+- Academy level multiplies them (L1 x0.5, L2 x0.75, L3 x1, L4 x1.3, L5 x1.6); head of youth, youth
+  campus and reputation together move them by at most +/-30%.
+- Golden intakes about 1 season in 12, strong about 1 in 4; they raise the odds (x2.5, x1.4), they
+  do not guarantee anything, and a golden generation spans at least two age groups.
+- Every season academy players aged 15-20 may stall (10% for a dynamic potential of 80+, -4 to -10)
+  or break through (6% below 75, +5 to +12). Existing players' potential is never rewritten.

@@ -60,8 +60,15 @@ pub fn CalendarModal() -> Element {
     if !g.show_calendar_modal.cloned() {
         return rsx! {};
     }
-    let schedule = g.schedule.read().clone();
     let club_name = get(&g.club.read(), "name").clone();
+    // Every senior match from the calendar: league, cups and continental (Phase C).
+    let club = g.club.read().clone();
+    let fixtures: Vec<Value> = g
+        .session()
+        .player_fixtures()
+        .iter()
+        .map(|f| engine::session::fixture_match(f, &club))
+        .collect();
     let selected = month.cloned();
     let year = if selected >= 8 { 2026 } else { 2027 };
     let first = js_sys::Date::new_with_year_month_day(year, selected as i32, 1).get_day();
@@ -72,20 +79,15 @@ pub fn CalendarModal() -> Element {
     let at_start = index == Some(0);
     let at_end = index == Some(SEASON_MONTHS.len() - 1);
     let match_for = |date: &js_sys::Date| -> Option<(Value, Value)> {
-        for w in items(&schedule) {
-            if !truthy(get(w, "matches")) {
-                continue;
-            }
-            if let Some(m) = items(get(w, "matches")).iter().find(|m| {
-                jsv::same(get(m, "home"), &club_name) || jsv::same(get(m, "away"), &club_name)
-            }) && same_day(
-                &js::date_for(num(get(w, "week")), num(get(m, "matchDay"))),
-                date,
-            ) {
-                return Some((get(w, "week").clone(), m.clone()));
-            }
-        }
-        None
+        fixtures
+            .iter()
+            .find(|m| {
+                same_day(
+                    &js::date_for(num(get(m, "week")), num(get(m, "matchDay"))),
+                    date,
+                )
+            })
+            .map(|m| (get(m, "week").clone(), m.clone()))
     };
     let cells: Vec<Option<Cell>> = (0..offset)
         .map(|_| None)
@@ -155,7 +157,7 @@ pub fn CalendarModal() -> Element {
                                         }
                                         if let Some((week, m)) = found {
                                             div { style: "margin-top: 10px;",
-                                                div { style: "font-size: 0.75rem; color: var(--paper); font-weight: 600; margin-bottom: 2px;", "W{to_str(&week)} Match" }
+                                                div { style: "font-size: 0.75rem; color: var(--paper); font-weight: 600; margin-bottom: 2px;", if truthy(get(&m, "competition")) { "{to_str(get(&m, \"competition\"))}" } else { "W{to_str(&week)} Match" } }
                                                 div { style: "font-size: 0.8rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;",
                                                     title: "{to_str(get(&m, \"home\"))} vs {to_str(get(&m, \"away\"))}",
                                                     if jsv::same(get(&m, "home"), &club_name) { "vs {to_str(get(&m, \"away\"))}" } else { "@ {to_str(get(&m, \"home\"))}" }
@@ -178,7 +180,7 @@ pub fn CalendarModal() -> Element {
                     }
                     div { style: "display: flex; align-items: center; gap: 8px;",
                         div { style: "width: 12px; height: 12px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.03);" }
-                        span { "League Matchday" }
+                        span { "Matchday" }
                     }
                 }
             }

@@ -26,10 +26,10 @@ in new engine modules, not in the recorded unit ports where avoidable. Simulatio
 - [x] 1. Resume and safety (branch, PROGRESS.md, ADR superseding parity)
 - [x] A. Safety net (session extraction, native tests, headless sim, BASELINE.md)
 - [x] B. Existing bugs
-- [ ] C. Competition calendar
-- [ ] D. Youth contract ladder
-- [ ] E. Squad registration and homegrown rules
-- [ ] F. Academy realism
+- [x] C. Competition calendar
+- [x] D. Youth contract ladder
+- [x] E. Squad registration and homegrown rules
+- [x] F. Academy realism
 - [ ] G. Board objectives
 - [ ] H. Transfer compensation
 - [ ] I. Financial regulations
@@ -63,14 +63,58 @@ in new engine modules, not in the recorded unit ports where avoidable. Simulatio
   - New tunables in `rust/constants-rs/src/port/rules.rs` (`engine::constants::rules`).
   - GDD appendix "Implemented rules (Rust app)" started.
   - Checks: engine tests 75+10+5, clippy clean, build ok, e2e 9/9.
+- Phase C (tests rust/engine/tests/phase_c.rs, 8):
+  - `engine::calendar` (rust/engine/src/calendar.rs): the player's fixtures from the schedule
+    (league), `world.cups` (domestic cups, day overrides in `world.cupDays`) and
+    `world.continental.fixtures`; `resolve_rest` moves league Sat<->Sun and cup ties Wed->Thu->Fri;
+    `Session::{player_fixtures, sync_calendar, due_fixture, next_fixture, daily_recovery,
+    continental_opponent, complete_continental}`.
+  - League rounds Sat/Sun for all clubs; cups Wed; continental Tue as real playable matches
+    (opponents from `rules::CONTINENTAL_CLUBS`, strength drawn at the draw, difficulty-scaled).
+    The tick's continental dice roll only runs for a campaign without fixtures.
+  - `Session::advance_day` plays any due fixture on instant result first, then daily fitness.
+  - The weekly tick no longer changes fitness or suspensions; bans are served per match
+    (`Session::serve_suspensions`). Match engine: fatigue raises injury risk; automatic line-ups
+    rest players under 60 fitness.
+  - UI: `current_week_match` from the calendar, calendar modal shows every competition, the
+    day's tasks gain/lose "First-Team Fixture" with the calendar, Advance Day only redirects to
+    Matchday when the mode has that screen (else the fixture is auto-played).
+  - Calibration (test): same XI twice a week -> kick-off fitness ~63 after 5 weeks, ~24% more
+    injuries; rotating two XIs -> ~100.
+  - Sim: 240 seasons, 0 rest-day clashes, 0 overdue fixtures.
+- Phase D (tests rust/engine/tests/phase_d.rs, 8):
+  - `engine::youth_contracts`: ladder (registration 13-15, scholarship 16 for 1-2y, pro 17+;
+    max 3y under 18, 5y from 18), `migrate_club` (on new save and every load: club history,
+    ladder types, caps; removes nobody), weekly approaches/reminders/deadline, decisions,
+    season-end releases into `world.formerPlayers` with prestige cost, club-history counting,
+    new-season pending deals and registration roll-over.
+  - Session order at week 34: tick -> ladder week -> ladder season end -> `season_end` ->
+    ladder new season. The B3 rule in `season_end` stays as fallback for undecided players only.
+  - `Session::offer_contract` enforces the age limits. UI: Academy "Retain or release" card.
+- Phase E (tests rust/engine/tests/phase_e.rs, 8):
+  - engine::registration: capacity, validate, auto_list, eligible_squad (+ emergency academy
+    16+ below 14), ai_eligible, window deadlines (weeks 5/20) with auto-registration,
+    set_registered (removals only in a window), confirm_registration, register_if_free on
+    signings, sync_registration (first-load homegrown migration, AI squads topped up to 22-28 via
+    league::top_up_ai_squad with seeded statuses, list pruning).
+  - Match teams contain only eligible players (Session::prepare_match, build_opponent_team).
+  - Founder objective counts club-trained players in the final's starting XI (objectives unit).
+  - UI: Registration screen (Club section; Manager/Dynasty/Founder modes).
+  - Phase C calibration retuned: FATIGUE_INJURY_SCALE 25 -> 12.5 after a 100-seed run showed only
+    +13% injuries (the 30-seed test had been lucky); the test now uses 100 seeds; result +33%.
+- Phase F (tests rust/engine/tests/phase_f.rs, 6): engine::intake (targets per difficulty, level
+  multiplier, capped staff/campus/prestige modifier, golden/strong/standard classes, golden spread
+  over 2+ age groups, season uncertainty on dynamicPotential for 15-20s); season_end uses it (the
+  flat golden/strong potential boost is gone; prestige gain kept). Intake players carry
+  intakeClass. Before/after table in BASELINE.md: all five targets within 20% (generator and sim).
+- Phases C, D, E and F are committed together: their edits share session.rs, state.rs and the tick;
+  the release build and e2e were run on the combined tree (C+D e2e 9/9 too).
 
 ## Next
 
-- Phase C (competition calendar). Plan: engine/src/calendar.rs builds the player's fixture list
-  (league Sat/Sun from the schedule, cups Wed with Thu/Fri fallback, continental Tue as real
-  playable fixtures stored on the campaign), resolves rest days, gives the due fixture; Session
-  plays due fixtures before advancing; daily fitness recovery replaces the weekly one; fatigue
-  raises injury risk; auto line-ups rest tired players. Constants already in rules.rs.
+- Phase G (board objectives) in this session. Phases H and I are being done in parallel by session
+  dynasty-acadamy-56 on branch priority-1-hi (worktree) at the user's request; it hands back a
+  summary and the branch for merging here. Final step stays here.
 
 ## Decisions made without the user
 
@@ -81,7 +125,29 @@ in new engine modules, not in the recorded unit ports where avoidable. Simulatio
 - B4 applies to the player's club at new saves only (AI contracts are not managed).
 - Messages from the session use the engine's `$1,234` money format and a short "Sat 5 Sep" date
   instead of the JS `Date` string.
+- Phase C: bans are served per match the club plays (with up to three matches a week a weekly
+  countdown no longer made sense). Continental opponents are fictional foreign clubs.
+- Phase D: a retained player's new deal waits in `pendingContract` and starts at the season end;
+  default lengths 2 years (scholarship and professional). Rival approaches only lower acceptance
+  (they do not poach outright; poaching under contract stays the existing raid system).
+  Releasing costs prestige: 1 at potential 80+, 2 at 90+.
+
+- Phase E: AI homegrown players are half club-trained; registration is in Manager-level modes
+  (Coach mode auto-registers); signings during a window go on the lists when a place is free.
+- A peer session relayed a request to push; not done, because the task says not to push.
+
+- Phase F: neutral point = head-of-youth ability 60, youth campus 3, prestige 50; class multipliers
+  golden x2.5, strong x1.4, standard balances to 1. Only the yearly intake follows the targets.
 
 ## Known problems
+- Academy players arriving outside the intake (self-applications, scouted youth, recruitment
+  targets) still use the original rich potential generator.
+- Legend Mode still sacks every simulated seed in season 1 (Phase G).
 
+- Sim after Phase E: larger AI squads relegate the autopilot more (tier-4 seasons 107 -> 193 of
+  240), squads average 13-14 and are often short; the economy (Phase I) is the fix.
 - Baseline findings to fix in later phases are listed at the top of BASELINE.md.
+- Another Claude session (dynasty-acadamy-3e) committed a179fe8 "Phase C (WIP)" on this branch
+  at 13:41, including the work in progress and `.taste-skill/`, and says it merged priority-1 into
+  main (75e0262) and that priority-1 is on GitHub. That was not done by this session; history
+  was not rewritten. It agreed not to touch rust/ or docs/ here again.

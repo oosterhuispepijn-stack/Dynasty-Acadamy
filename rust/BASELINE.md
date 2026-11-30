@@ -139,3 +139,26 @@ Development by 23 (0 of 10 intake players followed to 23 at the club; the rest l
 | 3 | 1 | 19.0 | 13.0 | 16-16 | 3279k | 4281k | 131% | 5323k | 376k | 0k | 0% |
 
 
+
+## Phase F: academy intake before and after
+
+Targets are for intake players at academy level 3 with neutral staff (tolerance 20% relative).
+"Generator" is `tests/phase_f.rs` (40,000 intakes of 6 per difficulty, neutral level-3 club).
+"Sim" is the season's intake only (players tagged `intakeClass`), 12 seeds x 20 seasons, with
+the real starting club (Dynasty: level 3, prestige 68, its own head of youth; Founder: level 1).
+
+| Difficulty | Target 80+ | Target 90+ | Before (sim) 80+ / 90+ | Generator 80+ / 90+ | After (sim) 80+ / 90+ |
+|---|---|---|---|---|---|
+| Youth Coach | 20% | 4% | 54.6% / 35.8% | 19.98% / 4.06% | 18.9% / 3.8% |
+| Academy Director | 12% | 2% | 53.4% / 34.1% | 12.00% / 2.04% | 13.4% / 2.4% |
+| Dynasty Architect | 9% | 1.2% | n/a | 9.01% / 1.21% | 9.8% / 1.2% |
+| Football Genius | 6% | 0.7% | n/a | 6.04% / 0.71% | 6.8% / 0.7% |
+| Legend | 4% | 0.4% | n/a (sacked in season 1) | 4.06% / 0.41% | n/a (sacked in season 1) |
+| Founder (Academy Director, level 1: x0.5 = 6% / 1%) | | | 50.3% / 28.4% | | 5.0% / 1.0% |
+
+Level multipliers (generator, Academy Director): L1 x0.5, L2 x0.75, L4 x1.3, L5 x1.6 all within
+20% (test `academy_level_multiplies_the_rates`). Golden intakes 1 in 12 and strong 1 in 4
+(test `golden_and_strong_classes_come_at_their_rates`). The "before" sim counted every new
+academy player at rollover; the generator and "after" columns count the intake only. Players who
+join the academy otherwise (self-applications, scouted youth, recruitment targets) still use the
+original generator and are richer; see PROGRESS.md, known problems.
