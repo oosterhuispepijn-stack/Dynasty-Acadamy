@@ -2,8 +2,26 @@ import React from 'react';
 import { getDateForWeekAndDay } from '../logic/dateUtils';
 import Face from './Face';
 import { activateProps } from './a11y';
+import { AcademyPipeline, ResultsBars } from './Charts.tsx';
+import BoardPanel from './BoardPanel.tsx';
 
-const Dashboard = ({ club, nextMatch, week, day, dayPlan, tasks, completedTaskIds, recentForm, scoutReportsCount, onNavigate, onPlayerClick }) => {
+const Dashboard = ({
+    club,
+    world,
+    schedule,
+    playerSchedule,
+    season,
+    nextMatch,
+    week,
+    day,
+    dayPlan,
+    tasks,
+    completedTaskIds,
+    recentForm,
+    scoutReportsCount,
+    onNavigate,
+    onPlayerClick
+}) => {
     const prospects = club.academy.slice(0, 3);
     const matchDay = nextMatch ? nextMatch.matchDay : 6;
     const daysToMatch = Math.max(0, matchDay - day);
@@ -30,59 +48,46 @@ const Dashboard = ({ club, nextMatch, week, day, dayPlan, tasks, completedTaskId
 
     return (
         <div className="dashboard-view">
-            <div className="hero-card">
-                <h3>League Match - Matchweek {week}</h3>
-                <h2 className="hero-match-teams">
-                    {club.name} <span style={{ opacity: 0.5, fontSize: '1.5rem', margin: '0 20px' }}>vs</span> {nextMatch ? nextMatch.opponent : 'No Fixture'}
-                </h2>
-                <div style={{ display: 'flex', gap: '40px', fontSize: '0.875rem', fontWeight: 700 }}>
-                    <p>{matchDateStr}</p>
-                    <p>{kickoffTime}</p>
-                    <p>{club.stadium.name}</p>
+            <div className="dash-top">
+                <div className="hero-card fixture-ticket">
+                    <div className="ticket-main">
+                        <h3>League Match - Matchweek {week}</h3>
+                        <h2 className="hero-match-teams">
+                            <span>{club.name}</span>
+                            <span className="ticket-v">vs</span>
+                            <span>{nextMatch ? nextMatch.opponent : 'No Fixture'}</span>
+                        </h2>
+                        <div className="hero-meta" style={{ display: 'flex', flexWrap: 'wrap', fontSize: '0.875rem', fontWeight: 700, color: 'var(--paper-dim)' }}>
+                            <p>{matchDateStr}</p>
+                            <p>{kickoffTime} &bull; {club.stadium.name}</p>
+                        </div>
+                        <div className="ticket-actions">
+                            <button
+                                className="hero-card-button primary"
+                                onClick={() => onNavigate('squad')}
+                            >
+                                Manage Squad
+                            </button>
+                            <button
+                                className="hero-card-button secondary"
+                                onClick={() => onNavigate('matchday')}
+                            >
+                                Go To Matchday
+                            </button>
+                        </div>
+                    </div>
+                    <div className="ticket-stub">
+                        <div className="countdown-box">
+                            <span className="countdown-figure">
+                                {nextMatch?.played ? 'OK' : daysToMatch === 0 ? 'NOW' : `${daysToMatch}d`}
+                            </span>
+                            <span className="countdown-label">
+                                {nextMatch?.played ? 'Played' : daysToMatch === 0 ? 'TODAY' : 'To kickoff'}
+                            </span>
+                        </div>
+                    </div>
                 </div>
-                <div className="countdown-box">{nextMatch?.played ? 'OK' : daysToMatch === 0 ? 'TODAY' : `${daysToMatch}d`}</div>
-                <div style={{ display: 'flex', gap: '16px', marginTop: '32px' }}>
-                    <button
-                        className="hero-card-button primary"
-                        onClick={() => onNavigate('squad')}
-                    >
-                        Manage Squad
-                    </button>
-                    <button
-                        className="hero-card-button secondary"
-                        onClick={() => onNavigate('matchday')}
-                    >
-                        Go To Matchday
-                    </button>
-                </div>
-            </div>
 
-            <div className="grid-container" style={{ marginBottom: '40px' }}>
-                <div className="card">
-                    <h3>Academy Prestige</h3>
-                    <p className="stat-value">{club.prestige}</p>
-                    <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Reputation {club.reputation}</p>
-                </div>
-                <div className="card">
-                    <h3>Current Form</h3>
-                    <p className="stat-value">{form.length > 0 ? `${formWins}W` : '—'}</p>
-                    <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                        {form.length > 0 ? `Last ${form.length}: ${form.join('-')}` : 'No matches played yet'}
-                    </p>
-                </div>
-                <div className="card">
-                    <h3>Next Match</h3>
-                    <p className="stat-value">{nextMatch?.played ? 'Played' : `${daysToMatch} Days`}</p>
-                    <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Current week fixture</p>
-                </div>
-                <div className="card">
-                    <h3>Scout Reports</h3>
-                    <p className="stat-value">{scoutReportsCount ?? 0}</p>
-                    <p style={{ fontSize: '0.75rem', color: 'var(--accent-color)' }}>{scoutReportsCount ? 'Waiting for review' : 'None active'}</p>
-                </div>
-            </div>
-
-            <div className="dashboard-lower-grid">
                 <div className="task-list">
                     <div className="board-head">
                         <h3>{dayPlan?.name || 'Monday'} — {dayPlan?.focus || 'Training Centre'}</h3>
@@ -90,18 +95,15 @@ const Dashboard = ({ club, nextMatch, week, day, dayPlan, tasks, completedTaskId
                             {doneCount}/{todaysTasks.length} done
                         </span>
                     </div>
-                    {/* Visual Progress Bar */}
                     <div style={{ height: '6px', background: 'rgba(255,255,255,0.08)', borderRadius: '3px', margin: '8px 0 12px', overflow: 'hidden' }}>
-                        <div style={{
-                            width: `${todaysTasks.length ? (doneCount / todaysTasks.length) * 100 : 0}%`,
-                            height: '100%',
-                            background: allDone ? 'var(--success-color)' : 'var(--accent-color)',
-                            transition: 'width 0.3s ease'
+                        <div className="task-progress-fill" style={{
+                            transform: `scaleX(${todaysTasks.length ? doneCount / todaysTasks.length : 0})`,
+                            background: allDone ? 'var(--up)' : 'var(--accent-color)'
                         }} />
                     </div>
                     <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', lineHeight: 1.5, margin: '0 0 12px' }}>{dayPlan?.summary}</p>
-                    <p style={{ color: allDone ? 'var(--success-color)' : 'var(--text-secondary)', fontSize: '0.78rem', fontWeight: 700, margin: '0 0 20px' }}>
-                        {allDone ? "✓ Today's tasks are complete - you can advance the day." : "Mandatory: complete today's tasks before you can advance the day."}
+                    <p style={{ color: allDone ? 'var(--up)' : 'var(--text-secondary)', fontSize: '0.78rem', fontWeight: 700, margin: '0 0 16px' }}>
+                        {allDone ? "Today's tasks are complete — you can advance the day." : "Mandatory: complete today's tasks before you can advance the day."}
                     </p>
                     {todaysTasks.map(task => {
                         const isDone = completedTaskIds?.has(task.id);
@@ -133,25 +135,70 @@ const Dashboard = ({ club, nextMatch, week, day, dayPlan, tasks, completedTaskId
                         );
                     })}
                 </div>
+            </div>
 
-                <div className="progress-container">
-                    <div className="board-head">
-                        <h3>Player Development</h3>
-                        <span className="kicker">Academy</span>
-                    </div>
-                    {prospects.length > 0 ? prospects.map(p => (
-                        <div role="button" key={p.id} className="progress-item" style={{ cursor: 'pointer' }} {...activateProps(() => onPlayerClick?.(p))}>
-                            <div className="progress-label">
-                                <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><Face seed={`${p.id}-${p.name}`} age={p.age} size={22} title={p.name} />{p.name}</span>
-                                <span className="mono" style={{ color: 'var(--paper)', fontWeight: 700 }}>{Math.min(99, Math.floor(p.skill * 1.2))}%</span>
-                            </div>
-                            <div className="progress-bar">
-                                <div className="progress-fill" style={{ width: `${Math.min(99, p.skill * 1.2)}%` }}></div>
-                            </div>
+            <div className="stat-strip">
+                <div className="stat-cell">
+                    <span className="stat-label">Academy Prestige</span>
+                    <p className="stat-value">{club.prestige}</p>
+                    <span className="stat-sub">Reputation {club.reputation}</span>
+                </div>
+                <div className="stat-cell">
+                    <span className="stat-label">Current Form</span>
+                    {form.length > 0 ? (
+                        <div className="form-row">
+                            {form.map((r, i) => (
+                                <span key={i} className={`form-chip form-${r}`}>{r}</span>
+                            ))}
                         </div>
-                    )) : (
-                        <p style={{ color: 'var(--text-secondary)', fontStyle: 'italic' }}>No prospects in academy</p>
+                    ) : (
+                        <p className="stat-value">—</p>
                     )}
+                    <span className="stat-sub">
+                        {form.length > 0 ? `${formWins}W from last ${form.length}` : 'No matches played yet'}
+                    </span>
+                </div>
+                <div className="stat-cell">
+                    <span className="stat-label">Next Match</span>
+                    <p className="stat-value">{nextMatch?.played ? 'Played' : daysToMatch === 0 ? 'Today' : `${daysToMatch}d`}</p>
+                    <span className="stat-sub">Current week fixture</span>
+                </div>
+                <div className="stat-cell">
+                    <span className="stat-label">Scout Reports</span>
+                    <p className="stat-value">{scoutReportsCount ?? 0}</p>
+                    <span className="stat-sub" style={{ color: scoutReportsCount ? 'var(--accent-color)' : undefined }}>
+                        {scoutReportsCount ? 'Waiting for review' : 'None active'}
+                    </span>
+                </div>
+            </div>
+
+            <div className="dashboard-lower-grid">
+                <div style={{ display: 'grid', gap: '24px' }}>
+                    <AcademyPipeline academy={club.academy} onSelectPlayer={onPlayerClick} />
+                    <ResultsBars playerSchedule={playerSchedule || []} width={560} />
+                </div>
+
+                <div style={{ display: 'grid', gap: '24px' }}>
+                    <BoardPanel club={club} world={world} schedule={schedule || []} week={week} season={season} />
+                    <div className="progress-container">
+                        <div className="board-head">
+                            <h3>Player Development</h3>
+                            <span className="kicker">Academy</span>
+                        </div>
+                        {prospects.length > 0 ? prospects.map(p => (
+                            <div role="button" key={p.id} className="progress-item" style={{ cursor: 'pointer' }} {...activateProps(() => onPlayerClick?.(p))}>
+                                <div className="progress-label">
+                                    <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><Face seed={`${p.id}-${p.name}`} age={p.age} size={22} title={p.name} />{p.name}</span>
+                                    <span className="mono" style={{ color: 'var(--paper)', fontWeight: 700 }}>{Math.min(99, Math.floor(p.skill * 1.2))}%</span>
+                                </div>
+                                <div className="progress-bar">
+                                    <div className="progress-fill" style={{ width: `${Math.min(99, p.skill * 1.2)}%` }}></div>
+                                </div>
+                            </div>
+                        )) : (
+                            <p style={{ color: 'var(--text-secondary)', fontStyle: 'italic' }}>No prospects in academy</p>
+                        )}
+                    </div>
                 </div>
             </div>
         </div>

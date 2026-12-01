@@ -2,6 +2,7 @@ import React from 'react';
 import { money } from '../logic/constants';
 import Face from './Face';
 import { activateProps } from './a11y';
+import { ResultsBars } from './Charts.tsx';
 
 const ReportList = ({ title, items, empty }) => (
     <div className="card">
@@ -33,6 +34,10 @@ const Analytics = ({ club, schedule, weeklyWageBill, report, onPlayerClick }) =>
                 <div className="card"><h3>Weekly Wage Bill</h3><p className="stat-value">{money(weeklyWageBill)}</p></div>
                 <div className="card"><h3>Average Squad Age</h3><p className="stat-value">{averageAge}</p></div>
                 <div className="card"><h3>Top Scorer</h3><p className="stat-value">{topScorer ? topScorer.stats.goals : 0}</p><p style={{ color: 'var(--text-secondary)' }}>{topScorer ? topScorer.name : 'No players'}</p></div>
+            </div>
+
+            <div style={{ marginBottom: '32px' }}>
+                <ResultsBars playerSchedule={schedule} />
             </div>
 
             {report ? (

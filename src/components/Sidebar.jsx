@@ -8,6 +8,7 @@ const NAV_SECTIONS = [
             { id: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
             { id: 'inbox', label: 'Inbox', icon: 'inbox' },
             { id: 'squad', label: 'Squad', icon: 'squad' },
+            { id: 'registration', label: 'Registration', icon: 'contracts' },
             { id: 'tactics', label: 'Tactics', icon: 'tactics' },
             { id: 'training', label: 'Training', icon: 'training' }
         ]
@@ -66,20 +67,20 @@ const Sidebar = ({ activeView, gameMode, availableViews, unreadCount, onNavigate
         <>
             {mobileOpen && <div className="sidebar-backdrop" onClick={onCloseMobile} />}
             <aside id="sidebar" className={mobileOpen ? 'mobile-open' : ''}>
-                <div className="sidebar-actions">
+                <div className="sidebar-brand">
+                    <span className="brand-mark" aria-hidden="true">DA</span>
+                    <span className="brand-name">Dynasty Academy</span>
                     {modeLabels[gameMode] && <div className="mode-badge">{modeLabels[gameMode]}</div>}
-                    <button className="sidebar-control-button" onClick={() => { onReturnHome(); if (onCloseMobile) onCloseMobile(); }}>Home</button>
-                    <button className="sidebar-control-button" onClick={() => { onSaveGame(); if (onCloseMobile) onCloseMobile(); }}>Save</button>
                 </div>
-                <nav aria-label="Main" style={{ flexGrow: 1, overflowY: 'auto' }}>
+                <nav aria-label="Main" className="sidebar-nav">
                     {NAV_SECTIONS.map(section => {
                         const visibleItems = availableViews
                             ? section.items.filter(item => availableViews.includes(item.id))
                             : section.items;
                         if (visibleItems.length === 0) return null;
                         return (
-                            <div key={section.title}>
-                                <p style={{ fontSize: '0.62rem', fontWeight: 800, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--text-secondary)', margin: '14px 0 4px 16px' }}>
+                            <div key={section.title} className="nav-section">
+                                <p className="nav-section-title">
                                     {section.title}
                                 </p>
                                 <ul>
@@ -96,19 +97,13 @@ const Sidebar = ({ activeView, gameMode, availableViews, unreadCount, onNavigate
                                                     onClick={() => handleItemClick(item.id)}
                                                 >
                                                     <Icon name={item.icon} size={17} />
-                                                    {item.label}
+                                                    <span className="nav-label">{item.label}</span>
                                                     {item.id === 'inbox' && unreadCount > 0 && (
-                                                        <span style={{ marginLeft: 'auto', background: 'var(--danger-color, #ef4444)', color: 'white', borderRadius: '10px', fontSize: '0.65rem', fontWeight: 800, padding: '2px 8px' }}>
+                                                        <span className="nav-count">
                                                             {unreadCount}<span className="visually-hidden"> unread</span>
                                                         </span>
                                                     )}
                                                 </button>
-                                                {activeView === item.id && (
-                                                    <div style={{
-                                                        position: 'absolute', left: '-24px', width: '4px', height: '24px',
-                                                        background: '#0a0e17', borderRadius: '0 4px 4px 0'
-                                                    }}></div>
-                                                )}
                                             </li>
                                             {item.id === 'league' && (
                                                 <li className="sidebar-subaction">
@@ -128,6 +123,12 @@ const Sidebar = ({ activeView, gameMode, availableViews, unreadCount, onNavigate
                         );
                     })}
                 </nav>
+                <div className="sidebar-actions">
+                    <div className="sidebar-action-row">
+                        <button className="sidebar-control-button" onClick={() => { onReturnHome(); if (onCloseMobile) onCloseMobile(); }}>Home</button>
+                        <button className="sidebar-control-button" onClick={() => { onSaveGame(); if (onCloseMobile) onCloseMobile(); }}>Save</button>
+                    </div>
+                </div>
             </aside>
         </>
     );

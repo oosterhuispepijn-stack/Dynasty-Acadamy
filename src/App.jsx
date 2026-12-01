@@ -25,23 +25,19 @@ import Recruitment from './components/Recruitment';
 import YouthCompetitions from './components/YouthCompetitions';
 import Competitions from './components/Competitions';
 import Legacy from './components/Legacy';
+import Registration from './components/Registration';
 import CalendarModal from './components/CalendarModal';
-import { generateRandomPlayer, generateStartingAcademy, marketValue, wageDemand } from './logic/player';
 import { MatchEngine } from './logic/match';
-import { createWorld, processWeeklyTick, processSeasonEnd, applyInboxAction, difficultyConfig } from './logic/engine';
-import { teamsForTier, cupRoundThisWeek, playerCupTie } from './logic/league';
-import { applyLeagueResult, applyCupResult, getDueUnplayedFixture } from './logic/matchFlow';
-import { LEAGUE_TIERS, ACADEMY_LEVELS, DIFFICULTIES, DNA_TYPES, DEFAULT_TACTICS, PLAYING_STYLES, FORMATIONS, defaultYouthTactics, defaultFacilities as createDefaultFacilities, money } from './logic/constants';
-import { evaluateBid, playerAcceptsMove, evaluateContractOffer, canLoanOut, loanDestination, isTransferWindowOpen, settlingInMorale, computeSaleValuation, createSellOnClause } from './logic/transfers';
+import { applyInboxAction, difficultyConfig } from './logic/engine';
+import { Session, fixtureMatch } from './logic/session';
+import { LEAGUE_TIERS, ACADEMY_LEVELS, DIFFICULTIES, DNA_TYPES, DEFAULT_TACTICS, defaultYouthTactics, money } from './logic/constants';
+import { canLoanOut, loanDestination } from './logic/transfers';
 import { createRecruitmentTarget, applyRecruitAction, applyProtectionAction, canRecruitExternally, wonderkidSlots, wonderkidCount } from './logic/recruitment';
 import { computeWeeklyFinances, stadiumExpansionCost, stadiumExpansionSeats } from './logic/economy';
 import { scoutRevealLevel, hasStaff } from './logic/staff';
-import { progressScouting } from './logic/scouting';
 import { createScoutMission, scoutCountryName, MIN_SCOUT_BUDGET } from './logic/scoutingMissions';
 import { lineupSize, remapLineupForFormation } from './logic/lineup';
 import { previewYouthFixture, splitAcademyByAgeGroup } from './logic/youth';
-import { getDateForWeekAndDay } from './logic/dateUtils';
-import { pick } from './logic/rng';
 import {
   SAVE_SCHEMA_VERSION, PLAYER_CLUB_ID, migrateSaveData, validateImportedSave,
   renamePlayerClub, isPlayerFixtureTeam, comparablePlayers,
@@ -51,10 +47,9 @@ import {
   GAME_MODES, getAvailableViews, getSafeView, filterTasksForMode,
   getModeLabel, hasDynastyScope
 } from './logic/gameModes';
-import { difficultyIncomeMultiplier, scaleAiSquad, scaleAiStrength, matchInjuryMultiplier } from './logic/difficulty';
+import { difficultyIncomeMultiplier, scaleAiStrength } from './logic/difficulty';
 import {
-  facilityUpgradeWeeks, medicalInjuryMultiplier, mentorActionMultiplier,
-  opponentStrengthEstimate, scoutingProgressPerWeek, scoutingProspectQualityBonus
+  facilityUpgradeWeeks, mentorActionMultiplier, opponentStrengthEstimate
 } from './logic/clubSystems';
 import './App.css';
 
@@ -236,6 +231,7 @@ function writeSavedGames(records) {
 }
 
 function App() {
+  const [initialSession] = useState(() => Session.createNew({ clubName: 'Dynasty FC', gameMode: GAME_MODES.DYNASTY, seed: 1 }));
   const [gameStarted, setGameStarted] = useState(false);
   const [savedGames, setSavedGames] = useState(readSavedGames);
   const [activeSaveId, setActiveSaveId] = useState(null);
@@ -243,18 +239,18 @@ function App() {
   const [newSaveForm, setNewSaveForm] = useState(defaultNewSaveForm);
   const [saveMessage, setSaveMessage] = useState('');
   const autosavePendingRef = useRef(false);
-  const [week, setWeek] = useState(1);
-  const [season, setSeason] = useState(1);
-  const [day, setDay] = useState(1);
+  const [week, setWeek] = useState(initialSession.week);
+  const [season, setSeason] = useState(initialSession.season);
+  const [day, setDay] = useState(initialSession.day);
   const [view, setView] = useState('dashboard');
   const [selectedPlayer, setSelectedPlayer] = useState(null);
   const [compareIds, setCompareIds] = useState(() => []);
   const [showCompareModal, setShowCompareModal] = useState(false);
-  const [playerIdCounter, setPlayerIdCounter] = useState(1);
+  const [playerIdCounter, setPlayerIdCounter] = useState(initialSession.playerIdCounter);
   const [showCalendarModal, setShowCalendarModal] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  const [scoutReports, setScoutReports] = useState([]);
-  const [transferTargets, setTransferTargets] = useState([]);
+  const [scoutReports, setScoutReports] = useState(initialSession.scoutReports);
+  const [transferTargets, setTransferTargets] = useState(initialSession.transferTargets);
   const [lastMatchReport, setLastMatchReport] = useState(null);
   const liveMatchRef = useRef(null);
   const [liveMatchActive, setLiveMatchActive] = useState(false);
@@ -263,46 +259,10 @@ function App() {
   const [contractMessage, setContractMessage] = useState('');
   const [recruitMessage, setRecruitMessage] = useState('');
   const [scoutMissionMessage, setScoutMissionMessage] = useState('');
-  const [settings, setSettings] = useState({
-    ...createDefaultSettings()
-  });
-  const [world, setWorld] = useState(() => createWorld('Dynasty FC', { tier: 2 }));
-  const [club, setClub] = useState({
-    id: PLAYER_CLUB_ID,
-    name: "Dynasty FC",
-    gameMode: GAME_MODES.DYNASTY,
-    balance: 1000000,
-    reputation: 72,
-    level: 8,
-    prestige: 68,
-    academyLevel: 3,
-    debt: 0,
-    squad: [],
-    academy: [],
-    transferList: [],
-    sponsorDeal: null,
-    staffList: [],
-    stadium: {
-      name: "Dynasty Arena",
-      capacity: 2500,
-    },
-    facilities: {
-      ...createDefaultFacilities()
-    },
-    staff: {
-      headOfYouth: { name: "Marcus Thorne", skill: 75, wage: 5000 },
-      coach: { name: "Elena Rodriguez", skill: 82, wage: 8000 },
-    },
-    tactics: { ...DEFAULT_TACTICS },
-    youthTactics: defaultYouthTactics(),
-    dna: {
-      academyFocus: 80,
-      attackingStyle: 65,
-      type: 'technique',
-      secondaryTypes: []
-    }
-  });
-  const [schedule, setSchedule] = useState([]);
+  const [settings, setSettings] = useState(() => ({ ...initialSession.settings }));
+  const [world, setWorld] = useState(() => initialSession.world);
+  const [club, setClub] = useState(() => initialSession.club);
+  const [schedule, setSchedule] = useState(() => initialSession.schedule);
 
   // Keep the save list in sync when another tab saves, deletes or imports.
   useEffect(() => {
@@ -341,126 +301,38 @@ function App() {
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, []);
 
-  const createStartingSquads = useCallback((dnaType = 'technique') => {
-    let currentId = 1;
-    const initialSquad = [];
-    for (let i = 0; i < 20; i++) {
-      initialSquad.push(generateRandomPlayer(currentId++, 18, 32));
-    }
-    const initialAcademy = generateStartingAcademy(currentId, 8, dnaType);
-    currentId += initialAcademy.length;
+  const buildSession = useCallback((base = {}) => new Session({
+    week: base.week ?? week,
+    season: base.season ?? season,
+    day: base.day ?? day,
+    playerIdCounter: base.playerIdCounter ?? playerIdCounter,
+    club: base.club ?? club,
+    world: base.world ?? world,
+    schedule: base.schedule ?? schedule,
+    settings: base.settings ?? settings,
+    scoutReports: base.scoutReports ?? scoutReports,
+    transferTargets: base.transferTargets ?? transferTargets
+  }), [week, season, day, playerIdCounter, club, world, schedule, settings, scoutReports, transferTargets]);
 
-    return { initialSquad, initialAcademy, currentId };
+  const commitSession = useCallback((session, options = {}) => {
+    setWeek(session.week);
+    setSeason(session.season);
+    setDay(session.day);
+    setPlayerIdCounter(session.playerIdCounter);
+    setClub(session.club);
+    setWorld(session.world);
+    setSchedule(session.schedule);
+    setSettings(session.settings);
+    setScoutReports(session.scoutReports);
+    setTransferTargets(session.transferTargets);
+    if (options.resetSnapshot) savedSnapshotRef.current = null;
   }, []);
-
-  const generateSchedule = useCallback((seasonNum, playerClubName, worldState) => {
-    const tier = worldState?.playerTier || 2;
-    const leagueName = LEAGUE_TIERS[tier - 1].name;
-    const teamsList = worldState
-      ? teamsForTier(worldState.aiClubs, tier, playerClubName, tier)
-      : [playerClubName || 'Dynasty FC'];
-    if (teamsList.length < 2) return [];
-    const numTeams = teamsList.length;
-    const newSchedule = [];
-
-    let weekIndex = 1;
-    const roundTeams = [...teamsList];
-    const roundsFixtures = [];
-
-    // Circle algorithm to generate 17 rounds
-    for (let round = 0; round < numTeams - 1; round++) {
-      const roundMatches = [];
-      for (let i = 0; i < numTeams / 2; i++) {
-        const homeIdx = i;
-        const awayIdx = numTeams - 1 - i;
-        roundMatches.push({
-          home: roundTeams[homeIdx],
-          away: roundTeams[awayIdx]
-        });
-      }
-      roundsFixtures.push(roundMatches);
-
-      const last = roundTeams.pop();
-      roundTeams.splice(1, 0, last);
-    }
-
-    const allRounds = [];
-    // Leg 1: Alternate home/away based on round and match index
-    roundsFixtures.forEach((roundMatches, rIdx) => {
-      allRounds.push(
-        roundMatches.map((m, mIdx) => {
-          const swap = (rIdx + mIdx) % 2 === 0;
-          return {
-            home: swap ? m.away : m.home,
-            away: swap ? m.home : m.away
-          };
-        })
-      );
-    });
-    // Leg 2: Swap home/away from Leg 1
-    roundsFixtures.forEach((roundMatches, rIdx) => {
-      allRounds.push(
-        roundMatches.map((m, mIdx) => {
-          const swap = (rIdx + mIdx) % 2 === 0;
-          return {
-            home: swap ? m.home : m.away,
-            away: swap ? m.away : m.home
-          };
-        })
-      );
-    });
-
-    // Convert to schedule weeks, assigning random kickoff days [5, 6, 6, 6, 6, 6, 7, 7, 1]
-    allRounds.forEach((roundMatches) => {
-      const days = [5, 6, 6, 6, 6, 6, 7, 7, 1];
-      for (let k = days.length - 1; k > 0; k--) {
-        const j = Math.floor(Math.random() * (k + 1));
-        [days[k], days[j]] = [days[j], days[k]];
-      }
-
-      const weekMatches = roundMatches.map((m, mIdx) => ({
-        ...m,
-        ...(m.home === playerClubName ? { homeClubId: worldState?.playerClubId || PLAYER_CLUB_ID } : {}),
-        ...(m.away === playerClubName ? { awayClubId: worldState?.playerClubId || PLAYER_CLUB_ID } : {}),
-        played: false,
-        homeGoals: null,
-        awayGoals: null,
-        matchDay: days[mIdx]
-      }));
-
-      newSchedule.push({
-        week: weekIndex++,
-        season: seasonNum,
-        leagueName,
-        matches: weekMatches
-      });
-    });
-
-    setSchedule(newSchedule);
-    return newSchedule;
-  }, []);
-
-  // Prepare a default game in the background so the menu can start immediately.
-  useEffect(() => {
-    const { initialSquad, initialAcademy, currentId } = createStartingSquads();
-    const defaultWorld = createWorld('Dynasty FC', { tier: 2 });
-
-    setPlayerIdCounter(currentId);
-    setWorld(defaultWorld);
-    setClub(prev => ({
-      ...prev,
-      squad: initialSquad,
-      academy: initialAcademy
-    }));
-    generateSchedule(1, 'Dynasty FC', defaultWorld);
-  }, [createStartingSquads, generateSchedule]);
 
   const startNewSave = () => {
     const clubName = newSaveForm.clubName.trim() || defaultNewSaveForm.clubName;
     const managerName = newSaveForm.managerName.trim() || defaultNewSaveForm.managerName;
     const gameMode = newSaveForm.gameMode || defaultNewSaveForm.gameMode;
     const dnaType = newSaveForm.dnaType || 'technique';
-    const { initialSquad, initialAcademy, currentId } = createStartingSquads(dnaType);
     const isFounderMode = gameMode === GAME_MODES.FOUNDER;
     const stadiumName = isFounderMode
       ? (newSaveForm.stadiumName.trim() || `${clubName} Ground`)
@@ -468,79 +340,36 @@ function App() {
     const startingBudget = isFounderMode
       ? 0
       : Number(newSaveForm.startingBudget) || defaultNewSaveForm.startingBudget;
-    const startingTier = isFounderMode ? 4 : 2;
-    const newWorld = createWorld(clubName, { tier: startingTier, difficulty: newSaveForm.difficulty, gameMode });
-    const startingStaff = isFounderMode
-      ? {
-        headOfYouth: { name: "Part-Time Youth Lead", skill: 42, wage: 1200 },
-        coach: { name: "Local First-Team Coach", skill: 46, wage: 1500 },
-      }
-      : {
-        headOfYouth: { name: "Marcus Thorne", skill: 75, wage: 5000 },
-        coach: { name: "Elena Rodriguez", skill: 82, wage: 8000 },
-      };
+
+    const session = Session.createNew({
+      slotName: newSaveForm.slotName,
+      gameMode,
+      clubName,
+      managerName,
+      stadiumName,
+      startingBudget,
+      academyFocus: isFounderMode ? 45 : (Number(newSaveForm.academyFocus) || defaultNewSaveForm.academyFocus),
+      attackingStyle: Number(newSaveForm.attackingStyle) || defaultNewSaveForm.attackingStyle,
+      difficulty: newSaveForm.difficulty,
+      dnaType,
+      seed: ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0) || 1
+    });
 
     resetLiveMatch();
-    savedSnapshotRef.current = null;
-    setWeek(1);
-    setSeason(1);
-    setDay(1);
     setView('dashboard');
     setSelectedPlayer(null);
     setCompareIds([]);
     setShowCompareModal(false);
-    setPlayerIdCounter(currentId);
     setShowCalendarModal(false);
-    setScoutReports([]);
-    setTransferTargets([]);
     setLastMatchReport(null);
     setActiveSaveId(null);
     setSaveMessage('');
-    setSettings(createDefaultSettings(gameMode));
+    setTransferMessage('');
+    setContractMessage('');
+    setRecruitMessage('');
+    setScoutMissionMessage('');
     setCompletedTaskIds(initialCompletedTaskIds(1, gameMode, 'dashboard'));
-    setWorld(newWorld);
-    setClub({
-      id: PLAYER_CLUB_ID,
-      name: clubName,
-      gameMode,
-      managerName,
-      balance: startingBudget,
-      reputation: isFounderMode ? 12 : 72,
-      level: isFounderMode ? 1 : 8,
-      prestige: isFounderMode ? 0 : 68,
-      academyLevel: isFounderMode ? 1 : 3,
-      debt: 0,
-      leagueName: LEAGUE_TIERS[startingTier - 1].name,
-      foundedSeason: 1,
-      honors: [],
-      history: [],
-      transferList: [],
-      sponsorDeal: null,
-      staffList: [],
-      hardcoreRules: isFounderMode ? {
-        reducedSponsorIncome: true,
-        reducedTicketYield: true,
-        expensiveFacilityUpgrades: true,
-        noInheritedPrestige: true
-      } : null,
-      squad: initialSquad,
-      academy: initialAcademy,
-      stadium: {
-        name: stadiumName,
-        capacity: 2500,
-      },
-      facilities: createDefaultFacilities(),
-      staff: startingStaff,
-      tactics: { ...DEFAULT_TACTICS, tempo: Number(newSaveForm.attackingStyle) || 65 },
-      youthTactics: defaultYouthTactics(),
-      dna: {
-        academyFocus: isFounderMode ? 45 : Number(newSaveForm.academyFocus) || defaultNewSaveForm.academyFocus,
-        attackingStyle: Number(newSaveForm.attackingStyle) || defaultNewSaveForm.attackingStyle,
-        type: dnaType,
-        secondaryTypes: []
-      }
-    });
-    generateSchedule(1, clubName, newWorld);
+    commitSession(session, { resetSnapshot: true });
     setGameStarted(true);
   };
 
@@ -630,38 +459,29 @@ function App() {
     if (!saveRecord) return;
 
     try {
-      const saveData = migrateSaveData(saveRecord.data);
-      const loaded = {
-        week: saveData.week ?? 1,
-        season: saveData.season ?? 1,
-        day: saveData.day ?? 1,
-        scoutReports: saveData.scoutReports ?? [],
-        transferTargets: saveData.transferTargets ?? [],
-        settings: saveData.settings,
-        club: { ...saveData.club, gameMode: saveData.club?.gameMode || GAME_MODES.DYNASTY },
-        world: saveData.world,
-        schedule: saveData.schedule
-      };
+      const migrated = migrateSaveData(saveRecord.data);
+      const session = Session.fromSave(saveRecord.data);
       resetLiveMatch();
-      savedSnapshotRef.current = loaded;
-      setWeek(loaded.week);
-      setSeason(loaded.season);
-      setDay(loaded.day);
-      const loadedView = getSafeView(saveData.view ?? 'dashboard', loaded.club.gameMode);
+      savedSnapshotRef.current = {
+        week: session.week,
+        season: session.season,
+        day: session.day,
+        scoutReports: session.scoutReports,
+        transferTargets: session.transferTargets,
+        settings: session.settings,
+        club: session.club,
+        world: session.world,
+        schedule: session.schedule
+      };
+      const loadedView = getSafeView(migrated.view ?? 'dashboard', session.club.gameMode);
       setView(loadedView);
       setSelectedPlayer(null);
       setCompareIds([]);
       setShowCompareModal(false);
-      setPlayerIdCounter(saveData.playerIdCounter);
       setShowCalendarModal(false);
-      setScoutReports(loaded.scoutReports);
-      setTransferTargets(loaded.transferTargets);
       setLastMatchReport(null);
-      setCompletedTaskIds(new Set(saveData.completedTaskIds));
-      setSettings(loaded.settings);
-      setClub(loaded.club);
-      setWorld(loaded.world);
-      setSchedule(loaded.schedule);
+      setCompletedTaskIds(new Set(migrated.completedTaskIds));
+      commitSession(session);
       setGameStarted(true);
       setActiveSaveId(saveRecord.id);
       setSaveMessage('');
@@ -778,74 +598,23 @@ function App() {
     reader.readAsText(file);
   };
 
-  const calculateWageBill = useCallback(() => {
-    const squadWages = club.squad.reduce((sum, p) => sum + p.contract.wage, 0);
-    const staffWages = Object.values(club.staff || {}).reduce((sum, s) => sum + (s.wage || 0), 0)
-      + (club.staffList || []).reduce((sum, s) => sum + (s.wage || 0), 0);
-    return squadWages + staffWages;
-  }, [club]);
-
-  // `base` lets the caller advance from freshly-computed post-match state
-  // instead of the render's (stale) club/world/schedule closures. This is what
-  // keeps an auto-advance after a Sunday match from discarding the result.
-  const advanceWeek = useCallback((base) => {
-    const baseClub = base?.club ?? club;
-    const baseWorld = base?.world ?? world;
-    const baseSchedule = base?.schedule ?? schedule;
-    const tick = processWeeklyTick({ club: baseClub, world: baseWorld, week, season, playerIdCounter, settings });
-    let nextClub = tick.club;
-    let nextWorld = tick.world;
-    let idCounter = tick.playerIdCounter;
-
-    if (week >= 34) {
-      const rollover = processSeasonEnd({ club: nextClub, world: nextWorld, season, schedule: baseSchedule, playerIdCounter: idCounter });
-      nextClub = rollover.club;
-      nextWorld = rollover.world;
-      idCounter = rollover.playerIdCounter;
-      const nextSeason = season + 1;
-      setSeason(nextSeason);
-      resetLiveMatch();
-    savedSnapshotRef.current = null;
-    setWeek(1);
-      generateSchedule(nextSeason, nextClub.name, nextWorld);
-      nextClub = { ...nextClub, leagueName: LEAGUE_TIERS[nextWorld.playerTier - 1].name };
-    } else {
-      setWeek(prev => prev + 1);
-    }
-
-    setPlayerIdCounter(idCounter);
-    setClub(nextClub);
-    setWorld(nextWorld);
-    // Scouting accuracy is purely time-based - another week watched is
-    // another week sharper, at no cost.
-    const scoutingProgress = scoutingProgressPerWeek(nextClub);
-    const missionReports = tick.scoutMissionReports || [];
-    setScoutReports(prev => [...progressScouting(prev, scoutingProgress), ...missionReports].slice(-MAX_TRACKED_SCOUT_REPORTS));
-    setTransferTargets(prev => progressScouting(prev, scoutingProgress));
-  }, [club, world, week, season, playerIdCounter, settings, schedule, generateSchedule]);
+  const calculateWageBill = useCallback(() => buildSession().wageBill(), [buildSession]);
 
   const advanceDay = (base) => {
-    const nextDay = day >= 7 ? 1 : day + 1;
-    if (day >= 7) {
-      setDay(1);
-      advanceWeek(base);
-    } else {
-      setDay(prev => prev + 1);
+    const session = buildSession(base);
+    const beforeSeason = session.season;
+    session.advanceDay();
+    if (session.season !== beforeSeason) {
+      resetLiveMatch();
     }
-    setCompletedTaskIds(initialCompletedTaskIds(nextDay, club.gameMode, view));
+    commitSession(session, { resetSnapshot: session.season !== beforeSeason });
+    setCompletedTaskIds(initialCompletedTaskIds(session.day, session.club.gameMode, view));
   };
 
   const promotePlayer = (playerId) => {
-    setClub(prev => {
-      const index = prev.academy.findIndex(p => p.id === playerId);
-      if (index !== -1) {
-        const player = prev.academy[index];
-        const newAcademy = [...prev.academy];
-        newAcademy.splice(index, 1);
-        return { ...prev, squad: [...prev.squad, player], academy: newAcademy };
-      }
-      return prev;
-    });
+    const session = buildSession();
+    session.promotePlayer(playerId);
+    commitSession(session);
   };
 
   const MAX_COMPARE = 4;
@@ -871,206 +640,11 @@ function App() {
     setShowCompareModal(false);
   };
 
-  const getPlayerCupMatchForWeek = (weekNum) => {
-    const dueCup = cupRoundThisWeek(weekNum)
-      .map(({ cupId, roundIndex }) => {
-        const cup = world.cups?.[cupId];
-        if (!cup || cup.roundIndex !== roundIndex) return null;
-        const tie = playerCupTie(cup, club.name, club.id);
-        return tie ? { ...tie, cup } : null;
-      })
-      .find(Boolean);
-    if (!dueCup) return null;
-    return {
-      competition: dueCup.cupName,
-      cupId: dueCup.cupId,
-      roundName: dueCup.roundName,
-      matchDay: dueCup.matchDay,
-      opponent: dueCup.opponent,
-      home: dueCup.home ? club.name : dueCup.opponent,
-      away: dueCup.home ? dueCup.opponent : club.name,
-      ...(dueCup.home ? { homeClubId: club.id } : { awayClubId: club.id }),
-      played: false,
-      isCup: true
-    };
-  };
-
-  // Builds the opposition from its persistent AI squad; falls back to a
-  // generated squad only for saves that somehow lack one.
-  const buildOpponentTeam = (opponentName) => {
-    const opponentClub = world.aiClubs.find(c => c.name === opponentName);
-    const config = difficultyConfig(world);
-    const opponentStrength = scaleAiStrength(opponentClub?.strength ?? 60, config);
-    const baseSquad = opponentClub?.squad?.length >= 11
-      ? opponentClub.squad
-      : Array(14).fill(null).map((_, i) =>
-        generateRandomPlayer(-(i + 1), 20, 32, false, { qualityBonus: (opponentClub?.strength ?? 60) - 60 })
-      );
-    const squad = scaleAiSquad(baseSquad, config);
-    const tactics = {
-      ...DEFAULT_TACTICS,
-      formation: opponentClub?.formation && FORMATIONS[opponentClub.formation] ? opponentClub.formation : pick(Object.keys(FORMATIONS)),
-      style: opponentClub?.tacticalProfile && PLAYING_STYLES[opponentClub.tacticalProfile] ? opponentClub.tacticalProfile : 'possession'
-    };
-    return { name: opponentName, squad, tactics, strength: opponentStrength };
-  };
-
-  // Validates this week's fixture and assembles both teams, without simulating
-  // anything yet: the result feeds either the live match or an instant sim.
-  const prepareMatch = () => {
-    const config = difficultyConfig(world);
-    const options = { injuryMultiplier: matchInjuryMultiplier(config) };
-    const playerInjuryMultiplier = matchInjuryMultiplier(config, medicalInjuryMultiplier(club));
-    const withPlayerMedical = isPlayerHome => ({
-      ...options,
-      ...(isPlayerHome
-        ? { homeInjuryMultiplier: playerInjuryMultiplier }
-        : { awayInjuryMultiplier: playerInjuryMultiplier })
-    });
-
-    const cupMatch = getPlayerCupMatchForWeek(week);
-    if (cupMatch) {
-      if (day < cupMatch.matchDay) {
-        return {
-          ok: false,
-          message: `The ${cupMatch.competition} tie is scheduled for ${getDateForWeekAndDay(week, cupMatch.matchDay)}. Please advance the day first.`
-        };
-      }
-      const cup = world.cups?.[cupMatch.cupId];
-      if (!cup || cup.winner) {
-        return { ok: false, message: 'This cup tie is no longer available.' };
-      }
-      const isPlayerHome = isPlayerFixtureTeam(cupMatch, 'home', club);
-      const playerTeam = { name: club.name, squad: club.squad, tactics: club.tactics, dna: club.dna, academyLevel: club.academyLevel };
-      const rivalTeam = buildOpponentTeam(cupMatch.opponent);
-      return {
-        ok: true,
-        type: 'cup',
-        cupMatch,
-        isPlayerHome,
-        homeTeam: isPlayerHome ? playerTeam : rivalTeam,
-        awayTeam: isPlayerHome ? rivalTeam : playerTeam,
-        options: { ...withPlayerMedical(isPlayerHome), bigMatch: true }
-      };
-    }
-
-    const currentWeekSchedule = schedule.find(m => m.week === week);
-    if (!currentWeekSchedule) {
-      return { ok: false, message: 'No match scheduled this week.' };
-    }
-    const playerMatch = currentWeekSchedule.matches.find(
-      m => isPlayerFixtureTeam(m, 'home', club) || isPlayerFixtureTeam(m, 'away', club)
-    );
-    if (!playerMatch) {
-      return { ok: false, message: 'No fixture for your club this week.' };
-    }
-    if (playerMatch.played) {
-      return { ok: false, message: 'This match has already been played.' };
-    }
-    if (day < playerMatch.matchDay) {
-      return {
-        ok: false,
-        message: `The match is scheduled for ${getDateForWeekAndDay(week, playerMatch.matchDay)}. Please advance the day first.`
-      };
-    }
-    const isPlayerHome = isPlayerFixtureTeam(playerMatch, 'home', club);
-    const playerTeam = { name: club.name, squad: club.squad, tactics: club.tactics, dna: club.dna, academyLevel: club.academyLevel };
-    const rivalTeam = buildOpponentTeam(isPlayerHome ? playerMatch.away : playerMatch.home);
-    return {
-      ok: true,
-      type: 'league',
-      playerMatch,
-      currentWeekSchedule,
-      isPlayerHome,
-      homeTeam: isPlayerHome ? playerTeam : rivalTeam,
-      awayTeam: isPlayerHome ? rivalTeam : playerTeam,
-      options: withPlayerMedical(isPlayerHome)
-    };
-  };
-
-  // Man-of-the-match pick from the player's own players, by rating.
-  const bestPlayerFromResult = (squad, ratings) => {
-    const ourRatings = Object.entries(ratings)
-      .filter(([id]) => squad.some(p => String(p.id) === id))
-      .sort((a, b) => b[1] - a[1]);
-    return ourRatings.length
-      ? { name: squad.find(p => String(p.id) === ourRatings[0][0])?.name, rating: ourRatings[0][1] }
-      : null;
-  };
-
-  // Applies a finished cup result to club/world state. The state transition is
-  // computed as a plain value (logic/matchFlow) and only then committed, so an
-  // auto-advance can continue from the freshly-completed state.
-  const completeCupMatch = (result, prep) => {
-    const applied = applyCupResult({ club, world, week, season, result, prep });
-    if (!applied.ok) return { ok: false, message: applied.message };
-    const { club: nextClub, world: nextWorld, outcome, cupMatch, opponentName } = applied;
-
-    setClub(nextClub);
-    setWorld(nextWorld);
-
-    setLastMatchReport({
-      homeName: cupMatch.home,
-      awayName: cupMatch.away,
-      homeGoals: result.homeGoals,
-      awayGoals: result.awayGoals,
-      events: result.events,
-      stats: result.stats,
-      momentum: result.momentum,
-      bestPlayer: bestPlayerFromResult(nextClub.squad, result.ratings),
-      competition: outcome.cup.name
-    });
-
-    if (settings.autoAdvanceAfterMatch && todaysTasksVisited) {
-      autosavePendingRef.current = true;
-      advanceDay({ club: nextClub, world: nextWorld, schedule });
-    }
-
-    return {
-      ok: true,
-      message: `${outcome.cup.name}: ${cupMatch.home} ${result.homeGoals} - ${result.awayGoals} ${cupMatch.away}${outcome.playerTie.penalties ? ' (pens)' : ''}`
-    };
-  };
-
-  // Applies a finished league result: rest of round, tables, form, confidence.
-  // Like the cup flow, the new club/world/schedule are computed as plain values
-  // first, then committed, so an auto-advance uses the post-match state.
-  const completeLeagueMatch = (result, prep) => {
-    const applied = applyLeagueResult({ club, world, schedule, week, result, prep });
-    const { club: nextClub, world: nextWorld, schedule: nextSchedule, playerMatch } = applied;
-
-    setSchedule(nextSchedule);
-    setClub(nextClub);
-    setWorld(nextWorld);
-
-    setLastMatchReport({
-      homeName: playerMatch.home,
-      awayName: playerMatch.away,
-      homeGoals: result.homeGoals,
-      awayGoals: result.awayGoals,
-      events: result.events,
-      stats: result.stats,
-      momentum: result.momentum,
-      bestPlayer: bestPlayerFromResult(nextClub.squad, result.ratings)
-    });
-
-    if (settings.autoAdvanceAfterMatch && todaysTasksVisited) {
-      autosavePendingRef.current = true;
-      advanceDay({ club: nextClub, world: nextWorld, schedule: nextSchedule });
-    }
-
-    return {
-      ok: true,
-      message: `${playerMatch.home} ${result.homeGoals} - ${result.awayGoals} ${playerMatch.away}`
-    };
-  };
-
-  // Kick off a live, watchable match for this week's fixture. The result is
-  // only applied when the live match finishes (finishLiveMatch).
+  // Kick off a live, watchable match for this week's fixture via Session.
   const startMatchday = () => {
     if (liveMatchActive) return { ok: false, message: 'A match is already in progress.' };
-    const prep = prepareMatch();
-    if (!prep.ok) return prep;
+    const prep = buildSession().prepareMatch();
+    if (!prep.ok) return { ok: false, message: prep.message || 'No match ready.' };
     const engineState = MatchEngine.createLive(prep.homeTeam, prep.awayTeam, {
       ...prep.options,
       aiSides: [prep.isPlayerHome ? 'away' : 'home']
@@ -1084,34 +658,31 @@ function App() {
     const live = liveMatchRef.current;
     if (!live) return { ok: false, message: 'No live match in progress.' };
     const result = MatchEngine.finalizeLive(live.engineState);
-    const outcome = live.prep.type === 'cup'
-      ? completeCupMatch(result, live.prep)
-      : completeLeagueMatch(result, live.prep);
+    const session = buildSession();
+    const outcome = session.completeMatch(result, live.prep);
+    if (!outcome.ok) return outcome;
+    if (outcome.report) setLastMatchReport(outcome.report);
     liveMatchRef.current = null;
     setLiveMatchActive(false);
+
+    if (session.settings.autoAdvanceAfterMatch && todaysTasksVisited) {
+      autosavePendingRef.current = true;
+      const beforeSeason = session.season;
+      session.advanceDay();
+      if (session.season !== beforeSeason) {
+        resetLiveMatch();
+        savedSnapshotRef.current = null;
+      }
+      setCompletedTaskIds(initialCompletedTaskIds(session.day, session.club.gameMode, view));
+    }
+    commitSession(session);
     return outcome;
   };
 
-  const MAX_TRACKED_SCOUT_REPORTS = 16;
-
   const generateScoutReports = () => {
-    const capacity = Math.max(0, MAX_TRACKED_SCOUT_REPORTS - scoutReports.length);
-    if (capacity === 0) return;
-    const count = Math.min(4, capacity);
-    const academyBiasCount = settings.youthFocus ? Math.min(3, count) : Math.min(1, count);
-    const reveal = scoutRevealLevel(club);
-    const qualityBonus = scoutingProspectQualityBonus(club);
-    const newReports = Array.from({ length: count }, (_, index) => {
-      const player = generateRandomPlayer(playerIdCounter + index, 15, 22, index < academyBiasCount, { scoutedLevel: reveal, qualityBonus });
-      return {
-        ...player,
-        askingPrice: Math.max(20000, Math.round(marketValue(player) * 0.9)),
-        scoutGrade: Math.min(99, Math.floor((player.potential * 0.65) + (player.skill * 0.35))),
-        watched: 1
-      };
-    });
-    setPlayerIdCounter(prev => prev + newReports.length);
-    setScoutReports(prev => [...prev, ...newReports]);
+    const session = buildSession();
+    session.generateScoutReports();
+    commitSession(session);
   };
 
   // Dispatch an overseas scouting mission: pay a budget now, get a report of
@@ -1192,64 +763,70 @@ function App() {
   };
 
   const addScoutTarget = (playerId) => {
-    const target = scoutReports.find(p => p.id === playerId);
-    if (!target || transferTargets.some(p => p.id === playerId)) return;
-    setTransferTargets(prev => [...prev, target]);
+    const session = buildSession();
+    session.addScoutTarget(playerId);
+    commitSession(session);
+  };
+
+  // ---------- Registration, youth contract decisions, buy-back & free agents ----------
+
+  const handleSetRegistered = (playerId, on, continental) => {
+    const session = buildSession();
+    const res = session.setRegistered(playerId, on, continental);
+    commitSession(session);
+    return res.error || '';
+  };
+
+  const handleAutoRegister = () => {
+    const session = buildSession();
+    session.autoRegister();
+    commitSession(session);
+  };
+
+  const handleConfirmRegistration = () => {
+    const session = buildSession();
+    const res = session.confirmRegistration();
+    commitSession(session);
+    return res.message;
+  };
+
+  const handleDecideYouth = (playerId, retain) => {
+    const session = buildSession();
+    const msg = session.decideYouth(playerId, retain);
+    commitSession(session);
+    return msg;
+  };
+
+  const handleActivateBuyBack = (clauseId) => {
+    const session = buildSession();
+    const msg = session.activateBuyBack(clauseId);
+    commitSession(session);
+    if (msg) setTransferMessage(msg);
+    return msg;
+  };
+
+  const handleSignFreeAgent = (playerId) => {
+    const session = buildSession();
+    const msg = session.signFreeAgent(playerId);
+    commitSession(session);
+    if (msg) setTransferMessage(msg);
+    return msg;
   };
 
   // ---------- Transfer market handlers ----------
 
   const bidOnTarget = (playerId, amount) => {
-    const target = transferTargets.find(p => p.id === playerId);
-    if (!target || club.balance < amount) return;
-    if (!isTransferWindowOpen(week)) {
-      setTransferMessage('The transfer window is closed.');
-      return;
-    }
-    const verdict = evaluateBid(target, amount);
-    if (verdict.verdict === 'reject') {
-      setTransferMessage(`${target.name}: bid rejected as far too low. They want around $${verdict.counter.toLocaleString()}.`);
-      setTransferTargets(prev => prev.map(p => p.id === playerId ? { ...p, askingPrice: verdict.counter } : p));
-      return;
-    }
-    if (verdict.verdict === 'counter') {
-      setTransferMessage(`${target.name}: counter-offer of $${verdict.counter.toLocaleString()}.`);
-      setTransferTargets(prev => prev.map(p => p.id === playerId ? { ...p, askingPrice: verdict.counter } : p));
-      return;
-    }
-    // Fee agreed - does the player want to come?
-    const wageOffer = wageDemand(target, club.prestige);
-    const decision = playerAcceptsMove(target, club, { tier: world.playerTier, wageOffer, playingTime: true });
-    if (!decision.accepts) {
-      setTransferMessage(`Fee agreed, but ${target.name} rejected the move - it doesn't fit his career goal (${target.careerGoal}).`);
-      return;
-    }
-    setClub(prev => ({
-      ...prev,
-      balance: prev.balance - amount,
-      squad: [...prev.squad, { ...target, morale: settlingInMorale(target), contract: { ...target.contract, wage: wageOffer, years: 3, type: 'professional' } }]
-    }));
-    setTransferTargets(prev => prev.filter(p => p.id !== playerId));
-    setTransferMessage(`${target.name} signs for $${amount.toLocaleString()} on $${wageOffer.toLocaleString()}/week!`);
+    const session = buildSession();
+    const res = session.bidOnTarget(playerId, amount);
+    commitSession(session);
+    if (res.message) setTransferMessage(res.message);
   };
 
   const respondToOffer = (offerId, accept) => {
-    const offer = (world.incomingOffers || []).find(o => o.id === offerId);
-    if (!offer) return;
-    if (accept) {
-      const player = club.squad.find(p => p.id === offer.playerId);
-      if (!player) return;
-      setClub(prev => ({
-        ...prev,
-        balance: prev.balance + offer.amount,
-        squad: prev.squad.filter(p => p.id !== offer.playerId),
-        transferList: (prev.transferList || []).filter(id => id !== offer.playerId)
-      }));
-      setTransferMessage(`${offer.playerName} sold to ${offer.from} for $${offer.amount.toLocaleString()}${offer.sellOn ? ` with a ${offer.sellOn}% sell-on clause` : ''}.`);
-    } else {
-      setTransferMessage(`Offer from ${offer.from} rejected.`);
-    }
-    setWorld(prev => ({ ...prev, incomingOffers: (prev.incomingOffers || []).filter(o => o.id !== offerId) }));
+    const session = buildSession();
+    const msg = session.respondToOffer(offerId, accept);
+    commitSession(session);
+    if (msg) setTransferMessage(msg);
   };
 
   const toggleTransferList = (playerId) => {
@@ -1264,46 +841,18 @@ function App() {
     });
   };
 
-  // Proactively sell a squad player "now" to a found buyer, keeping a
-  // manager-chosen sell-on % that can pay out on a future resale (see
-  // processSellOnClauses at season end).
   const sellPlayer = (playerId, sellOnPct) => {
-    if (!isTransferWindowOpen(week)) {
-      setTransferMessage('The transfer window is closed.');
-      return;
-    }
-    const player = club.squad.find(p => p.id === playerId);
-    if (!player) return;
-    if (club.squad.length <= 11) {
-      setTransferMessage('You cannot sell below a minimum squad of 11 players.');
-      return;
-    }
-    const valuation = computeSaleValuation(player, sellOnPct, world);
-    setClub(prev => ({
-      ...prev,
-      balance: prev.balance + valuation.fee,
-      squad: prev.squad.filter(p => p.id !== playerId),
-      transferList: (prev.transferList || []).filter(id => id !== playerId)
-    }));
-    if (valuation.sellOnPct > 0) {
-      const clause = createSellOnClause({ player, buyer: valuation.buyer, sellOnPct: valuation.sellOnPct, fee: valuation.fee, season });
-      setWorld(prev => ({ ...prev, sellOnClauses: [...(prev.sellOnClauses || []), clause] }));
-    }
-    setTransferMessage(`${player.name} sold to ${valuation.buyer} for $${valuation.fee.toLocaleString()}${valuation.sellOnPct > 0 ? ` with a ${valuation.sellOnPct}% sell-on clause` : ''}.`);
+    const session = buildSession();
+    const msg = session.sellPlayer(playerId, sellOnPct);
+    commitSession(session);
+    if (msg) setTransferMessage(msg);
   };
 
   const respondToAgentOffer = (accept) => {
-    const offer = world.agentOffer;
-    if (!offer) return;
-    if (accept && club.balance >= offer.askingPrice && isTransferWindowOpen(week)) {
-      setClub(prev => ({
-        ...prev,
-        balance: prev.balance - offer.askingPrice,
-        squad: [...prev.squad, { ...offer.player, morale: settlingInMorale(offer.player) }]
-      }));
-      setTransferMessage(`${offer.player.name} signed via his agent for $${offer.askingPrice.toLocaleString()}.`);
-    }
-    setWorld(prev => ({ ...prev, agentOffer: null }));
+    const session = buildSession();
+    const msg = session.respondToAgentOffer(accept);
+    commitSession(session);
+    if (msg) setTransferMessage(msg);
   };
 
   const loanOutPlayer = (playerId) => {
@@ -1325,33 +874,10 @@ function App() {
   // ---------- Contracts ----------
 
   const offerContract = (playerId, wage, years, isAcademy) => {
-    const list = isAcademy ? club.academy : club.squad;
-    const player = list.find(p => p.id === playerId);
-    if (!player) return;
-    const verdict = evaluateContractOffer(player, club, wage, years);
-    if (verdict.verdict === 'agent-block') {
-      setContractMessage(verdict.message);
-      return;
-    }
-    if (verdict.verdict === 'reject' || verdict.verdict === 'counter') {
-      setContractMessage(`${player.name}: ${verdict.message} (demand ~$${verdict.demand.toLocaleString()}/w)`);
-      return;
-    }
-    const agentFee = verdict.agentFee || 0;
-    if (club.balance < agentFee) {
-      setContractMessage(`Deal agreed but you cannot afford the $${agentFee.toLocaleString()} agent fee.`);
-      return;
-    }
-    const updatePlayerContract = (p) => p.id === playerId
-      ? { ...p, contract: { ...p.contract, wage, years, type: 'professional' }, morale: Math.min(100, (p.morale ?? 75) + 8) }
-      : p;
-    setClub(prev => ({
-      ...prev,
-      balance: prev.balance - agentFee,
-      squad: isAcademy ? prev.squad : prev.squad.map(updatePlayerContract),
-      academy: isAcademy ? prev.academy.map(updatePlayerContract) : prev.academy
-    }));
-    setContractMessage(`${player.name} signed a ${years}-year ${player.contract?.type === 'professional' ? 'renewal' : 'professional contract'} at $${wage.toLocaleString()}/week${agentFee ? ` (agent fee $${agentFee.toLocaleString()})` : ''}.`);
+    const session = buildSession();
+    const res = session.offerContract(playerId, wage, years, isAcademy);
+    commitSession(session);
+    if (res.message) setContractMessage(res.message);
   };
 
   // ---------- Staff ----------
@@ -1453,6 +979,8 @@ function App() {
     const cost = stadiumExpansionCost(club.stadium.capacity);
     const seats = stadiumExpansionSeats(club.stadium.capacity);
     if (club.balance < cost || world.stadiumUpgrade) return;
+    const blocked = buildSession().spendingBlock('upgrade', cost);
+    if (blocked) { setSaveMessage(blocked); return; }
     setClub(prev => ({ ...prev, balance: prev.balance - cost }));
     setWorld(prev => ({ ...prev, stadiumUpgrade: { seats, weeksLeft: 8 } }));
   };
@@ -1460,6 +988,8 @@ function App() {
   const upgradeAcademy = () => {
     const nextLevel = ACADEMY_LEVELS[club.academyLevel];
     if (!nextLevel || club.balance < nextLevel.cost || world.academyUpgrade) return;
+    const blocked = buildSession().spendingBlock('upgrade', nextLevel.cost);
+    if (blocked) { setSaveMessage(blocked); return; }
     setClub(prev => ({ ...prev, balance: prev.balance - nextLevel.cost }));
     setWorld(prev => ({ ...prev, academyUpgrade: { targetLevel: nextLevel.level, weeksLeft: nextLevel.upgradeWeeks } }));
   };
@@ -1529,6 +1059,8 @@ function App() {
     const costMultiplier = club.hardcoreRules?.expensiveFacilityUpgrades ? 150000 : 75000;
     const cost = currentLevel * costMultiplier;
     if (club.balance < cost || currentLevel >= 5 || world.facilityUpgrade) return;
+    const blocked = buildSession().spendingBlock('upgrade', cost);
+    if (blocked) { setSaveMessage(blocked); return; }
     const targetLevel = currentLevel + 1;
     setClub(prev => ({ ...prev, balance: prev.balance - cost }));
     setWorld(prev => ({
@@ -1546,27 +1078,15 @@ function App() {
     return { ok: true, message: `Club renamed to ${renamed.club.name}.` };
   };
 
-  const getPlayerMatchForWeek = (weekNum) => {
-    const weekSchedule = schedule.find(m => m.week === weekNum);
-    if (!weekSchedule || !weekSchedule.matches) return null;
-    const match = weekSchedule.matches.find(m => isPlayerFixtureTeam(m, 'home', club) || isPlayerFixtureTeam(m, 'away', club));
-    if (!match) return null;
-    const opponent = isPlayerFixtureTeam(match, 'home', club) ? match.away : match.home;
-    const resultString = match.played ? `${match.homeGoals} - ${match.awayGoals}` : null;
-    return {
-      ...match,
-      opponent,
-      result: resultString
-    };
-  };
-
-  const currentWeekMatch = getPlayerCupMatchForWeek(week) || getPlayerMatchForWeek(week);
+  const currentSession = buildSession();
+  const allPlayerFixtures = currentSession.playerFixtures();
+  const thisWeekFixture = allPlayerFixtures.find(f => f.week === week && !f.played)
+    || allPlayerFixtures.find(f => f.week === week)
+    || null;
+  const currentWeekMatch = thisWeekFixture ? fixtureMatch(thisWeekFixture, club) : null;
   const currentDayPlan = getDayPlan(day);
   const todaysTasks = getEffectiveTasksForDay(day, club.gameMode);
-  // A senior fixture that is due today (its match day has arrived) but still
-  // unplayed. It blocks advancing the day and keeps the Matchday task from
-  // counting as done just because the screen was visited.
-  const dueUnplayedFixture = getDueUnplayedFixture({ schedule, world, club, week, day });
+  const dueUnplayedFixture = currentSession.dueUnplayedFixture();
   // Every mandatory screen for today has been visited. Used as the auto-advance
   // gate right after a match (the match itself is already played by then).
   const todaysTasksVisited = todaysTasks.every(task => completedTaskIds.has(task.id));
@@ -1811,6 +1331,7 @@ function App() {
 
   return (
     <div id="app">
+      <a className="skip-link" href="#main-content">Skip to main content</a>
       <Sidebar
         activeView={view}
         gameMode={club.gameMode}
@@ -1845,12 +1366,12 @@ function App() {
                   {getModeLabel(club.gameMode)} • {LEAGUE_TIERS[world.playerTier - 1].name} • Rep {world.managerRep ?? 40}
                 </p>
                 <p style={{ fontWeight: 800, fontSize: '1.25rem' }}>{club.managerName || 'Academy Director'}</p>
-                {saveMessage && <p className="save-message">{saveMessage}</p>}
             </div>
           </div>
             <div className="topbar-actions">
+                {saveMessage && <p className="save-message">{saveMessage}</p>}
                 <button
-                  className="topbar-button"
+                  className="topbar-button accent"
                   onClick={handleAdvanceDay}
                   disabled={!allTodaysTasksComplete}
                   title={allTodaysTasksComplete ? undefined : (matchdayBlocked ? `Play your fixture vs ${dueUnplayedFixture.opponent} first` : `Complete today's tasks first (${todaysTasks.filter(t => !completedTaskIds.has(t.id)).length} remaining)`)}
@@ -1864,10 +1385,22 @@ function App() {
             </div>
         </header>
 
-        {view === 'dashboard' && <Dashboard club={club} nextMatch={currentWeekMatch} week={week} day={day} dayPlan={currentDayPlan} tasks={todaysTasks} completedTaskIds={completedTaskIds} recentForm={recentForm} scoutReportsCount={scoutReports.length} onNavigate={navigateToView} onPlayerClick={setSelectedPlayer} />}
+        {view === 'dashboard' && <Dashboard club={club} world={world} schedule={schedule} playerSchedule={playerSchedule} season={season} nextMatch={currentWeekMatch} week={week} day={day} dayPlan={currentDayPlan} tasks={todaysTasks} completedTaskIds={completedTaskIds} recentForm={recentForm} scoutReportsCount={scoutReports.length} onNavigate={navigateToView} onPlayerClick={setSelectedPlayer} />}
         {view === 'inbox' && <Inbox inbox={world.inbox} onAction={handleInboxAction} />}
         {view === 'squad' && <Squad squad={club.squad} onPlayerClick={setSelectedPlayer} compareIds={compareIds} onToggleCompare={toggleCompareSelection} />}
-        {view === 'academy' && <Academy academy={club.academy} onPlayerClick={setSelectedPlayer} onPromote={promotePlayer} compareIds={compareIds} onToggleCompare={toggleCompareSelection} />}
+        {view === 'registration' && (
+          <Registration
+            club={club}
+            world={world}
+            season={season}
+            week={week}
+            onSetRegistered={handleSetRegistered}
+            onAutoRegister={handleAutoRegister}
+            onConfirmRegistration={handleConfirmRegistration}
+            onPlayerClick={setSelectedPlayer}
+          />
+        )}
+        {view === 'academy' && <Academy academy={club.academy} week={week} onPlayerClick={setSelectedPlayer} onPromote={promotePlayer} onDecideYouth={handleDecideYouth} compareIds={compareIds} onToggleCompare={toggleCompareSelection} />}
         {view === 'youth-competitions' && (
           <YouthCompetitions
             youth={world.youth}
@@ -1892,7 +1425,7 @@ function App() {
             message={recruitMessage}
           />
         )}
-        {view === 'league' && <League schedule={schedule} clubName={club.name} currentWeek={week} leagueName={LEAGUE_TIERS[world.playerTier - 1].name} />}
+        {view === 'league' && <League schedule={schedule} clubName={club.name} currentWeek={week} leagueName={LEAGUE_TIERS[world.playerTier - 1].name} world={world} season={season} />}
         {view === 'competitions' && <Competitions world={world} clubName={club.name} />}
         {view === 'scouting' && <Scouting reports={scoutReports} onGenerateReports={generateScoutReports} onShortlist={addScoutTarget} onDismiss={dismissScoutedPlayer} transferTargets={transferTargets} recruitmentTargets={world.recruitmentTargets || []} staffRevealLevel={scoutRevealLevel(club)} onPlayerClick={setSelectedPlayer} missions={world.scoutMissions || []} onStartMission={startScoutMission} missionMessage={scoutMissionMessage} balance={club.balance} />}
         {view === 'shortlist' && <Shortlist targets={transferTargets} balance={club.balance} week={week} onBid={bidOnTarget} onDismiss={dismissScoutedPlayer} staffRevealLevel={scoutRevealLevel(club)} onPlayerClick={setSelectedPlayer} />}
@@ -1928,13 +1461,15 @@ function App() {
             agentOffer={world.agentOffer}
             onAgentOfferResponse={respondToAgentOffer}
             onLoanOut={loanOutPlayer}
+            onBuyBack={handleActivateBuyBack}
+            onSignFreeAgent={handleSignFreeAgent}
             onPlayerClick={setSelectedPlayer}
             message={transferMessage}
           />
         )}
-        {view === 'contracts' && <Contracts club={club} onOffer={offerContract} onPlayerClick={setSelectedPlayer} message={contractMessage} />}
+        {view === 'contracts' && <Contracts club={club} world={world} onOffer={offerContract} onPlayerClick={setSelectedPlayer} message={contractMessage} />}
         {view === 'staff' && <StaffScreen club={club} staffMarket={world.staffMarket || []} onHire={hireStaff} onFire={fireStaff} />}
-        {view === 'finances' && <Finances club={club} world={world} finances={world.weeklyReport?.finance || financesPreview} onAcceptSponsor={acceptSponsor} onExpandStadium={expandStadium} />}
+        {view === 'finances' && <Finances club={club} world={world} week={week} season={season} finances={world.weeklyReport?.finance || financesPreview} onAcceptSponsor={acceptSponsor} onExpandStadium={expandStadium} />}
         {view === 'analytics' && <Analytics club={club} schedule={playerSchedule} weeklyWageBill={calculateWageBill()} report={world.weeklyReport} onPlayerClick={setSelectedPlayer} />}
         {view === 'facilities' && (
           <Facilities
@@ -1988,7 +1523,9 @@ function App() {
         show={showCalendarModal}
         onClose={() => setShowCalendarModal(false)}
         schedule={schedule}
+        fixtures={allPlayerFixtures}
         clubName={club.name}
+        clubId={club.id}
         currentWeek={week}
         currentDay={day}
       />

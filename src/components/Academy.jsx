@@ -1,10 +1,13 @@
 import React from 'react';
 import { splitAcademyByAgeGroup, promotionCheck } from '../logic/youth';
 import { toGrade } from '../logic/constants';
-import { displayPositionForAge, visibilityForAge } from '../logic/player';
+import { visibilityForAge } from '../logic/player';
 import Face from './Face';
 import Icon from './Icon';
 import { activateProps } from './a11y';
+import { displayPosition, posBadgeClass } from './uiHelpers.ts';
+import { AcademyPipeline } from './Charts.tsx';
+import RetainReleasePanel from './RetainReleasePanel.tsx';
 
 const GROUP_DESCRIPTIONS = {
     U13: 'Ages 13-14. Partial visibility: raw grades only. Potential unknown.',
@@ -17,17 +20,17 @@ const GROUP_DESCRIPTIONS = {
 const PotentialCell = ({ player }) => {
     const visibility = visibilityForAge(player.age);
     if (visibility.grades) {
-        return <span className="stat-badge" style={{ background: 'rgba(6,182,212,0.1)', color: 'var(--accent-color)' }}>{toGrade(player.potential)}</span>;
+        return <span className="stat-badge grade-pill">{toGrade(player.potential)}</span>;
     }
     if (visibility.showPotential === 'range') {
         const low = Math.max(1, Math.floor(player.potential / 10) * 10 - 5);
-        return <span style={{ color: 'var(--accent-color)', fontWeight: 700 }}>{low}–{Math.min(99, low + 15)}</span>;
+        return <span className="mono" style={{ color: 'var(--spot)', fontWeight: 700 }}>{low}–{Math.min(99, low + 15)}</span>;
     }
     return (
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <span style={{ minWidth: '24px', fontWeight: 800, color: 'var(--accent-color)' }}>{player.dynamicPotential ?? player.potential}</span>
-            <div className="progress-bar" style={{ flexGrow: 1, height: '6px', background: 'rgba(6, 182, 212, 0.05)' }}>
-                <div className="progress-fill" style={{ width: `${player.dynamicPotential ?? player.potential}%`, background: 'var(--accent-color)' }}></div>
+            <span className="mono" style={{ minWidth: '24px', fontWeight: 800, color: 'var(--spot)' }}>{player.dynamicPotential ?? player.potential}</span>
+            <div className="progress-bar" style={{ flexGrow: 1, height: '6px' }}>
+                <div className="progress-fill" style={{ width: `${player.dynamicPotential ?? player.potential}%`, background: 'var(--spot)' }}></div>
             </div>
         </div>
     );
@@ -36,19 +39,19 @@ const PotentialCell = ({ player }) => {
 const RatingCell = ({ player }) => {
     const visibility = visibilityForAge(player.age);
     if (!visibility.showRating) {
-        return <span className="stat-badge" style={{ background: 'rgba(45, 212, 191, 0.1)', color: 'var(--secondary-color)' }}>{toGrade(player.skill)}</span>;
+        return <span className="stat-badge grade-pill">{toGrade(player.skill)}</span>;
     }
     return (
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <span style={{ minWidth: '24px', fontWeight: 800 }}>{player.skill}</span>
+            <span className="mono" style={{ minWidth: '24px', fontWeight: 800 }}>{player.skill}</span>
             <div className="progress-bar" style={{ flexGrow: 1, height: '6px' }}>
-                <div className="progress-fill" style={{ width: `${player.skill}%`, background: 'var(--secondary-color)' }}></div>
+                <div className="progress-fill" style={{ width: `${player.skill}%`, background: 'var(--up)' }}></div>
             </div>
         </div>
     );
 };
 
-const Academy = ({ academy, onPlayerClick, onPromote, compareIds, onToggleCompare }) => {
+const Academy = ({ academy, week, onPlayerClick, onPromote, onDecideYouth, compareIds, onToggleCompare }) => {
     const groups = splitAcademyByAgeGroup(academy);
 
     return (
@@ -57,6 +60,11 @@ const Academy = ({ academy, onPlayerClick, onPromote, compareIds, onToggleCompar
             <p style={{ color: 'var(--text-secondary)', marginBottom: '24px' }}>
                 {academy.length} prospects across the age groups. Promotion requires age 17+, a professional contract, and a 45+ rating.
             </p>
+
+            <div style={{ display: 'grid', gap: '24px', marginBottom: '28px' }}>
+                <AcademyPipeline academy={academy} onSelectPlayer={onPlayerClick} width={1000} />
+                <RetainReleasePanel academy={academy} week={week || 1} onDecideYouth={onDecideYouth} />
+            </div>
 
             {Object.entries(groups).map(([groupId, players]) => players.length > 0 && (
                 <div key={groupId} style={{ marginBottom: '36px' }}>
@@ -106,7 +114,7 @@ const Academy = ({ academy, onPlayerClick, onPromote, compareIds, onToggleCompar
                                                 </div>
                                             </div>
                                         </td>
-                                        <td><span className="stat-badge" style={{ background: 'rgba(45, 212, 191, 0.1)', color: 'var(--secondary-color)' }}>{displayPositionForAge(p.position, p.age)}</span></td>
+                                        <td><span className={posBadgeClass(p)}>{displayPosition(p)}</span></td>
                                         <td>{p.age}</td>
                                         <td><RatingCell player={p} /></td>
                                         <td><PotentialCell player={p} /></td>

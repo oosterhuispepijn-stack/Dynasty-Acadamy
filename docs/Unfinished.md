@@ -36,4 +36,4 @@ Everything else from that review is fixed and covered by `tests/unit/saveCompati
 ## Smaller polish
 
 - **Mobile sidebar drawer:** it closes on Escape, but focus is not trapped inside it while open.
-- **Bundle size:** the production JS bundle is ~510 kB; lazy-loading large screens (`LiveMatch`, `PlayerCompareModal`, `CalendarModal`) with `React.lazy` can reduce initial chunk size.
+- **Bundle size:** the production JS bundle is ~584 kB (`dist/assets/index-*.js`); lazy-loading large screens (`LiveMatch`, `PlayerCompareModal`, `CalendarModal`) with `React.lazy` can reduce initial chunk size.

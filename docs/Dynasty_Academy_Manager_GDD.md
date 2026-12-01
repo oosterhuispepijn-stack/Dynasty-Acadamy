@@ -573,3 +573,18 @@ Tunable numbers live in `src/logic/rules.ts`.
   - Debt above 1 season's revenue triggers administration (`9`-point deduction, frozen spending, wage-rise ban, morale pressure) until debt drops below `50%` of revenue; existing saves receive 1 grace season.
   - Relegation triggers a `25%` wage cut across squad and staff; free-agent pools of 8 unattached players refresh when transfer windows open (affordable even in administration up to squad median wage).
   - Headless multi-season simulation (`src/logic/sim.ts`, `bench/sim.ts`) verifies 0 errors, 0 fixture clashes, and 0 administration seasons over 120-season batches.
+
+### Match Night UI, SVG charts, and Priority 1 screens
+- **Theme (`src/App.css`):** Match Night dark press palette (`ink-900` / `ink-850`, ivory paper text, sunshine `#ffcb05` primary spot accent, editorial condensed numerals via Barlow Condensed, Geist UI copy, Geist Mono tabular figures, position-line badges via `posBadgeClass` in `src/components/uiHelpers.ts`, and `<= 760px` responsive mobile drawer + table scroll containers).
+- **SVG Data Visualizations (`src/components/Charts.tsx`):**
+  1. `AcademyPipeline`: youth pipeline dot-and-runway SVG chart across U13–U21 with U13 graded markers and clickable prospect navigation.
+  2. `PointsRace`: cumulative league points race SVG line chart highlighting the user's club against the division leader and top three.
+  3. `ResultsBars`: match-by-match goal-difference bar chart across played league weeks.
+  4. `CashComposition`: stacked weekly income vs. expenses breakdown bars with ranked legend.
+- **Priority 1 UI Surfaces:**
+  - `Registration.tsx` (`Sidebar.jsx` Club section): domestic & continental registration toggles, homegrown/club-trained slot counter, auto-register, and deadline confirmation.
+  - `BoardPanel.tsx` (`Dashboard.jsx`): board confidence readout, warning/embargo state, multi-year goal, and live progress for all 6 season objectives.
+  - `RetainReleasePanel.tsx` (`Academy.jsx`): expiring youth retain/release decision panel with trust/agent warning context and deadline week display.
+  - `TransferClausesPanels.tsx` (`Transfers.jsx`): `FreeAgentsCard` and `ClausesCard` (activate graduate buy-back clauses and inspect appearance/add-on clauses).
+  - `FinancialRegsCard.tsx` (`Finances.jsx`): squad cost ratio vs. division/continental limit, wage-to-revenue ratio, grace-season/breach/administration notices.
+  - `League.jsx` applies active season points deductions (`applyDeduction`) and displays the deduction banner; `Contracts.jsx` uses `marketWage`; `PlayerModal.jsx` surfaces `CLUB-TRAINED` / `HOMEGROWN` / `U21 EXEMPT` badges; `CalendarModal.jsx` reads unified `Session.playerFixtures()` across league, cups, and continental ties.
