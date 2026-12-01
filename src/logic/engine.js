@@ -797,20 +797,33 @@ export function processSeasonEnd({ club, world, season, schedule, playerIdCounte
         summary.events.push(`🌍 ${ballon.name} won the BALLON D'OR! (+10 prestige)`);
     }
 
-    // New intake with golden generation classification (GDD #13).
-    const intakeSize = 4 + Math.floor((nextClub.academyLevel || 1) / 2);
+    const intakeSeason = season + 1;
+    let nextGoldenSeason = nextWorld.nextGoldenIntakeSeason;
+    if (!Number.isInteger(nextGoldenSeason) || nextGoldenSeason < 2) {
+        // Older saves already have the season of each golden intake in Legacy.
+        const lastGoldenSeason = nextWorld.legacy.bestIntakes.reduce((latest, entry) => (
+            entry.classification === 'golden' && Number.isInteger(entry.season) && entry.season <= season
+                ? Math.max(latest, entry.season)
+                : latest
+        ), nextClub.foundedSeason || 1);
+        nextGoldenSeason = lastGoldenSeason + randInt(8, 15);
+    }
+    const golden = intakeSeason >= nextGoldenSeason;
+    nextWorld.nextGoldenIntakeSeason = golden ? intakeSeason + randInt(8, 15) : nextGoldenSeason;
+    const intakeSize = golden ? randInt(6, 10) : 4 + Math.floor((nextClub.academyLevel || 1) / 2);
     const intakeDnaTypes = activeDnaTypes(nextClub.dna, nextClub.academyLevel);
     const intake = generateAcademyIntake(idCounter, intakeSize, {
         dnaTypes: intakeDnaTypes,
         dnaType: nextClub.dna?.type,
-        qualityBonus: intakeQualityBonus(nextClub)
+        qualityBonus: intakeQualityBonus(nextClub),
+        golden
     });
     idCounter += intakeSize;
-    const classification = classifyIntake(intake);
+    const classification = golden ? 'golden' : classifyIntake(intake);
     if (classification === 'golden') {
-        intake.forEach(p => { p.potential = Math.min(99, p.potential + 8); p.dynamicPotential = p.potential; });
+        intake.forEach(p => { p.potential = clamp(p.potential + 8, 85, 99); p.dynamicPotential = p.potential; });
         nextClub.prestige = clamp((nextClub.prestige || 0) + 6, 0, 100);
-        nextWorld.legacy = { ...nextWorld.legacy, bestIntakes: [...nextWorld.legacy.bestIntakes, { season: season + 1, classification, names: intake.map(p => p.name) }] };
+        nextWorld.legacy = { ...nextWorld.legacy, bestIntakes: [...nextWorld.legacy.bestIntakes, { season: intakeSeason, classification, names: intake.map(p => p.name) }] };
     } else if (classification === 'strong') {
         intake.forEach(p => { p.potential = Math.min(99, p.potential + 3); p.dynamicPotential = p.potential; });
         nextClub.prestige = clamp((nextClub.prestige || 0) + 2, 0, 100);

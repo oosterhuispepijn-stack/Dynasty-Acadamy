@@ -218,6 +218,23 @@ const readSavedGames = () => {
   }
 };
 
+function writeSavedGames(records) {
+  const stored = localStorage.getItem(SAVE_LIST_KEY);
+  if (stored !== null) {
+    try {
+      if (!Array.isArray(JSON.parse(stored))) throw new Error();
+    } catch {
+      throw new Error('The existing save list is unreadable. Its data was preserved.');
+    }
+  }
+
+  try {
+    localStorage.setItem(SAVE_LIST_KEY, JSON.stringify(records));
+  } catch {
+    throw new Error('Could not write to browser storage. Check available space and storage permissions.');
+  }
+}
+
 function App() {
   const [gameStarted, setGameStarted] = useState(false);
   const [savedGames, setSavedGames] = useState(readSavedGames);
@@ -575,9 +592,9 @@ function App() {
     ];
 
     try {
-      localStorage.setItem(SAVE_LIST_KEY, JSON.stringify(nextSavedGames));
-    } catch {
-      setSaveMessage('Save failed: storage is full. Delete an old save and try again.');
+      writeSavedGames(nextSavedGames);
+    } catch (error) {
+      setSaveMessage(`Save failed: ${error.message}`);
       return;
     }
     savedSnapshotRef.current = { club, world, schedule, week, day, season, scoutReports, transferTargets, settings };
@@ -681,9 +698,9 @@ function App() {
 
   const persistSavedGames = (nextSavedGames) => {
     try {
-      localStorage.setItem(SAVE_LIST_KEY, JSON.stringify(nextSavedGames));
-    } catch {
-      window.alert('Storage is full. Delete or export an old save and try again.');
+      writeSavedGames(nextSavedGames);
+    } catch (error) {
+      window.alert(`Could not update saves: ${error.message}`);
       return false;
     }
     setSavedGames(nextSavedGames);

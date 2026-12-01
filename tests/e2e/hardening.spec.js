@@ -44,6 +44,21 @@ test.describe('hardening regressions', () => {
         await expect(page.locator('.save-slot').getByText('Old FC').first()).toBeVisible();
     });
 
+    test('saving preserves an unreadable save list', async ({ page }) => {
+        await freshStart(page);
+        await startNewSave(page);
+        const saveButton = page.getByRole('button', { name: 'Save', exact: true });
+        await saveButton.click();
+        await expect(page.locator('.save-message')).toHaveText(/^Saved /);
+        const damaged = '{"incomplete":';
+        await page.evaluate(({ key, damaged }) => localStorage.setItem(key, damaged), { key: SAVE_LIST_KEY, damaged });
+
+        await saveButton.click();
+
+        await expect(page.getByText(/existing save list is unreadable/i)).toBeVisible();
+        expect(await page.evaluate(key => localStorage.getItem(key), SAVE_LIST_KEY)).toBe(damaged);
+    });
+
     test('saving in one tab does not delete a save made in another tab', async ({ browser }) => {
         const context = await browser.newContext();
         const tabA = await context.newPage();

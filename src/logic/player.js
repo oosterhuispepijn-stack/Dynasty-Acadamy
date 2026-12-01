@@ -515,20 +515,32 @@ export function generateRandomPlayer(id, minAge = 16, maxAge = 35, isAcademy = f
 export function generateAcademyIntake(startIndex, count = 3, options = {}) {
     const intake = [];
     for (let i = 0; i < count; i++) {
-        intake.push(generateRandomPlayer(startIndex + i, 13, 16, true, { ...options, homegrown: true }));
+        const group = i % 2 === 0 ? 'U13' : 'U15';
+        const minAge = options.golden ? ageGroupMinAge(group) : ageGroupMinAge('U13');
+        const maxAge = options.golden ? ageGroupMaxAge(group) : ageGroupMaxAge('U15');
+        intake.push(generateRandomPlayer(startIndex + i, minAge, maxAge, true, { ...options, homegrown: true }));
     }
     return intake;
 }
 
 export function generateStartingAcademy(startIndex, count, dnaType = 'technique') {
-    return generateAcademyIntake(startIndex, count, { dnaTypes: [dnaType] });
+    const options = { dnaTypes: [dnaType], homegrown: true };
+    const intake = generateAcademyIntake(startIndex, count, options);
+    const u19Min = ageGroupMinAge('U19');
+    const u19Max = ageGroupMaxAge('U19');
+    // Keep a full XI in the age band after the first season rollover.
+    const starterPositions = ['GK', 'RB', 'CB', 'CB', 'LB', 'CM', 'CM', 'CM', 'RW', 'ST', 'LW'];
+    const reservePositions = ['GK', 'CB', 'RB', 'LB', 'CM', 'RW', 'ST'];
+    const u19 = [...starterPositions, ...reservePositions].map((position, index) => {
+        const maxAge = index < starterPositions.length ? u19Min : u19Max;
+        return generateRandomPlayer(startIndex + intake.length + index, u19Min, maxAge, true, { ...options, position });
+    });
+    return [...intake, ...u19];
 }
 
-// GDD #13: intake years are classified; golden generations are rare.
+// Golden generations are scheduled separately from ordinary intake quality.
 export function classifyIntake(intake) {
     const avgPotential = intake.reduce((sum, p) => sum + p.potential, 0) / Math.max(1, intake.length);
-    const roll = rand();
-    if (roll < 0.07 || avgPotential >= 85) return 'golden';
-    if (roll < 0.3 || avgPotential >= 75) return 'strong';
+    if (rand() < 0.3 || avgPotential >= 75) return 'strong';
     return 'standard';
 }
