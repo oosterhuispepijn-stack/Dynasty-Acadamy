@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import Icon from './Icon';
 
 const NAV_SECTIONS = [
@@ -62,6 +62,14 @@ const Sidebar = ({ activeView, gameMode, availableViews, unreadCount, onNavigate
         if (onCloseMobile) onCloseMobile();
     };
 
+    // The mobile drawer closes on Escape like any other overlay.
+    useEffect(() => {
+        if (!mobileOpen || !onCloseMobile) return undefined;
+        const onKeyDown = (event) => { if (event.key === 'Escape') onCloseMobile(); };
+        document.addEventListener('keydown', onKeyDown);
+        return () => document.removeEventListener('keydown', onKeyDown);
+    }, [mobileOpen, onCloseMobile]);
+
     return (
         <>
             {mobileOpen && <div className="sidebar-backdrop" onClick={onCloseMobile} />}
@@ -71,7 +79,7 @@ const Sidebar = ({ activeView, gameMode, availableViews, unreadCount, onNavigate
                     <button className="sidebar-control-button" onClick={() => { onReturnHome(); if (onCloseMobile) onCloseMobile(); }}>Home</button>
                     <button className="sidebar-control-button" onClick={() => { onSaveGame(); if (onCloseMobile) onCloseMobile(); }}>Save</button>
                 </div>
-                <nav style={{ flexGrow: 1, overflowY: 'auto' }}>
+                <nav aria-label="Main" style={{ flexGrow: 1, overflowY: 'auto' }}>
                     {NAV_SECTIONS.map(section => {
                         const visibleItems = availableViews
                             ? section.items.filter(item => availableViews.includes(item.id))
@@ -87,16 +95,22 @@ const Sidebar = ({ activeView, gameMode, availableViews, unreadCount, onNavigate
                                         <React.Fragment key={item.id}>
                                             <li
                                                 className={activeView === item.id ? 'active' : ''}
-                                                onClick={() => handleItemClick(item.id)}
                                                 style={{ position: 'relative' }}
                                             >
-                                                <Icon name={item.icon} size={17} />
-                                                {item.label}
-                                                {item.id === 'inbox' && unreadCount > 0 && (
-                                                    <span style={{ marginLeft: 'auto', background: 'var(--danger-color, #ef4444)', color: 'white', borderRadius: '10px', fontSize: '0.65rem', fontWeight: 800, padding: '2px 8px' }}>
-                                                        {unreadCount}
-                                                    </span>
-                                                )}
+                                                <button
+                                                    type="button"
+                                                    className="sidebar-nav-button"
+                                                    aria-current={activeView === item.id ? 'page' : undefined}
+                                                    onClick={() => handleItemClick(item.id)}
+                                                >
+                                                    <Icon name={item.icon} size={17} />
+                                                    {item.label}
+                                                    {item.id === 'inbox' && unreadCount > 0 && (
+                                                        <span style={{ marginLeft: 'auto', background: 'var(--danger-color, #ef4444)', color: 'white', borderRadius: '10px', fontSize: '0.65rem', fontWeight: 800, padding: '2px 8px' }}>
+                                                            {unreadCount}<span className="visually-hidden"> unread</span>
+                                                        </span>
+                                                    )}
+                                                </button>
                                                 {activeView === item.id && (
                                                     <div style={{
                                                         position: 'absolute', left: '-24px', width: '4px', height: '24px',
@@ -105,7 +119,7 @@ const Sidebar = ({ activeView, gameMode, availableViews, unreadCount, onNavigate
                                                 )}
                                             </li>
                                             {item.id === 'league' && (
-                                                <div style={{ padding: '4px 16px 8px 44px' }}>
+                                                <li className="sidebar-subaction">
                                                     <button
                                                         className="text-button"
                                                         style={{ width: '100%', padding: '7px', fontSize: '0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
@@ -113,7 +127,7 @@ const Sidebar = ({ activeView, gameMode, availableViews, unreadCount, onNavigate
                                                     >
                                                         <Icon name="calendar" size={14} /> View Calendar
                                                     </button>
-                                                </div>
+                                                </li>
                                             )}
                                         </React.Fragment>
                                     ))}

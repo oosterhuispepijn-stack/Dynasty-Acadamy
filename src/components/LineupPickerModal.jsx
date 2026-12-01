@@ -1,6 +1,7 @@
 import React from 'react';
 import { POSITION_LABELS, positionFitScore } from '../logic/player';
 import Face from './Face';
+import { useDialog } from './a11y';
 
 const ROLE_LABEL = POSITION_LABELS;
 
@@ -14,12 +15,14 @@ const LineupPickerModal = ({ squad, role, lineupIds, currentPlayerId, onSelect, 
         if (aFit !== bFit) return bFit - aFit;
         return b.skill - a.skill;
     });
+    const dialogRef = useDialog(onClose);
 
     return (
         <div className="modal" onClick={onClose}>
-            <div className="modal-content" style={{ maxWidth: '520px', maxHeight: '80vh', overflowY: 'auto', padding: '28px', borderRadius: '24px', position: 'relative' }} onClick={e => e.stopPropagation()}>
+            <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="lineup-picker-title" tabIndex={-1} className="modal-content" style={{ maxWidth: '520px', maxHeight: '80vh', overflowY: 'auto', padding: '28px', borderRadius: '24px', position: 'relative' }} onClick={e => e.stopPropagation()}>
                 <button
                     onClick={onClose}
+                    aria-label="Close player picker"
                     style={{
                         position: 'absolute', right: '16px', top: '16px', background: 'rgba(255,255,255,0.05)',
                         color: 'white', border: 'none', borderRadius: '50%', width: '30px', height: '30px', padding: 0,
@@ -29,7 +32,7 @@ const LineupPickerModal = ({ squad, role, lineupIds, currentPlayerId, onSelect, 
                     &times;
                 </button>
 
-                <h3 style={{ margin: '0 0 4px' }}>Select {ROLE_LABEL[role] || role}</h3>
+                <h3 id="lineup-picker-title" style={{ margin: '0 0 4px' }}>Select {ROLE_LABEL[role] || role}</h3>
                 <p style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', margin: '0 0 16px' }}>
                     Choosing a player already in the lineup swaps the two. Injured, suspended, or loaned-out players will be automatically substituted on matchday.
                 </p>

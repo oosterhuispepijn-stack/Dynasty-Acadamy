@@ -4,6 +4,7 @@ import { scoutAccuracy, accuracyTier, scoutedEstimate, recruitmentEstimate } fro
 import { SCOUT_COUNTRIES, scoutMissionQuote, scoutCountryName, MISSION_DURATION_WEEKS, MIN_SCOUT_BUDGET } from '../logic/scoutingMissions';
 import { money } from '../logic/constants';
 import Face from './Face';
+import { activateProps } from './a11y';
 
 const REVEAL_LABELS = ['Unknown', 'Glimpsed', 'Assessed', 'Fully Scouted'];
 
@@ -144,7 +145,7 @@ const Scouting = ({ reports, onGenerateReports, onShortlist, onDismiss, transfer
                             const grade = scoutedEstimate(player.scoutGrade, accuracy);
                             const potential = scoutedEstimate(player.potential, accuracy);
                             return (
-                                <tr key={player.id} onClick={() => onPlayerClick?.(player)} style={{ cursor: 'pointer' }}>
+                                <tr key={player.id} {...activateProps(() => onPlayerClick?.(player))} style={{ cursor: 'pointer' }}>
                                     <td><div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}><Face seed={`${player.id}-${player.name}`} age={player.age} size={28} title={player.name} /><strong>{player.name}</strong></div></td>
                                     <td><span className="stat-badge">{displayPositionForAge(player.position, player.age)}</span></td>
                                     <td>{player.age}</td>
@@ -203,7 +204,7 @@ const Scouting = ({ reports, onGenerateReports, onShortlist, onDismiss, transfer
                             const rating = recruitmentEstimate(target.player.skill, scoutLevel);
                             const potential = recruitmentEstimate(target.player.dynamicPotential ?? target.player.potential, scoutLevel);
                             return (
-                            <tr key={target.player.id} onClick={() => onPlayerClick?.({ ...target.player, watched: target.watched, isExternalRecruit: true })} style={{ cursor: 'pointer' }}>
+                            <tr key={target.player.id} {...activateProps(() => onPlayerClick?.({ ...target.player, watched: target.watched, isExternalRecruit: true }))} style={{ cursor: 'pointer' }}>
                                 <td><div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}><Face seed={`${target.player.id}-${target.player.name}`} age={target.player.age} size={28} title={target.player.name} /><strong>{target.player.name}</strong></div></td>
                                 <td><span className="stat-badge">{displayPositionForAge(target.player.position, target.player.age)}</span></td>
                                 <td>{target.player.age}</td>

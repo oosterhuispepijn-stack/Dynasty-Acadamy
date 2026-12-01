@@ -4,6 +4,7 @@ import { toGrade } from '../logic/constants';
 import { displayPositionForAge, visibilityForAge } from '../logic/player';
 import Face from './Face';
 import Icon from './Icon';
+import { activateProps } from './a11y';
 
 const GROUP_DESCRIPTIONS = {
     U13: 'Ages 13-14. Partial visibility: raw grades only. Potential unknown.',
@@ -78,7 +79,7 @@ const Academy = ({ academy, onPlayerClick, onPromote, compareIds, onToggleCompar
                             {players.map(p => {
                                 const check = promotionCheck(p);
                                 return (
-                                    <tr key={p.id} onClick={() => onPlayerClick(p)}>
+                                    <tr key={p.id} {...activateProps(() => onPlayerClick(p))}>
                                         <td onClick={e => e.stopPropagation()}>
                                             <input
                                                 type="checkbox"

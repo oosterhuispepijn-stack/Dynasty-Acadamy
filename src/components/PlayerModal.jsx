@@ -1,4 +1,5 @@
 import React from 'react';
+import { useDialog } from './a11y';
 import { ATTRIBUTE_GROUPS, toTwentyScale, money, STORY_ARCHETYPES } from '../logic/constants';
 import { displayPositionForAge, isGoalkeeper, marketValue, potentialTier, visibilityForAge } from '../logic/player';
 import { GROUP_LABELS, ATTRIBUTE_LABELS, PERSONALITY_LABELS, attrColor, deriveProsAndCons } from '../logic/playerDisplay';
@@ -91,6 +92,7 @@ const AttributeRadar = ({ attributes }) => {
 };
 
 const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare }) => {
+    const dialogRef = useDialog(onClose, !!player);
     if (!player) return null;
     const attributes = player.attributes || {};
     const visibility = visibilityForAge(player.age);
@@ -129,13 +131,21 @@ const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare }) => {
 
     return (
         <div className="modal" onClick={onClose}>
-            <div className="modal-content player-modal-content" onClick={e => e.stopPropagation()}>
+            <div
+                ref={dialogRef}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="player-modal-title"
+                tabIndex={-1}
+                className="modal-content player-modal-content"
+                onClick={e => e.stopPropagation()}
+            >
                 {/* Header: badge, name/tags, headline ratings, and the compare/close actions */}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '20px', marginBottom: '14px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '16px', minWidth: 0 }}>
                         <Face seed={`${player.id}-${player.name}`} age={player.age} size={56} title={player.name} />
                         <div style={{ minWidth: 0 }}>
-                            <h2 style={{ margin: 0, fontSize: '1.6rem', letterSpacing: '-0.5px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{player.name}</h2>
+                            <h2 id="player-modal-title" style={{ margin: 0, fontSize: '1.6rem', letterSpacing: '-0.5px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{player.name}</h2>
                             <div style={{ display: 'flex', gap: '6px', marginTop: '6px', flexWrap: 'wrap' }}>
                                 <span className="stat-badge" style={{ padding: '2px 8px', fontSize: '0.65rem', background: 'rgba(6,182,212,0.18)', color: 'var(--accent-color)', fontWeight: 800 }}>{displayPosition}</span>
                                 <span className="stat-badge" style={{ padding: '2px 8px', fontSize: '0.65rem' }}>{player.age} YRS</span>
@@ -164,6 +174,7 @@ const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare }) => {
                             )}
                             <button
                                 onClick={onClose}
+                                aria-label="Close player profile"
                                 className="round-close-button"
                                 style={{
                                     width: '28px', height: '28px', fontSize: '16px', alignSelf: 'flex-end'

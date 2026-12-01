@@ -44,7 +44,8 @@ import { getDateForWeekAndDay } from './logic/dateUtils';
 import { pick } from './logic/rng';
 import {
   SAVE_SCHEMA_VERSION, PLAYER_CLUB_ID, migrateSaveData, validateImportedSave,
-  renamePlayerClub, isPlayerFixtureTeam, comparablePlayers
+  renamePlayerClub, isPlayerFixtureTeam, comparablePlayers,
+  normalizeSaveList, normalizeSaveRecord, MAX_IMPORT_BYTES
 } from './logic/saveCompatibility';
 import {
   GAME_MODES, getAvailableViews, getSafeView, filterTasksForMode,
@@ -179,12 +180,18 @@ const defaultNewSaveForm = {
   dnaType: 'technique'
 };
 
+// Always read the list fresh before writing it: another tab may have saved
+// since this one loaded, and writing a stale in-memory copy would delete that save.
 const readSavedGames = () => {
-  const storedSaveList = localStorage.getItem(SAVE_LIST_KEY);
+  let storedSaveList = null;
+  try {
+    storedSaveList = localStorage.getItem(SAVE_LIST_KEY);
+  } catch {
+    return []; // storage disabled (private mode / blocked site data)
+  }
   if (storedSaveList !== null) {
     try {
-      const saves = JSON.parse(storedSaveList);
-      return Array.isArray(saves) ? saves : [];
+      return normalizeSaveList(JSON.parse(storedSaveList));
     } catch {
       // Preserve corrupt data for recovery; never destroy saves while reading.
       return [];
@@ -195,12 +202,13 @@ const readSavedGames = () => {
 
   try {
     const saveData = JSON.parse(legacySave);
-    const migratedSave = {
+    const migratedSave = normalizeSaveRecord({
       id: 'legacy-save',
       slotName: saveData.club?.name || 'Legacy Save',
       savedAt: new Date().toISOString(),
       data: saveData
-    };
+    });
+    if (!migratedSave) return [];
     localStorage.setItem(SAVE_LIST_KEY, JSON.stringify([migratedSave]));
     localStorage.removeItem(LEGACY_SAVE_KEY);
     return [migratedSave];
@@ -278,6 +286,43 @@ function App() {
     }
   });
   const [schedule, setSchedule] = useState([]);
+
+  // Keep the save list in sync when another tab saves, deletes or imports.
+  useEffect(() => {
+    const onStorage = (event) => {
+      if (event.key === null || event.key === SAVE_LIST_KEY) setSavedGames(readSavedGames());
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
+  // A live match belongs to the save that started it; leaving that save must
+  // drop it, or its result would later be applied to a different club.
+  const resetLiveMatch = () => {
+    liveMatchRef.current = null;
+    setLiveMatchActive(false);
+  };
+
+  // Game state as of the last save/load. State objects are replaced on every
+  // change, so reference equality tells whether anything is unsaved.
+  const savedSnapshotRef = useRef(null);
+  const currentSnapshot = { club, world, schedule, week, day, season, scoutReports, transferTargets, settings };
+  const hasUnsavedProgress = gameStarted && !world.gameOver && (
+    !savedSnapshotRef.current
+    || Object.keys(currentSnapshot).some(key => savedSnapshotRef.current[key] !== currentSnapshot[key])
+  );
+  const hasUnsavedProgressRef = useRef(false);
+  hasUnsavedProgressRef.current = hasUnsavedProgress;
+
+  useEffect(() => {
+    const onBeforeUnload = (event) => {
+      if (!hasUnsavedProgressRef.current) return;
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, []);
 
   const createStartingSquads = useCallback((dnaType = 'technique') => {
     let currentId = 1;
@@ -418,6 +463,8 @@ function App() {
         coach: { name: "Elena Rodriguez", skill: 82, wage: 8000 },
       };
 
+    resetLiveMatch();
+    savedSnapshotRef.current = null;
     setWeek(1);
     setSeason(1);
     setDay(1);
@@ -524,7 +571,7 @@ function App() {
 
     const nextSavedGames = [
       saveRecord,
-      ...savedGames.filter(save => save.id !== saveId)
+      ...readSavedGames().filter(save => save.id !== saveId)
     ];
 
     try {
@@ -533,6 +580,7 @@ function App() {
       setSaveMessage('Save failed: storage is full. Delete an old save and try again.');
       return;
     }
+    savedSnapshotRef.current = { club, world, schedule, week, day, season, scoutReports, transferTargets, settings };
     setSavedGames(nextSavedGames);
     setActiveSaveId(saveId);
     setSaveMessage(`${messagePrefix} ${slotName}`);
@@ -566,26 +614,37 @@ function App() {
 
     try {
       const saveData = migrateSaveData(saveRecord.data);
-      setWeek(saveData.week ?? 1);
-      setSeason(saveData.season ?? 1);
-      setDay(saveData.day ?? 1);
-      const loadedGameMode = saveData.club?.gameMode || GAME_MODES.DYNASTY;
-      const loadedDay = saveData.day ?? 1;
-      const loadedView = getSafeView(saveData.view ?? 'dashboard', loadedGameMode);
+      const loaded = {
+        week: saveData.week ?? 1,
+        season: saveData.season ?? 1,
+        day: saveData.day ?? 1,
+        scoutReports: saveData.scoutReports ?? [],
+        transferTargets: saveData.transferTargets ?? [],
+        settings: saveData.settings,
+        club: { ...saveData.club, gameMode: saveData.club?.gameMode || GAME_MODES.DYNASTY },
+        world: saveData.world,
+        schedule: saveData.schedule
+      };
+      resetLiveMatch();
+      savedSnapshotRef.current = loaded;
+      setWeek(loaded.week);
+      setSeason(loaded.season);
+      setDay(loaded.day);
+      const loadedView = getSafeView(saveData.view ?? 'dashboard', loaded.club.gameMode);
       setView(loadedView);
       setSelectedPlayer(null);
       setCompareIds([]);
       setShowCompareModal(false);
       setPlayerIdCounter(saveData.playerIdCounter);
       setShowCalendarModal(false);
-      setScoutReports(saveData.scoutReports ?? []);
-      setTransferTargets(saveData.transferTargets ?? []);
+      setScoutReports(loaded.scoutReports);
+      setTransferTargets(loaded.transferTargets);
       setLastMatchReport(null);
       setCompletedTaskIds(new Set(saveData.completedTaskIds));
-      setSettings(saveData.settings);
-      setClub({ ...saveData.club, gameMode: loadedGameMode });
-      setWorld(saveData.world);
-      setSchedule(saveData.schedule);
+      setSettings(loaded.settings);
+      setClub(loaded.club);
+      setWorld(loaded.world);
+      setSchedule(loaded.schedule);
       setGameStarted(true);
       setActiveSaveId(saveRecord.id);
       setSaveMessage('');
@@ -602,9 +661,8 @@ function App() {
     const confirmed = window.confirm(`Delete "${saveName}"? This cannot be undone.`);
     if (!confirmed) return;
 
-    const nextSavedGames = savedGames.filter(save => save.id !== saveId);
-    localStorage.setItem(SAVE_LIST_KEY, JSON.stringify(nextSavedGames));
-    setSavedGames(nextSavedGames);
+    const nextSavedGames = readSavedGames().filter(save => save.id !== saveId);
+    if (!persistSavedGames(nextSavedGames)) return;
 
     if (activeSaveId === saveId) {
       setActiveSaveId(null);
@@ -637,7 +695,7 @@ function App() {
     if (!saveRecord) return;
     const name = window.prompt('New save name:', saveRecord.slotName || '');
     if (!name || !name.trim()) return;
-    persistSavedGames(savedGames.map(save => (save.id === saveId ? { ...save, slotName: name.trim() } : save)));
+    persistSavedGames(readSavedGames().map(save => (save.id === saveId ? normalizeSaveRecord({ ...save, slotName: name }) : save)));
   };
 
   const duplicateSavedGame = (saveId) => {
@@ -649,7 +707,7 @@ function App() {
       slotName: `${saveRecord.slotName} (copy)`,
       savedAt: new Date().toISOString()
     };
-    persistSavedGames([copy, ...savedGames]);
+    persistSavedGames([copy, ...readSavedGames()]);
   };
 
   const exportSavedGame = (saveId) => {
@@ -660,30 +718,42 @@ function App() {
     const link = document.createElement('a');
     link.href = url;
     link.download = `${(saveRecord.slotName || 'save').replace(/[^\w-]+/g, '_')}.dynasty.json`;
+    document.body.appendChild(link);
     link.click();
-    URL.revokeObjectURL(url);
+    link.remove();
+    // Revoking synchronously can cancel the download in Firefox/Safari.
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const importSavedGame = (file) => {
     if (!file) return;
+    if (file.size > MAX_IMPORT_BYTES) {
+      window.alert(`Could not import save: the file is larger than ${Math.round(MAX_IMPORT_BYTES / 1024 / 1024)} MB. Existing saves were not changed.`);
+      return;
+    }
     const reader = new FileReader();
+    reader.onerror = () => {
+      window.alert('Could not read the selected file. Existing saves were not changed.');
+    };
     reader.onload = () => {
       try {
         const parsed = JSON.parse(reader.result);
         // Accept a full exported record, or a bare save-data object, but only
         // persist it after structural validation and migration succeed.
         const data = validateImportedSave(parsed);
-        const record = {
+        // Record metadata comes from the file too, so it is normalized to plain
+        // strings/numbers before it can reach the load screen.
+        const record = normalizeSaveRecord({
           schemaVersion: SAVE_SCHEMA_VERSION,
           id: crypto.randomUUID ? crypto.randomUUID() : `save-${Date.now()}`,
-          slotName: parsed.slotName || data.club?.name || 'Imported Save',
+          slotName: typeof parsed.slotName === 'string' ? parsed.slotName : (data.club?.name || 'Imported Save'),
           clubName: data.club?.name,
-          managerName: data.club?.managerName || 'Academy Director',
+          managerName: data.club?.managerName,
           summary: parsed.summary,
           savedAt: new Date().toISOString(),
           data
-        };
-        persistSavedGames([record, ...savedGames]);
+        });
+        persistSavedGames([record, ...readSavedGames()]);
       } catch (error) {
         window.alert(`Could not import save: ${error.message || 'invalid save data'}. Existing saves were not changed.`);
       }
@@ -1072,6 +1142,11 @@ function App() {
   };
 
   const returnHome = () => {
+    if (hasUnsavedProgress
+      && !window.confirm('Return to the main menu? Progress since your last save will be lost.')) {
+      return;
+    }
+    resetLiveMatch();
     setGameStarted(false);
     setHomeMode('menu');
     setSaveMessage('');
@@ -1445,9 +1520,11 @@ function App() {
 
   const updateClubName = (name) => {
     const renamed = renamePlayerClub(club, world, schedule, name);
+    if (renamed.error) return { ok: false, message: renamed.error };
     setClub(renamed.club);
     setWorld(renamed.world);
     setSchedule(renamed.schedule);
+    return { ok: true, message: `Club renamed to ${renamed.club.name}.` };
   };
 
   const getPlayerMatchForWeek = (weekNum) => {
@@ -1733,6 +1810,8 @@ function App() {
           <button
             className="text-button"
             style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '7px 12px' }}
+            aria-expanded={mobileSidebarOpen}
+            aria-controls="sidebar"
             onClick={() => setMobileSidebarOpen(prev => !prev)}
           >
             <Icon name="menu" size={16} /> Menu
@@ -1859,7 +1938,7 @@ function App() {
           {comparePlayers.map(p => (
             <div key={p.id} className="compare-bar-chip">
               <span>{p.name}</span>
-              <button onClick={() => removeFromCompare(p.id)} title="Remove">&times;</button>
+              <button onClick={() => removeFromCompare(p.id)} title="Remove" aria-label={`Remove ${p.name} from comparison`}>&times;</button>
             </div>
           ))}
           <button

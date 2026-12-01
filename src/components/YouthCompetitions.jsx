@@ -7,6 +7,7 @@ import { lineupSize, roleForSlotIndex, assignSlot, clearSlot, buildAutoLineup } 
 import FormationPitch from './FormationPitch';
 import LineupPickerModal from './LineupPickerModal';
 import Face from './Face';
+import { activateProps } from './a11y';
 
 
 const HIGHLIGHT_TYPES = ['goal', 'red-card', 'injury'];
@@ -239,7 +240,7 @@ const YouthCompetitions = ({ youth, academy, clubName, week, youthTactics, onYou
                         <div className="card">
                             <h3>Squad Development Ratings</h3>
                             {groupPlayers.slice(0, 8).map(p => (
-                                <div key={p.id} className="control-row" style={{ cursor: 'pointer' }} onClick={() => onPlayerClick?.(p)}>
+                                <div role="button" key={p.id} className="control-row" style={{ cursor: 'pointer' }} {...activateProps(() => onPlayerClick?.(p))}>
                                     <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><Face seed={`${p.id}-${p.name}`} age={p.age} size={24} title={p.name} /><span>{p.name} <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>({p.youthStats?.matches || 0} matches, {p.youthStats?.goals || 0} goals)</span></span></span>
                                     <strong>
                                         {p.youthStats?.avgRating ? `${p.youthStats.avgRating} avg` : '—'}
