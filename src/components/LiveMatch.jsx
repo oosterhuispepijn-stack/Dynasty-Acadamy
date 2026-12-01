@@ -4,6 +4,7 @@ import { MatchEngine } from '../logic/match';
 import { MATCH_PRESETS, PLAYING_STYLES, TEAM_TALKS, FORMATIONS } from '../logic/constants';
 import { displayPositionForAge } from '../logic/player';
 import Face from './Face';
+import { activateProps } from './a11y';
 
 const LIVE_SLIDERS = [
     { field: 'tempo', label: 'Tempo' },
@@ -48,7 +49,7 @@ const PlayerDot = ({ slot, sideKey, isPlayerSide, onClick, selected }) => {
     const shortName = slot.player.name.split(' ').slice(-1)[0];
     return (
         <div
-            onClick={onClick}
+            {...(onClick ? { role: 'button', 'aria-pressed': !!selected, ...activateProps(onClick) } : {})}
             title={`${slot.player.name} (${slot.player.skill} OVR)${onClick ? ' — click to substitute' : ''}`}
             style={{
                 position: 'absolute', left: `${x}%`, top: `${y}%`, transform: 'translate(-50%, -50%)',
@@ -348,6 +349,7 @@ const LiveMatch = ({ live, onFinish }) => {
                                     <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', minWidth: '64px' }}>{label}</span>
                                     <input
                                         type="range" min="0" max="100" step="5"
+                                        aria-label={label}
                                         value={playerSide.tactics[field]}
                                         onChange={e => changeTactic(field, Number(e.target.value))}
                                         style={{ flex: 1 }}
@@ -369,9 +371,10 @@ const LiveMatch = ({ live, onFinish }) => {
                         {notice && <p style={{ fontSize: '0.75rem', color: '#fdba74', fontWeight: 700 }}>{notice}</p>}
                         <div style={{ maxHeight: '150px', overflowY: 'auto', marginBottom: '10px' }}>
                             {playerSide.eleven.map(slot => (
-                                <div
+                                <div role="button"
                                     key={slot.player.id}
-                                    onClick={() => pickOut(slot.player.id)}
+                                    {...activateProps(() => pickOut(slot.player.id))}
+                                    aria-pressed={subOutId === slot.player.id}
                                     style={{
                                         display: 'flex', justifyContent: 'space-between', padding: '3px 6px', fontSize: '0.76rem',
                                         cursor: 'pointer', borderRadius: '6px',
@@ -390,9 +393,9 @@ const LiveMatch = ({ live, onFinish }) => {
                         <div style={{ maxHeight: '130px', overflowY: 'auto' }}>
                             {playerSide.bench.length === 0 && <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Bench is empty.</p>}
                             {playerSide.bench.map(p => (
-                                <div
+                                <div role="button"
                                     key={p.id}
-                                    onClick={() => bringOn(p.id)}
+                                    {...activateProps(() => bringOn(p.id))}
                                     style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 6px', fontSize: '0.76rem', cursor: 'pointer', borderRadius: '6px' }}
                                 >
                                     <span style={{ display: 'flex', alignItems: 'center', gap: '7px' }}><Icon name="swap" size={14} style={{ color: 'var(--paper-dim)' }} /><Face seed={`${p.id}-${p.name}`} age={p.age} size={22} title={p.name} />{p.name}</span>

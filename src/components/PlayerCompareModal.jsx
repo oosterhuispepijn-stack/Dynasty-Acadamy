@@ -1,4 +1,5 @@
 import React from 'react';
+import { useDialog } from './a11y';
 import { ATTRIBUTE_GROUPS, toTwentyScale, money, STORY_ARCHETYPES } from '../logic/constants';
 import { displayPositionForAge, isGoalkeeper, marketValue, potentialTier, visibilityForAge } from '../logic/player';
 import { GROUP_LABELS, ATTRIBUTE_LABELS, PERSONALITY_LABELS, attrColor } from '../logic/playerDisplay';
@@ -155,6 +156,7 @@ const CompareRow = ({ label, players, getScore, getDisplay, higherIsBetter = tru
 };
 
 const PlayerCompareModal = ({ players, onClose, onRemove }) => {
+    const dialogRef = useDialog(onClose, !!players && players.length >= 2);
     if (!players || players.length < 2) return null;
     const colors = players.map((_, i) => PLAYER_COLORS[i % PLAYER_COLORS.length]);
     const anyGK = players.some(p => isGoalkeeper(p.position));
@@ -174,9 +176,18 @@ const PlayerCompareModal = ({ players, onClose, onRemove }) => {
 
     return (
         <div className="modal" onClick={onClose}>
-            <div className="modal-content compare-modal-content" onClick={e => e.stopPropagation()}>
+            <div
+                ref={dialogRef}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="compare-modal-title"
+                tabIndex={-1}
+                className="modal-content compare-modal-content"
+                onClick={e => e.stopPropagation()}
+            >
                 <button
                     onClick={onClose}
+                    aria-label="Close comparison"
                     className="round-close-button"
                     style={{
                         position: 'absolute', right: '20px', top: '20px', zIndex: 1
@@ -185,7 +196,7 @@ const PlayerCompareModal = ({ players, onClose, onRemove }) => {
                     &times;
                 </button>
 
-                <h2 style={{ margin: '0 0 16px', fontSize: '1.4rem' }}>Compare Players</h2>
+                <h2 id="compare-modal-title" style={{ margin: '0 0 16px', fontSize: '1.4rem' }}>Compare Players</h2>
 
                 {/* Player identity header row, color-coded to match the radar chart and bars */}
                 <div style={{ display: 'grid', gridTemplateColumns: `170px repeat(${players.length}, 1fr)`, gap: '8px', marginBottom: '16px' }}>
@@ -205,6 +216,7 @@ const PlayerCompareModal = ({ players, onClose, onRemove }) => {
                             <button
                                 onClick={() => onRemove(player.id)}
                                 title="Remove from comparison"
+                                aria-label={`Remove ${player.name} from comparison`}
                                 className="remove-player-button"
                                 style={{
                                     position: 'absolute', top: '4px', right: '4px'

@@ -200,7 +200,7 @@ test.describe('Dynasty Academy Manager smoke', () => {
 
         await page.locator('#sidebar li', { hasText: 'Scouting' }).first().click();
         await page.getByRole('button', { name: 'Send Scouts Out' }).click();
-        await page.getByRole('button', { name: 'Shortlist', exact: true }).first().click();
+        await page.locator('#main-content').getByRole('button', { name: 'Shortlist', exact: true }).first().click();
         // Bidding now lives on the dedicated Shortlist screen.
         await page.locator('#sidebar li', { hasText: 'Shortlist' }).first().click();
         await expect(page.getByRole('button', { name: /Bid|Window closed|No funds/ }).first()).toBeVisible();

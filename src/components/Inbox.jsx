@@ -29,7 +29,7 @@ const Inbox = ({ inbox, onAction, onMarkRead }) => {
                         Club news, media, and decisions.{unresolved > 0 ? ` ${unresolved} item(s) need a response.` : ''}
                     </p>
                 </div>
-                <select className="text-input" style={{ maxWidth: '220px' }} value={filter} onChange={e => setFilter(e.target.value)}>
+                <select className="text-input" aria-label="Filter messages" style={{ maxWidth: '220px' }} value={filter} onChange={e => setFilter(e.target.value)}>
                     <option value="all">All messages</option>
                     <option value="press">Press conferences</option>
                     <option value="private-life">Player welfare</option>

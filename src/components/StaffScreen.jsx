@@ -185,7 +185,7 @@ const StaffScreen = ({ club, staffMarket, onHire, onFire }) => {
 
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: '16px', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap' }}>
                 <h3 style={{ margin: 0 }}>Manager Market <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 400 }}>(refreshes every 6 weeks)</span></h3>
-                <select className="text-input" style={{ maxWidth: '260px' }} value={roleFilter} onChange={event => setRoleFilter(event.target.value)}>
+                <select className="text-input" aria-label="Filter staff by role" style={{ maxWidth: '260px' }} value={roleFilter} onChange={event => setRoleFilter(event.target.value)}>
                     <option value="all">All roles</option>
                     {Object.entries(STAFF_ROLES).map(([id, role]) => (
                         <option key={id} value={id}>{role.name}</option>
