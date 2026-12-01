@@ -3,6 +3,7 @@ import { money, TRANSFER_WINDOWS } from '../logic/constants';
 import { displayPositionForAge } from '../logic/player';
 import { scoutAccuracy, accuracyTier, scoutedEstimate } from '../logic/scouting';
 import Face from './Face';
+import { activateProps } from './a11y';
 
 const ACCURACY_FILTERS = [
     { id: 'any', label: 'Any accuracy', min: 0 },
@@ -17,7 +18,7 @@ const ShortlistRow = ({ player, balance, onBid, onDismiss, onPlayerClick, window
     const rating = scoutedEstimate(player.skill, accuracy);
     const potential = scoutedEstimate(player.potential, accuracy);
     return (
-        <tr onClick={() => onPlayerClick?.(player)} style={{ cursor: 'pointer' }}>
+        <tr {...activateProps(() => onPlayerClick?.(player))} style={{ cursor: 'pointer' }}>
             <td>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                     <Face seed={`${player.id}-${player.name}`} age={player.age} size={30} title={player.name} />
@@ -39,7 +40,7 @@ const ShortlistRow = ({ player, balance, onBid, onDismiss, onPlayerClick, window
             </td>
             <td onClick={e => e.stopPropagation()}>
                 <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                    <input className="text-input" style={{ width: '110px', padding: '6px 10px' }} type="number" value={bid} onChange={e => setBid(Number(e.target.value))} />
+                    <input className="text-input" style={{ width: '110px', padding: '6px 10px' }} type="number" min="0" aria-label={`Bid amount for ${player.name}`} value={bid} onChange={e => setBid(Number(e.target.value))} />
                     <button className="table-action" disabled={!windowOpen || balance < bid} onClick={() => onBid(player.id, bid)}>
                         {!windowOpen ? 'Window closed' : balance < bid ? 'No funds' : 'Bid'}
                     </button>

@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useDialog } from './a11y';
 import { getDateForWeekAndDay } from '../logic/dateUtils';
 import { WEEKLY_FOCUS, gameDayFromDate, focusForDay } from '../logic/constants';
 
@@ -15,6 +16,13 @@ const CalendarModal = ({ show, onClose, schedule, clubName, currentWeek, current
 
     // Default to the current month in the game
     const [selectedMonthIdx, setSelectedMonthIdx] = useState(currentDate.getMonth());
+    const dialogRef = useDialog(onClose, show);
+
+    // The modal stays mounted, so jump back to the current game month on every open.
+    const currentMonth = currentDate.getMonth();
+    useEffect(() => {
+        if (show) setSelectedMonthIdx(currentMonth);
+    }, [show, currentMonth]);
 
     if (!show) return null;
 
@@ -89,22 +97,32 @@ const CalendarModal = ({ show, onClose, schedule, clubName, currentWeek, current
 
     return (
         <div className="calendar-modal-backdrop" onClick={onClose}>
-            <div className="calendar-modal-content" onClick={e => e.stopPropagation()}>
+            <div
+                ref={dialogRef}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="calendar-modal-title"
+                tabIndex={-1}
+                className="calendar-modal-content"
+                onClick={e => e.stopPropagation()}
+            >
                 <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
                         <button 
                             className="table-action" 
                             onClick={handlePrevMonth}
+                            aria-label="Previous month"
                             disabled={seasonMonths.indexOf(selectedMonthIdx) === 0}
                         >
                             ◀
                         </button>
-                        <h2 style={{ margin: 0, fontSize: '1.75rem' }}>
+                        <h2 id="calendar-modal-title" style={{ margin: 0, fontSize: '1.75rem' }}>
                             {monthNames[selectedMonthIdx]} {year}
                         </h2>
                         <button 
                             className="table-action" 
                             onClick={handleNextMonth}
+                            aria-label="Next month"
                             disabled={seasonMonths.indexOf(selectedMonthIdx) === seasonMonths.length - 1}
                         >
                             ▶
@@ -112,6 +130,7 @@ const CalendarModal = ({ show, onClose, schedule, clubName, currentWeek, current
                     </div>
                     <button 
                         onClick={onClose}
+                        aria-label="Close calendar"
                         className="round-close-button"
                         style={{ 
                             width: '40px', 

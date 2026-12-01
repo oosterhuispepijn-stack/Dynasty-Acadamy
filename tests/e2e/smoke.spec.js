@@ -47,6 +47,9 @@ test.describe('Dynasty Academy Manager smoke', () => {
             if ((await matchButton.innerText()) === 'Play Match') {
                 await matchButton.click();
                 // The live match screen opens paused at kick-off; sim it instantly.
+                // Instant Result stops once at half-time for the team talk, so a second
+                // click plays the match out to full time.
+                await page.getByRole('button', { name: /Instant Result/ }).click();
                 await page.getByRole('button', { name: /Instant Result/ }).click();
                 await page.getByRole('button', { name: /Full-Time Report/ }).click();
                 await expect(page.getByText('Match Statistics')).toBeVisible();
@@ -102,8 +105,8 @@ test.describe('Dynasty Academy Manager smoke', () => {
 
         const modal = page.locator('.player-modal-content');
         await expect(modal).toBeVisible();
-        await expect(modal.getByText('Technical')).toBeVisible();
-        await expect(modal.getByText('Personality')).toBeVisible();
+        await expect(modal.getByText('Technical', { exact: true })).toBeVisible();
+        await expect(modal.getByText('Personality', { exact: true })).toBeVisible();
         await expect(modal.getByText('Season / Career')).toBeVisible();
 
         const { scrollHeight, clientHeight } = await modal.evaluate(el => ({
@@ -133,7 +136,7 @@ test.describe('Dynasty Academy Manager smoke', () => {
         await expect(modal).toBeVisible();
         await expect(modal.getByText('Compare Players')).toBeVisible();
         await expect(modal.getByText('Overall')).toBeVisible();
-        await expect(modal.getByText('Personality')).toBeVisible();
+        await expect(modal.getByText('Personality', { exact: true })).toBeVisible();
     });
 
     test('the tactics pitch shows the formation and updates when it changes', async ({ page }) => {
@@ -197,7 +200,7 @@ test.describe('Dynasty Academy Manager smoke', () => {
 
         await page.locator('#sidebar li', { hasText: 'Scouting' }).first().click();
         await page.getByRole('button', { name: 'Send Scouts Out' }).click();
-        await page.getByRole('button', { name: 'Shortlist', exact: true }).first().click();
+        await page.locator('#main-content').getByRole('button', { name: 'Shortlist', exact: true }).first().click();
         // Bidding now lives on the dedicated Shortlist screen.
         await page.locator('#sidebar li', { hasText: 'Shortlist' }).first().click();
         await expect(page.getByRole('button', { name: /Bid|Window closed|No funds/ }).first()).toBeVisible();

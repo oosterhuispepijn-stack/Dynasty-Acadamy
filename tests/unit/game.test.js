@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { setSeed } from '../../src/logic/rng';
 import {
-    generateRandomPlayer, generateAcademyIntake, developPlayerAttributes, migratePlayer,
+    generateRandomPlayer, generateAcademyIntake, generateStartingAcademy, developPlayerAttributes, migratePlayer,
     marketValue, wageDemand, classifyIntake, calculatePlayerRating, generateAttributes,
     displayPositionForAge, positionFitScore, positions
 } from '../../src/logic/player';
@@ -1058,6 +1058,35 @@ describe('canonical youth age bands', () => {
 describe('youth participation and reporting', () => {
     const u17Academy = (n = 16) => Array.from({ length: n }, (_, i) => generateRandomPlayer(i + 1, 17, 17, true));
 
+    it('starts with a full U19 squad alongside the younger intake', () => {
+        const academy = generateStartingAcademy(21, 8);
+        const groups = splitAcademyByAgeGroup(academy);
+        expect(groups.U13.length + groups.U15.length).toBe(8);
+        expect(groups.U19).toHaveLength(18);
+        expect(groups.U19.filter(p => p.position === 'GK')).toHaveLength(2);
+        expect(splitAcademyByAgeGroup(academy.map(p => ({ ...p, age: p.age + 1 }))).U19.length).toBeGreaterThanOrEqual(11);
+        expect(new Set(academy.map(p => p.id)).size).toBe(academy.length);
+    });
+
+    it('fills gaps in a manual XI the same way in watched and auto-resolved games', () => {
+        const academy = u17Academy(16);
+        academy[1].injury = { type: 'Knock', weeksOut: 2 };
+        academy[2].suspension = 1;
+        academy[3].loanedTo = 'Loan FC';
+        const world = createWorld('Test FC', { tier: 2 });
+        const lineup = [academy[0].id, academy[1].id, academy[2].id, academy[3].id, 9999, academy[0].id, ...Array(5).fill(null)];
+        const tactics = { u17: { formation: '4-3-3', lineup } };
+        const watched = previewYouthFixture('u17', academy, world.youth, 1, tactics);
+        const watchedStarters = watched.isHome ? watched.report.homeLineup : watched.report.awayLineup;
+        const { academy: after } = playYouthRound(academy, world.youth, 1, 'Test FC', tactics);
+        const credited = after.filter(p => p.youthStats?.matches > 0).map(p => p.id);
+
+        expect(credited).toHaveLength(11);
+        expect(credited).toContain(academy[0].id);
+        for (const player of academy.slice(1, 4)) expect(credited).not.toContain(player.id);
+        expect(new Set(credited)).toEqual(new Set(watchedStarters));
+    });
+
     it('only credits the fielded XI with appearances, not the whole age group', () => {
         const academy = u17Academy(16);
         const world = createWorld('Test FC', { tier: 2 });
@@ -1087,13 +1116,19 @@ describe('youth participation and reporting', () => {
         const tactics = { u17: { formation: '4-3-3', lineup: [] } };
         const preview = previewYouthFixture('u17', academy, world.youth, 1, tactics);
         expect(preview.report).toBeTruthy();
+        expect(previewYouthFixture('u17', academy, preview.youth, 1, tactics).report).toBe(preview.report);
         const cachedScore = `${preview.report.homeGoals} - ${preview.report.awayGoals}`;
+        const [injuredId] = preview.isHome ? preview.report.homeLineup : preview.report.awayLineup;
+        preview.youth.pendingResults.u17.report = {
+            ...preview.report, injuries: [{ playerId: injuredId, type: 'Knock', weeksOut: 2 }]
+        };
 
         const { academy: after, youth: afterYouth, reports } = playYouthRound(academy, preview.youth, 1, 'Test FC', tactics);
         const u17Report = reports.find(r => r.competition.includes('U17'));
         expect(u17Report.text).toContain(cachedScore); // no reroll
         // Cache is consumed so a later tick can't double-apply it.
         expect(afterYouth.pendingResults.u17).toBeUndefined();
+        expect(after.find(p => p.id === injuredId).injury).toEqual({ type: 'Knock', weeksOut: 2 });
         // Real participants earned appearances (starters, up to the fielded squad).
         const withApps = after.filter(p => (p.youthStats?.matches || 0) > 0);
         expect(withApps.length).toBeGreaterThan(0);

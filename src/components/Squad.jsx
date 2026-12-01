@@ -2,6 +2,7 @@ import React from 'react';
 import { displayPositionForAge } from '../logic/player';
 import { getRatingBadgeClass } from '../logic/playerDisplay';
 import Face from './Face';
+import { activateProps } from './a11y';
 
 const Squad = ({ squad, onPlayerClick, compareIds, onToggleCompare }) => {
     return (
@@ -21,7 +22,7 @@ const Squad = ({ squad, onPlayerClick, compareIds, onToggleCompare }) => {
                 </thead>
                 <tbody>
                     {squad.map(p => (
-                        <tr key={p.id} onClick={() => onPlayerClick(p)}>
+                        <tr key={p.id} {...activateProps(() => onPlayerClick(p))}>
                             <td onClick={e => e.stopPropagation()}>
                                 <input
                                     type="checkbox"

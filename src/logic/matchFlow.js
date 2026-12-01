@@ -25,7 +25,8 @@ export function applyResultToSquad(squad, result, isPlayerHome) {
         const injuryForPlayer = result.injuries.find(i => i.playerId === p.id);
         const rating = result.ratings[p.id] || 6;
         const apps = p.stats.appearances;
-        const newAvg = Math.round((((p.stats.avgRating || 0) * apps) + rating) / (apps + 1) * 10) / 10;
+        const ratingSum = (p.stats.ratingSum ?? (p.stats.avgRating || 0) * apps) + rating;
+        const newAvg = Math.round(ratingSum / (apps + 1) * 10) / 10;
         const yellowsThisMatch = cardsForPlayer.filter(c => c.card === 'yellow').length;
         const redsThisMatch = cardsForPlayer.filter(c => c.card === 'red').length;
         const redCard = redsThisMatch > 0;
@@ -56,6 +57,7 @@ export function applyResultToSquad(squad, result, isPlayerHome) {
                 cleanSheets: (p.stats.cleanSheets || 0) + ((ourCleanSheet && (isGoalkeeper(p.position) || isDefender(p.position))) ? 1 : 0),
                 yellowCards: (p.stats.yellowCards || 0) + cardsForPlayer.filter(c => c.card === 'yellow').length,
                 redCards: (p.stats.redCards || 0) + (redCard ? 1 : 0),
+                ratingSum,
                 avgRating: newAvg
             }
         };

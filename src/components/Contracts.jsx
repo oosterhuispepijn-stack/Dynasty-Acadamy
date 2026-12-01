@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { displayPositionForAge, wageDemand } from '../logic/player';
 import { money, ageGroupMinAge } from '../logic/constants';
 import Face from './Face';
+import { activateProps } from './a11y';
 
 const ContractRow = ({ player, club, onOffer, onPlayerClick, isAcademy }) => {
     const [wage, setWage] = useState(wageDemand(player, club.prestige || 50));
@@ -16,7 +17,7 @@ const ContractRow = ({ player, club, onOffer, onPlayerClick, isAcademy }) => {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                     <Face seed={`${player.id}-${player.name}`} age={player.age} size={30} title={player.name} />
                     <div>
-                        <div style={{ fontWeight: 700, cursor: 'pointer' }} onClick={() => onPlayerClick?.(player)}>{player.name}</div>
+                        <div role="button" style={{ fontWeight: 700, cursor: 'pointer' }} {...activateProps(() => onPlayerClick?.(player))}>{player.name}</div>
                         <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
                             {player.agent ? `Agent: ${player.agent.name}` : 'No agent'} • Goal: {player.careerGoal}
                         </div>
@@ -39,10 +40,12 @@ const ContractRow = ({ player, club, onOffer, onPlayerClick, isAcademy }) => {
                             className="text-input"
                             style={{ width: '110px', padding: '6px 10px' }}
                             type="number"
+                            min="0"
+                            aria-label={`Weekly wage offer for ${player.name}`}
                             value={wage}
                             onChange={e => setWage(Number(e.target.value))}
                         />
-                        <select className="text-input" style={{ width: '70px', padding: '6px' }} value={years} onChange={e => setYears(Number(e.target.value))}>
+                        <select className="text-input" aria-label={`Contract length for ${player.name}`} style={{ width: '70px', padding: '6px' }} value={years} onChange={e => setYears(Number(e.target.value))}>
                             {[1, 2, 3, 4, 5].map(y => <option key={y} value={y}>{y}y</option>)}
                         </select>
                         <button className="table-action" onClick={() => onOffer(player.id, wage, years, isAcademy)}>

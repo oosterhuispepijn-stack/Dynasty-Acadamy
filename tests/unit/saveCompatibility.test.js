@@ -5,7 +5,8 @@ import { setSeed } from '../../src/logic/rng';
 import { processWeeklyTick, processSeasonEnd } from '../../src/logic/engine';
 import {
     SAVE_SCHEMA_VERSION, PLAYER_CLUB_ID, comparablePlayers, migrateSaveData,
-    renamePlayerClub, validateImportedSave
+    renamePlayerClub, validateImportedSave,
+    normalizeSaveList, normalizeSaveRecord, MAX_SLOT_NAME_LENGTH
 } from '../../src/logic/saveCompatibility';
 
 const fixture = name => JSON.parse(readFileSync(fileURLToPath(new URL(`../fixtures/saves/${name}`, import.meta.url)), 'utf8'));
@@ -86,5 +87,60 @@ describe('historical save compatibility', () => {
     it('rejects invalid imports without needing to mutate storage', () => {
         expect(() => validateImportedSave({ data: { club: { name: '', squad: {} } } })).toThrow();
         expect(() => validateImportedSave({ schemaVersion: SAVE_SCHEMA_VERSION + 1, club: { name: 'Future FC' } })).toThrow(/unsupported/i);
+    });
+});
+
+describe('save-slot record hardening', () => {
+    it('normalizes hostile record metadata so the load screen can never render an object', () => {
+        const [record] = normalizeSaveList([{
+            id: 'x1',
+            slotName: { evil: true },
+            clubName: ['not', 'a', 'string'],
+            managerName: 42,
+            savedAt: { not: 'a date' },
+            summary: { season: { a: 1 }, week: '3', balance: 1200, tier: 2, mode: { m: 1 } },
+            data: { club: { name: 'Real Club FC' } }
+        }]);
+        expect(record.slotName).toBe('Real Club FC');
+        expect(record.clubName).toBe('Real Club FC');
+        expect(record.managerName).toBe('Academy Director');
+        expect(typeof record.savedAt).toBe('string');
+        expect(record.summary).toEqual({ balance: 1200, tier: 2 });
+    });
+
+    it('drops entries without data or id and de-duplicates ids', () => {
+        const list = normalizeSaveList([
+            null, 'junk', { id: 'a' }, { data: { club: {} } },
+            { id: 'a', data: { club: { name: 'One' } } },
+            { id: 'a', data: { club: { name: 'Two' } } }
+        ]);
+        expect(list.map(r => r.clubName)).toEqual(['One']);
+        expect(normalizeSaveList({ not: 'an array' })).toEqual([]);
+    });
+
+    it('caps slot names to a sane length', () => {
+        const record = normalizeSaveRecord({ id: 'b', slotName: 'x'.repeat(500), data: { club: { name: 'C' } } });
+        expect(record.slotName.length).toBe(MAX_SLOT_NAME_LENGTH);
+    });
+});
+
+describe('club rename safety', () => {
+    const world = { aiClubs: [{ name: 'Steelworks United' }, { name: 'United FC' }], inbox: [{ title: 'United won; Steelworks United lost' }] };
+    const club = { id: PLAYER_CLUB_ID, name: 'United', squad: [], academy: [] };
+    const schedule = [{ matches: [{ home: 'United', away: 'Steelworks United' }, { home: 'United FC', away: 'Steelworks United' }] }];
+
+    it('never rewrites other clubs whose names contain the old name', () => {
+        const renamed = renamePlayerClub(club, world, schedule, 'Wanderers');
+        expect(renamed.error).toBeUndefined();
+        expect(renamed.world.aiClubs.map(c => c.name)).toEqual(['Steelworks United', 'United FC']);
+        expect(renamed.world.inbox[0].title).toBe('Wanderers won; Steelworks United lost');
+        expect(renamed.schedule[0].matches[0]).toEqual({ home: 'Wanderers', away: 'Steelworks United' });
+        expect(renamed.schedule[0].matches[1]).toEqual({ home: 'United FC', away: 'Steelworks United' });
+    });
+
+    it('reports why a rename was refused instead of failing silently', () => {
+        expect(renamePlayerClub(club, world, schedule, 'united fc').error).toMatch(/another club/);
+        expect(renamePlayerClub(club, world, schedule, '   ').error).toMatch(/Enter a club name/);
+        expect(renamePlayerClub(club, world, schedule, 'x'.repeat(200)).error).toMatch(/at most/);
     });
 });

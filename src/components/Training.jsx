@@ -1,6 +1,7 @@
 import React from 'react';
 import { displayPositionForAge, isGoalkeeper } from '../logic/player';
 import Face from './Face';
+import { activateProps } from './a11y';
 
 const FOCUS_OPTIONS = [
     { value: '', label: 'Balanced' },
@@ -45,7 +46,7 @@ const Training = ({ club, onSetFocus, onSetMentor, onPlayerClick, mentors }) => 
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                                     <Face seed={`${p.id}-${p.name}`} age={p.age} size={30} title={p.name} />
                                     <div>
-                                        <div style={{ fontWeight: 700, cursor: 'pointer' }} onClick={() => onPlayerClick?.(p)}>{p.name}</div>
+                                        <div role="button" style={{ fontWeight: 700, cursor: 'pointer' }} {...activateProps(() => onPlayerClick?.(p))}>{p.name}</div>
                                         <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
                                             {displayPositionForAge(p.position, p.age)} • Work rate: {p.hidden?.workRate >= 70 ? 'High' : p.hidden?.workRate >= 40 ? 'Average' : 'Low'}
                                             {p.development?.lastMatchRating ? ` • Last youth rating: ${p.development.lastMatchRating}` : ''}

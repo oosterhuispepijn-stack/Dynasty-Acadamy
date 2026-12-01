@@ -5,7 +5,6 @@ import {
 } from './constants';
 import { MatchEngine } from './match';
 import { emptyTable, applyResult, pairingsForRound } from './league';
-import { resolveLineupEntries } from './lineup';
 import { generateRandomPlayer } from './player';
 
 // Regional youth format (GDD #6): the national pyramid is abstracted to a
@@ -96,18 +95,13 @@ function groupStrength(players) {
     return top.reduce((sum, p) => sum + p.skill, 0) / top.length;
 }
 
-// The XI the manager actually fields for this age group, from their chosen
-// formation/lineup (or the auto best-XI when nothing is set). These are the
-// only players who participate in - and develop from - the match.
-function selectedEleven(players, tactics) {
-    if (!players || players.length === 0) return [];
+function youthMatchTactics(tactics) {
     const formation = tactics?.formation && FORMATIONS[tactics.formation] ? tactics.formation : '4-3-3';
-    return resolveLineupEntries(players, formation, tactics?.lineup).filter(Boolean).map(e => e.player);
+    return { formation, lineup: tactics?.lineup };
 }
 
-function teamStrengthFromEleven(eleven) {
-    if (!eleven || eleven.length === 0) return 0;
-    return MatchEngine.calculateStrength(eleven.map(player => ({ player, naturalFit: true })));
+function availableYouthPlayers(players) {
+    return players.filter(p => !p.loanedTo && !(p.suspension > 0) && !(p.injury?.weeksOut > 0));
 }
 
 // GDD #4: per-match development ratings and growth grades. `rating` may be a
@@ -177,7 +171,8 @@ export function playYouthRound(academy, youth, week, clubName, youthTactics = {}
 
     YOUTH_COMPETITIONS.forEach(comp => {
         const groupId = comp.id.toUpperCase();
-        const players = groups[groupId] ? groups[groupId].filter(p => !p.loanedTo) : [];
+        const players = groups[groupId] || [];
+        const available = availableYouthPlayers(players);
         const league = tables[comp.id];
         if (!league) return;
         const round = roundIndexForWeek(league.teams.length, week);
@@ -186,17 +181,16 @@ export function playYouthRound(academy, youth, week, clubName, youthTactics = {}
         const pairings = pairingsForRound(league.teams, round);
         const cached = pendingResults[comp.id]?.week === week ? pendingResults[comp.id] : null;
 
+        const { formation, lineup } = youthMatchTactics(youthTactics[comp.id]);
+        const eleven = MatchEngine.getBestEleven(available, formation, lineup);
         pairings.forEach(({ home, away }) => {
             const playerInvolved = home === league.playerTeam || away === league.playerTeam;
-            const eleven = playerInvolved ? selectedEleven(players, youthTactics[comp.id]) : [];
+            if (playerInvolved && !cached && eleven.length < 5) return;
             const strengthOf = (team) => {
-                if (team === league.playerTeam) return teamStrengthFromEleven(eleven);
+                if (team === league.playerTeam) return MatchEngine.calculateStrength(eleven);
                 const idx = league.teams.indexOf(team);
                 return Math.max(1, Math.min(99, (league.strengths[idx] || 45) + aiStrengthModifier));
             };
-            if (playerInvolved && players.length < 5) {
-                return; // not enough players registered - fixture skipped
-            }
             // Preserve a watched result exactly; only auto-resolve unwatched ties.
             const result = (playerInvolved && cached)
                 ? { homeGoals: cached.report.homeGoals, awayGoals: cached.report.awayGoals }
@@ -221,6 +215,7 @@ export function playYouthRound(academy, youth, week, clubName, youthTactics = {}
                     });
                     const goalCount = {};
                     const assistCount = {};
+                    const injuries = new Map((report.injuries || []).map(injury => [injury.playerId, injury]));
                     (report.scorers || []).forEach(id => { goalCount[id] = (goalCount[id] || 0) + 1; });
                     (report.assists || []).forEach(id => { assistCount[id] = (assistCount[id] || 0) + 1; });
                     players.forEach(p => {
@@ -230,11 +225,16 @@ export function playYouthRound(academy, youth, week, clubName, youthTactics = {}
                             rating, teamWon: won, teamDrew: drew,
                             goals: goalCount[p.id] || 0, assists: assistCount[p.id] || 0
                         });
+                        const injury = injuries.get(p.id);
+                        const updated = updatedById.get(p.id);
+                        if (injury && injury.weeksOut > (updated.injury?.weeksOut ?? 0)) {
+                            updatedById.set(p.id, { ...updated, injury: { type: injury.type, weeksOut: injury.weeksOut } });
+                        }
                     });
                     delete pendingResults[comp.id];
                 } else {
                     // Auto-resolved: only the fielded XI participates.
-                    const participants = eleven.length ? eleven : players.slice(0, 11);
+                    const participants = eleven.map(slot => slot.player);
                     participants.forEach(p => {
                         creditParticipant(updatedById, p, { rating: syntheticRating(won, drew), teamWon: won, teamDrew: drew });
                     });
@@ -276,6 +276,10 @@ export function playYouthRound(academy, youth, week, clubName, youthTactics = {}
 export function previewYouthFixture(groupId, academy, youth, week, youthTactics = {}, aiStrengthModifier = 0) {
     const league = youth?.tables?.[groupId];
     if (!league) return { error: 'No competition found for this age group.' };
+    const cached = youth.pendingResults?.[groupId];
+    if (cached?.week === week && cached.report) {
+        return { youth, report: cached.report, opponent: cached.opponent, isHome: cached.isHome };
+    }
     const round = roundIndexForWeek(league.teams.length, week);
     if (round === null) return { error: 'The youth season for this age group has finished.' };
     const pairings = pairingsForRound(league.teams, round);
@@ -283,8 +287,8 @@ export function previewYouthFixture(groupId, academy, youth, week, youthTactics 
     if (!fixture) return { error: 'No fixture for your team this week.' };
 
     const groups = splitAcademyByAgeGroup(academy);
-    const players = (groups[groupId.toUpperCase()] || []).filter(p => !p.loanedTo);
-    if (players.length < 5) return { error: 'Not enough registered players (need at least 5).' };
+    const players = availableYouthPlayers(groups[groupId.toUpperCase()] || []);
+    if (players.length < 5) return { error: 'Not enough available players (need at least 5).' };
 
     const isHome = fixture.home === league.playerTeam;
     const opponentName = isHome ? fixture.away : fixture.home;
@@ -297,11 +301,9 @@ export function previewYouthFixture(groupId, academy, youth, week, youthTactics 
         generateRandomPlayer(-(i + 1), minAge, maxAge, true, { qualityBonus: opponentStrength - 45 })
     );
 
-    const tactics = youthTactics[groupId] || {};
-    const formation = tactics.formation && FORMATIONS[tactics.formation] ? tactics.formation : '4-3-3';
-    // Pass the whole age group as the squad plus the manual lineup, so the
+    // Pass all available players in the age group plus the manual lineup, so the
     // engine honours the chosen XI and draws substitutes from the rest.
-    const playerTeamObj = { name: league.playerTeam, squad: players, tactics: { formation, lineup: tactics.lineup } };
+    const playerTeamObj = { name: league.playerTeam, squad: players, tactics: youthMatchTactics(youthTactics[groupId]) };
     const opponentTeamObj = { name: opponentName, squad: opponentSquad, tactics: { formation: pick(Object.keys(FORMATIONS)) } };
     const homeTeamObj = isHome ? playerTeamObj : opponentTeamObj;
     const awayTeamObj = isHome ? opponentTeamObj : playerTeamObj;

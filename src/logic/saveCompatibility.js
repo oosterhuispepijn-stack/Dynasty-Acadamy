@@ -2,9 +2,61 @@ import { migrateGameState } from './engine';
 
 export const SAVE_SCHEMA_VERSION = 5;
 export const PLAYER_CLUB_ID = 'player-club';
+export const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
+export const MAX_SLOT_NAME_LENGTH = 80;
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const finitePositiveInteger = value => Number.isInteger(value) && value > 0;
+const cleanText = (value, fallback) => {
+    if (typeof value !== 'string') return fallback;
+    const trimmed = value.trim();
+    return trimmed ? trimmed.slice(0, MAX_SLOT_NAME_LENGTH) : fallback;
+};
+const finiteOrUndefined = value => (typeof value === 'number' && Number.isFinite(value) ? value : undefined);
+
+function sanitizeSaveSummary(summary) {
+    if (!isObject(summary)) return undefined;
+    const clean = {
+        season: finiteOrUndefined(summary.season),
+        week: finiteOrUndefined(summary.week),
+        day: finiteOrUndefined(summary.day),
+        tier: finiteOrUndefined(summary.tier),
+        balance: finiteOrUndefined(summary.balance),
+        academyLevel: finiteOrUndefined(summary.academyLevel),
+        mode: typeof summary.mode === 'string' ? summary.mode : undefined,
+        difficulty: typeof summary.difficulty === 'string' ? summary.difficulty : undefined
+    };
+    return Object.fromEntries(Object.entries(clean).filter(([, value]) => value !== undefined));
+}
+
+export function normalizeSaveRecord(record) {
+    if (!isObject(record) || !isObject(record.data)) return null;
+    const id = typeof record.id === 'string' || typeof record.id === 'number' ? String(record.id) : null;
+    if (!id) return null;
+    const clubName = cleanText(record.clubName, cleanText(record.data.club?.name, 'Unknown Club'));
+    const savedAt = typeof record.savedAt === 'string' && !Number.isNaN(Date.parse(record.savedAt))
+        ? record.savedAt
+        : new Date(0).toISOString();
+    return {
+        ...record,
+        id,
+        slotName: cleanText(record.slotName, clubName),
+        clubName,
+        managerName: cleanText(record.managerName, 'Academy Director'),
+        savedAt,
+        summary: sanitizeSaveSummary(record.summary)
+    };
+}
+
+export function normalizeSaveList(list) {
+    if (!Array.isArray(list)) return [];
+    const seen = new Set();
+    return list.map(normalizeSaveRecord).filter(record => {
+        if (!record || seen.has(record.id)) return false;
+        seen.add(record.id);
+        return true;
+    });
+}
 
 export function derivePlayerIdCounter(saveData) {
     const candidates = [
@@ -70,29 +122,45 @@ export function validateImportedSave(parsed) {
     return migrateSaveData(data);
 }
 
-function replaceClubName(value, oldName, newName) {
-    if (typeof value !== 'string' || !oldName || oldName === newName) return value;
-    return value.split(oldName).join(newName);
+const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// Replaces the old club name inside free text, but never inside another club's
+// name: renaming "United" must not turn "Steelworks United" into "Steelworks Rovers".
+function makeNameReplacer(oldName, newName, protectedNames) {
+    const guards = [...new Set(protectedNames)]
+        .filter(name => typeof name === 'string' && name.includes(oldName) && name !== oldName)
+        .sort((a, b) => b.length - a.length);
+    const pattern = new RegExp([...guards, oldName].map(escapeRegExp).join('|'), 'g');
+    return value => {
+        if (typeof value !== 'string' || !value.includes(oldName)) return value;
+        return value.replace(pattern, match => (match === oldName ? newName : match));
+    };
 }
 
-function renameNestedReferences(value, oldName, newName) {
-    if (Array.isArray(value)) return value.map(item => renameNestedReferences(item, oldName, newName));
-    if (!isObject(value)) return replaceClubName(value, oldName, newName);
-    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, renameNestedReferences(item, oldName, newName)]));
+function renameNestedReferences(value, replace) {
+    if (Array.isArray(value)) return value.map(item => renameNestedReferences(item, replace));
+    if (!isObject(value)) return replace(value);
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, renameNestedReferences(item, replace)]));
 }
 
 export function renamePlayerClub(club, world, schedule, requestedName) {
     const newName = requestedName?.trim();
-    if (!newName || newName === club.name) return { club, world, schedule };
-    if ((world?.aiClubs || []).some(aiClub => aiClub.name.toLocaleLowerCase() === newName.toLocaleLowerCase())) {
-        return { club, world, schedule };
+    if (!newName) return { club, world, schedule, error: 'Enter a club name.' };
+    if (newName === club.name) return { club, world, schedule };
+    if (newName.length > MAX_SLOT_NAME_LENGTH) {
+        return { club, world, schedule, error: `Club names can be at most ${MAX_SLOT_NAME_LENGTH} characters.` };
+    }
+    const aiNames = (world?.aiClubs || []).map(aiClub => aiClub.name);
+    if (aiNames.some(name => name.toLocaleLowerCase() === newName.toLocaleLowerCase())) {
+        return { club, world, schedule, error: `${newName} is already the name of another club.` };
     }
     const oldName = club.name;
     const clubId = club.id || PLAYER_CLUB_ID;
+    const replace = makeNameReplacer(oldName, newName, aiNames);
     return {
-        club: { ...renameNestedReferences(club, oldName, newName), id: clubId, name: newName },
-        world: { ...renameNestedReferences(world, oldName, newName), playerClubId: clubId },
-        schedule: renameNestedReferences(schedule || [], oldName, newName)
+        club: { ...renameNestedReferences(club, replace), id: clubId, name: newName },
+        world: { ...renameNestedReferences(world, replace), playerClubId: clubId },
+        schedule: renameNestedReferences(schedule || [], replace)
     };
 }
 

@@ -5,6 +5,7 @@ import { displayPositionForAge } from '../logic/player';
 import { recruitmentEstimate } from '../logic/scouting';
 import Face from './Face';
 import Icon from './Icon';
+import { activateProps } from './a11y';
 
 const REVEAL_LABELS = ['Unknown', 'Glimpsed', 'Assessed', 'Fully Scouted'];
 
@@ -55,7 +56,7 @@ const Recruitment = ({ club, targets, onFindTargets, onRecruitAction, onProtecti
                                 <div>
                                     <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                                         <Face seed={`${target.player.id}-${target.player.name}`} age={target.player.age} size={36} title={target.player.name} />
-                                        <span style={{ cursor: 'pointer' }} onClick={() => onPlayerClick?.({ ...target.player, watched: target.watched, isExternalRecruit: true })}>{target.player.name}</span>{' '}
+                                        <span role="button" style={{ cursor: 'pointer' }} {...activateProps(() => onPlayerClick?.({ ...target.player, watched: target.watched, isExternalRecruit: true }))}>{target.player.name}</span>{' '}
                                         <span className="stat-badge">{displayPositionForAge(target.player.position, target.player.age)}</span> <span className="stat-badge" style={{ background: 'rgba(255,255,255,0.05)', color: 'var(--text-secondary)' }}>{target.player.age} yrs</span>
                                     </h3>
                                     <p style={{ color: 'var(--text-secondary)', margin: '8px 0 0', fontSize: '0.85rem' }}>
@@ -107,7 +108,7 @@ const Recruitment = ({ club, targets, onFindTargets, onRecruitAction, onProtecti
                 </thead>
                 <tbody>
                     {protectables.map(p => (
-                        <tr key={p.id} onClick={() => onPlayerClick?.(p)} style={{ cursor: 'pointer' }}>
+                        <tr key={p.id} {...activateProps(() => onPlayerClick?.(p))} style={{ cursor: 'pointer' }}>
                             <td><div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}><Face seed={`${p.id}-${p.name}`} age={p.age} size={28} title={p.name} /><strong>{p.name}</strong></div></td>
                             <td>{p.age}</td>
                             <td>{p.potential}</td>

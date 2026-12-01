@@ -1,6 +1,7 @@
 import React from 'react';
 import { getDateForWeekAndDay } from '../logic/dateUtils';
 import Face from './Face';
+import { activateProps } from './a11y';
 
 const Dashboard = ({ club, nextMatch, week, day, dayPlan, tasks, completedTaskIds, recentForm, scoutReportsCount, onNavigate, onPlayerClick }) => {
     const prospects = club.academy.slice(0, 3);
@@ -139,7 +140,7 @@ const Dashboard = ({ club, nextMatch, week, day, dayPlan, tasks, completedTaskId
                         <span className="kicker">Academy</span>
                     </div>
                     {prospects.length > 0 ? prospects.map(p => (
-                        <div key={p.id} className="progress-item" style={{ cursor: 'pointer' }} onClick={() => onPlayerClick?.(p)}>
+                        <div role="button" key={p.id} className="progress-item" style={{ cursor: 'pointer' }} {...activateProps(() => onPlayerClick?.(p))}>
                             <div className="progress-label">
                                 <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><Face seed={`${p.id}-${p.name}`} age={p.age} size={22} title={p.name} />{p.name}</span>
                                 <span className="mono" style={{ color: 'var(--paper)', fontWeight: 700 }}>{Math.min(99, Math.floor(p.skill * 1.2))}%</span>

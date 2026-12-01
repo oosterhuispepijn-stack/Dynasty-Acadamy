@@ -3,6 +3,7 @@ import { money, TRANSFER_WINDOWS } from '../logic/constants';
 import { displayPositionForAge, marketValue } from '../logic/player';
 import { computeSaleValuation, MAX_SELL_ON_PCT } from '../logic/transfers';
 import Face from './Face';
+import { activateProps } from './a11y';
 
 const SELL_ON_OPTIONS = [0, 10, 20, MAX_SELL_ON_PCT];
 
@@ -90,7 +91,7 @@ const Transfers = ({
                     {[...club.squad].sort((a, b) => b.skill - a.skill).map(p => {
                         const valuation = computeSaleValuation(p, sellOnPct, world);
                         return (
-                            <tr key={p.id} onClick={() => onPlayerClick?.(p)} style={{ cursor: 'pointer' }}>
+                            <tr key={p.id} {...activateProps(() => onPlayerClick?.(p))} style={{ cursor: 'pointer' }}>
                                 <td><div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}><Face seed={`${p.id}-${p.name}`} age={p.age} size={28} title={p.name} /><strong>{p.name}</strong></div></td>
                                 <td><span className="stat-badge">{displayPositionForAge(p.position, p.age)}</span></td>
                                 <td>{p.skill}</td>
@@ -136,13 +137,13 @@ const Transfers = ({
             <div className="card">
                 {onLoan.map(p => (
                     <div key={p.id} className="control-row">
-                        <span style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '10px' }} onClick={() => onPlayerClick?.(p)}><Face seed={`${p.id}-${p.name}`} age={p.age} size={26} title={p.name} /><span>{p.name} — on loan at <strong>{p.loanedTo}</strong> (returns at season end, +40% development)</span></span>
+                        <span role="button" style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '10px' }} {...activateProps(() => onPlayerClick?.(p))}><Face seed={`${p.id}-${p.name}`} age={p.age} size={26} title={p.name} /><span>{p.name} — on loan at <strong>{p.loanedTo}</strong> (returns at season end, +40% development)</span></span>
                         <span style={{ fontSize: '0.75rem', color: 'var(--success-color)', fontWeight: 700 }}>DEVELOPING</span>
                     </div>
                 ))}
                 {loanable.map(p => (
                     <div key={p.id} className="control-row">
-                        <span style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '10px' }} onClick={() => onPlayerClick?.(p)}><Face seed={`${p.id}-${p.name}`} age={p.age} size={26} title={p.name} /><span>{p.name} — {displayPositionForAge(p.position, p.age)}, {p.age}, {p.skill} OVR</span></span>
+                        <span role="button" style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '10px' }} {...activateProps(() => onPlayerClick?.(p))}><Face seed={`${p.id}-${p.name}`} age={p.age} size={26} title={p.name} /><span>{p.name} — {displayPositionForAge(p.position, p.age)}, {p.age}, {p.skill} OVR</span></span>
                         <button className="table-action" onClick={() => onLoanOut(p.id)}>Loan Out</button>
                     </div>
                 ))}
