@@ -2,6 +2,11 @@ import { rand, randInt, chance, pick } from './rng';
 import { FORMATIONS, PLAYING_STYLES, TEAM_TALKS, DEFAULT_TACTICS, MATCH_PRESETS, activeDnaTypes } from './constants';
 import { getFormationSlots, FORMATION_LAYOUTS } from './formationLayouts';
 import { positionFitScore } from './player';
+import {
+    FATIGUE_INJURY_SCALE,
+    FATIGUE_INJURY_THRESHOLD,
+    ROTATION_FITNESS_FLOOR
+} from './rules';
 
 const clampSlider = (value) => Math.max(0, Math.min(100, value));
 const MAX_SUBS = 5;
@@ -72,12 +77,19 @@ export const MatchEngine = {
         // Depleted-squad fallback: relax the injury rule before ever fielding a
         // suspended player, since suspension is a hard rule, not a fitness call.
         const notSuspendedOrLoaned = squad.filter(p => !(p.suspension > 0) && !p.loanedTo);
-        const pool = available.length >= 11
+        let pool = available.length >= 11
             ? available
             : (notSuspendedOrLoaned.length >= 11 ? notSuspendedOrLoaned : squad.filter(p => !p.loanedTo));
-        const poolById = new Map(pool.map(p => [p.id, p]));
         const slots = getFormationSlots(formationId);
         const hasManualLineup = Array.isArray(lineupIds) && lineupIds.length === slots.length && lineupIds.some(id => id !== null);
+        // Automatic line-ups rest tired players below ROTATION_FITNESS_FLOOR when enough fit ones remain.
+        if (!hasManualLineup) {
+            const rested = pool.filter(p => (p.fitness ?? 100) >= ROTATION_FITNESS_FLOOR);
+            if (rested.length >= Math.max(slots.length, 11)) {
+                pool = rested;
+            }
+        }
+        const poolById = new Map(pool.map(p => [p.id, p]));
         const used = new Set();
 
         const eleven = slots.map((slot, index) => {
@@ -414,7 +426,8 @@ export const MatchEngine = {
                 const slot = pick(side.eleven);
                 const sideMultiplier = state.options[`${sideKey}InjuryMultiplier`] ?? state.options.injuryMultiplier ?? 1;
                 const privateLifeRisk = slot.player.injuryRiskWeeks > 0 ? 1.75 : 1;
-                const injury = rollInjury(slot.player.hidden?.injurySusceptibility ?? 50, sideMultiplier * privateLifeRisk * 0.6);
+                const tired = 1 + Math.max(0, FATIGUE_INJURY_THRESHOLD - (slot.matchFitness ?? 100)) / FATIGUE_INJURY_SCALE;
+                const injury = rollInjury(slot.player.hidden?.injurySusceptibility ?? 50, sideMultiplier * privateLifeRisk * tired * 0.6);
                 if (injury && !state.injuries.some(i => i.playerId === slot.player.id)) {
                     state.injuries.push({ playerId: slot.player.id, ...injury });
                     state.events.push({

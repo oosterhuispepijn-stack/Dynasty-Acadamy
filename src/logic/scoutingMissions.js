@@ -1,5 +1,5 @@
 import { generateRandomPlayer, positions, marketValue } from './player';
-import { pick } from './rng';
+import { pick, rand } from './rng';
 import { scoutingProspectQualityBonus } from './clubSystems';
 import { scoutRevealLevel } from './staff';
 
@@ -55,7 +55,7 @@ export function scoutMissionQuote(budget, countryId) {
 
 export function createScoutMission({ country, budget, positions: brief = [], week = 1, season = 1 }) {
     return {
-        id: `mission-${Date.now()}-${Math.floor(Math.random() * 1e6)}`,
+        id: `mission-${Date.now()}-${Math.floor(rand() * 1e6)}`,
         country,
         budget,
         positions: Array.isArray(brief) ? brief : [],

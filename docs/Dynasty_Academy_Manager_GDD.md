@@ -503,3 +503,38 @@ After 100 seasons, the game presents the manager with a final **Legacy Score** �
 *⚽ Dynasty Academy Manager | Game Design Document v1.0 ⚽*
 
 *Internal Development Document | Not for Distribution*
+
+---
+
+## Appendix: Implemented rules (TypeScript engine)
+
+What the TypeScript game actually does where it differs from, or makes concrete, the design above.
+Tunable numbers live in `src/logic/rules.ts`.
+
+### Calendar and randomness (Phase A)
+- A season is 34 league weeks; day 1 of a week is Monday (season start: Monday 31 August 2026).
+- Every save runs on one seeded random generator (`src/logic/rng.js`); the seed is stored with the save (`world.rngSeed`).
+- Game state orchestration runs headlessly in `Session` (`src/logic/session.ts`).
+
+### Transfers: sell-on clauses & contracts (Phase B)
+- Accepting an incoming offer that carries a sell-on stores the clause (once).
+- An academy raid (poaching) keeps the announced 15% sell-on as a stored clause.
+- A new save's contracts are spread over 1–4 years (under-18s at most 3), so they do not all expire together.
+- Expiring academy contracts not covered by the youth contract ladder renew for 1 year at potential 70+, otherwise release.
+
+### Competition calendar (Phase C)
+- One fixture calendar per club (`src/logic/calendar.ts`): league rounds on Saturday or Sunday, continental games on Tuesday, National Cup / League Cup / Super Cup ties on Wednesday (Thursday, then Friday, when Wednesday would leave no rest day).
+- A club always gets at least one full rest day between two matches; `resolveRest` moves the league game between Saturday and Sunday or the cup tie to its fallback day to guarantee it.
+- 18 teams, 34 weeks, a 32-team National Cup; the continental format stays abstract (three group games, two wins go through, then four knockout rounds against drawn foreign clubs), and every continental game is a real match of your club, playable live or on instant result.
+- Every senior match counts for fitness, injuries, cards, and appearances. A due fixture is never skipped: advancing the day plays it on instant result if it was not played.
+- Suspensions are served per match the club plays, not per week.
+- Fitness recovers every day (`2.5` a day plus the medical bonus / 7; `1.0` a day while injured). Tired players are injured more often (+100% risk per `12.5` points of match fitness below `75`), and automatic line-ups rest anyone below `60` fitness when enough fit players remain.
+
+### Youth contract ladder (Phase D)
+- Implemented in `src/logic/youthContracts.ts`:
+  - Ages 13–15: youth registration (no professional contract), renewed every year.
+  - 16: a scholarship of 1–2 years. 17: first professional contract; under 18 at most 3 years, from 18 at most 5.
+- Every season the Academy screen lists players whose deal ends; retain or release them by the end of week 30 (inbox reminders in weeks 24 and 28). Undecided: retained at potential 70+, otherwise released.
+- A retained 16+ player can turn the offer down based on family trust, loyalty, agent aggression, ambition vs club prestige, pathway, and rival approaches (rivals approach unsigned 16+ players from week 20).
+- A released player keeps a career record (`world.formerPlayers`); releasing potential 80+ costs 1 academy prestige, 90+ costs 2.
+- Every player keeps a club history (`clubHistory`: `joinedSeason`, `joinedAge`, `clubSeasons15to21`, `countrySeasons15to21`). Existing saves migrate without removing anyone.

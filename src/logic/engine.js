@@ -11,7 +11,7 @@ import {
 import { createYouthSeason, playYouthRound, playYouthCups, computeYouthAwards } from './youth';
 import { computeWeeklyFinances, settleBalance, generateSponsorOffers, boardConfidenceDelta } from './economy';
 import { generateStaffMarket, developStaff, hasStaff, migrateStaffMember, staffTraitBonus } from './staff';
-import { generateIncomingOffers, generateAgentOffer, processSellOnClauses } from './transfers';
+import { generateIncomingOffers, generateAgentOffer, processSellOnClauses, createSellOnClause } from './transfers';
 import { progressRecruitmentBattles, processPoachingThreats, maybeSelfApplication, accrueHomegrownAttachment } from './recruitment';
 import { resolvePromises, normalizePromise, createPromise } from './promises';
 import { tickScoutMissions, resolveScoutMission } from './scoutingMissions';
@@ -31,6 +31,7 @@ import {
     medicalInjuryMultiplier, medicalRecoveryChance, mentorDevelopmentMultiplier,
     psychologistOutcomeMultiplier, weeklyFitnessRecovery
 } from './clubSystems';
+import { ACADEMY_RETAIN_POTENTIAL, ACADEMY_RETAIN_YEARS } from './rules';
 
 export function difficultyConfig(world) {
     return getDifficultyConfig(world);
@@ -305,11 +306,10 @@ function tickPlayerCondition(player, moraleBonus = 0, fitnessRecovery = 0) {
     let updated = player;
     if (player.injury && player.injury.weeksOut > 0) {
         const weeksOut = player.injury.weeksOut - 1;
-        updated = { ...updated, injury: weeksOut <= 0 ? null : { ...player.injury, weeksOut }, fitness: clamp((player.fitness ?? 100) + fitnessRecovery, 20, 100) };
-    } else {
-        updated = { ...updated, fitness: clamp((player.fitness ?? 100) + randInt(2, 6) + Math.floor(fitnessRecovery / 2), 20, 100) };
+        updated = { ...updated, injury: weeksOut <= 0 ? null : { ...player.injury, weeksOut } };
     }
-    if (player.suspension > 0) updated = { ...updated, suspension: player.suspension - 1 };
+    // Fitness recovers day by day in Session (Phase C); suspensions are served per match played.
+    void fitnessRecovery;
     if (player.injuryRiskWeeks > 0) updated = { ...updated, injuryRiskWeeks: player.injuryRiskWeeks - 1 };
     const moraleDrift = (updated.morale ?? 75) < 50 ? randInt(0, 2) : randInt(-1, 1);
     const morale = clamp((updated.morale ?? 75) + moraleDrift + moraleBonus, 5, 100);
@@ -432,6 +432,16 @@ export function processWeeklyTick({ club, world, week, season, playerIdCounter, 
     const poaching = processPoachingThreats(nextClub.academy, nextClub, { poachingMultiplier: difficultyPoachingMultiplier(config) });
     nextClub.academy = poaching.academy;
     extraIncome += poaching.compensationIncome;
+    if (poaching.raids?.length) {
+        nextWorld.sellOnClauses = [
+            ...(nextWorld.sellOnClauses || []),
+            ...poaching.raids.map(raid => createSellOnClause({ ...raid, season }))
+        ];
+        nextWorld.pendingDepartures = [...(nextWorld.pendingDepartures || []), ...poaching.raids];
+    }
+    if (poaching.illegal?.length) {
+        nextWorld.pendingIllegal = [...(nextWorld.pendingIllegal || []), ...poaching.illegal];
+    }
     poaching.alerts.forEach(alert => {
         report.alerts.push(alert.text);
         inbox.push(makeInboxItem(week, season, 'poaching', alert.level === 'critical' ? '🚨 Poaching alert' : 'Scouting alert', alert.text));
@@ -544,7 +554,8 @@ export function processWeeklyTick({ club, world, week, season, playerIdCounter, 
     });
 
     // 10. Continental campaign.
-    if (nextWorld.continental) {
+    // Campaigns with fixtures are played as real matches via the calendar (Phase C).
+    if (nextWorld.continental && !Array.isArray(nextWorld.continental.fixtures)) {
         const strength = MatchEngine.calculateStrength(MatchEngine.getBestEleven(nextClub.squad, nextClub.tactics?.formation, nextClub.tactics?.lineup));
         const { campaign, event } = simulateContinentalWeek(nextWorld.continental, week, strength, config.aiStrength);
         nextWorld.continental = campaign;
@@ -769,12 +780,25 @@ export function processSeasonEnd({ club, world, season, schedule, playerIdCounte
         summary.events.push(`${p.name} left on a free transfer (contract expired).`);
         return false;
     });
-    // U21 academy players over age move up or leave.
-    nextClub.academy = nextClub.academy.filter(p => {
-        if (p.age <= 21) return true;
-        summary.events.push(`${p.name} (22) left the academy - too old for youth football.`);
-        return false;
-    });
+    // U21 academy players over age move up or leave; expiring academy contracts retain 1y at 70+ or release.
+    nextClub.academy = nextClub.academy.reduce((acc, p) => {
+        const decided = Boolean(p.pendingContract) || p.contract?.type === 'registration';
+        if (!decided && (p.contract?.years ?? 1) <= 0 && p.age <= 21) {
+            if (p.potential >= ACADEMY_RETAIN_POTENTIAL) {
+                summary.events.push(`${p.name} retained on a 1-year academy deal (potential ${p.potential}).`);
+                acc.push({ ...p, contract: { ...p.contract, years: ACADEMY_RETAIN_YEARS } });
+            } else {
+                summary.events.push(`${p.name} released by the academy (contract expired, potential ${p.potential}).`);
+            }
+            return acc;
+        }
+        if (p.age <= 21) {
+            acc.push(p);
+        } else {
+            summary.events.push(`${p.name} (22) left the academy - too old for youth football.`);
+        }
+        return acc;
+    }, []);
 
     // Retirements and Hall of Fame.
     const retirement = processRetirements(nextClub.squad, season);

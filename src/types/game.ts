@@ -1,0 +1,517 @@
+export type GameModeId = 'coach' | 'manager' | 'dynasty' | 'founder';
+
+export type DifficultyId =
+    | 'youth-coach'
+    | 'academy-director'
+    | 'dynasty-architect'
+    | 'football-genius'
+    | 'legend';
+
+export type ContractType = 'registration' | 'scholarship' | 'professional' | 'youth-scholarship';
+
+export interface PlayerAttributes {
+    pace: number;
+    shooting: number;
+    passing: number;
+    dribbling: number;
+    defending: number;
+    physical: number;
+    crossing: number;
+    finishing: number;
+    stamina: number;
+    vision: number;
+    mentality: number;
+    composure: number;
+    goalkeeping: number;
+    [key: string]: number;
+}
+
+export interface PlayerPersonality {
+    ambition?: number;
+    loyalty?: number;
+    professionalism?: number;
+    pressure?: number;
+    determination?: number;
+    adaptability?: number;
+    temperament?: number;
+    consistency?: number;
+    discipline?: number;
+    composure?: number;
+    versatility?: number;
+    [key: string]: number | undefined;
+}
+
+export interface PlayerContract {
+    wage: number;
+    years: number;
+    type?: ContractType | string;
+}
+
+export interface PendingContract {
+    type: ContractType | string;
+    years: number;
+    wage: number;
+}
+
+export interface PlayerClubHistory {
+    joinedSeason: number;
+    joinedAge: number;
+    clubSeasons15to21: number;
+    countrySeasons15to21: number;
+    estimated?: boolean;
+    hgStatusSet?: boolean;
+}
+
+export interface PlayerStats {
+    appearances: number;
+    goals: number;
+    assists: number;
+    cleanSheets: number;
+    yellowCards: number;
+    redCards: number;
+    avgRating: number;
+    ratingSum?: number;
+}
+
+export interface PlayerInjury {
+    type: string;
+    weeksOut: number;
+}
+
+export interface PlayerAgent {
+    name: string;
+    aggression: number;
+    fee: number;
+}
+
+export interface Player {
+    id: number | string;
+    name: string;
+    age: number;
+    position: string;
+    skill: number;
+    potential: number;
+    dynamicPotential?: number;
+    attributes?: PlayerAttributes;
+    personality?: PlayerPersonality;
+    hidden?: Record<string, number>;
+    contract?: PlayerContract;
+    pendingContract?: PendingContract | null;
+    releaseAtSeasonEnd?: boolean;
+    releaseReason?: string | null;
+    approachedBy?: string | null;
+    clubHistory?: PlayerClubHistory;
+    stats: PlayerStats;
+    careerStats?: {
+        appearances: number;
+        goals: number;
+        assists: number;
+        cleanSheets: number;
+    };
+    youthStats?: {
+        matches: number;
+        goals: number;
+        assists: number;
+        avgRating: number;
+        ratingSum: number;
+    } | null;
+    development?: {
+        lastMatchRating?: number | null;
+        tacticalGrade?: string | null;
+        mentalGrade?: string | null;
+        trend?: number[];
+        focus?: string | null;
+        [key: string]: unknown;
+    };
+    form: number;
+    morale?: number;
+    happiness?: number;
+    fitness?: number;
+    suspension?: number;
+    injury?: PlayerInjury | null;
+    injuryRiskWeeks?: number;
+    skipTrainingWeeks?: number;
+    homegrown?: boolean;
+    homegrownAttachment?: number;
+    familyTrust?: number;
+    academics?: number;
+    loanedTo?: string | null;
+    mentorId?: number | string | null;
+    agent?: PlayerAgent | null;
+    careerGoal?: string;
+    decisionProfile?: string;
+    archetype?: string;
+    intakeClass?: string;
+    potentialDrawn?: boolean;
+    scoutedLevel?: number;
+    askingPrice?: number;
+    scoutGrade?: number;
+    watched?: number;
+    promises?: Array<Record<string, unknown>>;
+    protection?: Record<string, boolean>;
+    isExternalRecruit?: boolean;
+    preferredFoot?: string;
+    nationality?: string;
+    traits?: string[];
+}
+
+export interface StaffMember {
+    id?: number | string;
+    name: string;
+    role?: string;
+    skill: number;
+    wage: number;
+    traits?: string[];
+    personality?: Record<string, number>;
+    [key: string]: unknown;
+}
+
+export interface ClubRegistration {
+    domestic: Array<number | string>;
+    continental: Array<number | string>;
+    confirmedWindow: string | null;
+}
+
+export interface Club {
+    id: string;
+    name: string;
+    gameMode: GameModeId | string;
+    managerName?: string;
+    balance: number;
+    reputation: number;
+    level: number;
+    prestige: number;
+    academyLevel: number;
+    debt: number;
+    leagueName?: string;
+    foundedSeason?: number;
+    honors?: Array<Record<string, unknown>>;
+    history?: Array<Record<string, unknown>>;
+    squad: Player[];
+    academy: Player[];
+    transferList: Array<number | string>;
+    sponsorDeal: {
+        name: string;
+        weekly: number;
+        expiresSeason: number;
+    } | null;
+    staffList: StaffMember[];
+    staff: Record<string, StaffMember>;
+    stadium: {
+        name: string;
+        capacity: number;
+    };
+    facilities: Record<string, number>;
+    tactics: {
+        formation: string;
+        style?: string;
+        lineup?: Array<number | string | null>;
+        tempo?: number;
+        pressingHeight?: number;
+        defensiveLine?: number;
+        teamWidth?: number;
+        passRisk?: number;
+        [key: string]: unknown;
+    };
+    youthTactics?: Record<string, { formation: string; lineup?: Array<number | string | null> }>;
+    dna?: {
+        academyFocus: number;
+        attackingStyle: number;
+        type: string;
+        secondaryTypes?: string[];
+    };
+    hardcoreRules?: Record<string, boolean> | null;
+    registration?: ClubRegistration;
+    [key: string]: unknown;
+}
+
+export interface CalendarFixture {
+    key: string;
+    competition: string;
+    cupId?: string;
+    name?: string;
+    roundIndex?: number;
+    roundName?: string;
+    week: number;
+    day: number;
+    opponent: string;
+    home: boolean;
+    played: boolean;
+    homeGoals?: number | null;
+    awayGoals?: number | null;
+    index?: number;
+    stage?: string;
+    strength?: number;
+    [key: string]: unknown;
+}
+
+export interface ContinentalFixture {
+    stage: 'group' | 'knockout';
+    week: number;
+    opponent: string;
+    strength: number;
+    home: boolean;
+    played: boolean;
+    roundName: string;
+    homeGoals?: number;
+    awayGoals?: number;
+    won?: boolean;
+    penalties?: boolean;
+}
+
+export interface ContinentalCampaign {
+    id: string;
+    name: string;
+    prize: number;
+    stage: 'group' | 'knockout';
+    groupResults: Array<{ won: boolean; score: string }>;
+    knockoutResults: Array<{ won: boolean; score: string }>;
+    eliminated: boolean;
+    winner: boolean;
+    fixtures?: ContinentalFixture[];
+    [key: string]: unknown;
+}
+
+export interface BoardObjective {
+    id: string;
+    kind: string;
+    label: string;
+    target: number;
+    startDebt?: number;
+    startUpgrades?: number;
+    apps?: number;
+    youthApps?: number;
+    endSeason?: number;
+    [key: string]: unknown;
+}
+
+export interface BoardState {
+    season: number;
+    objectives: BoardObjective[];
+    multi: BoardObjective;
+    warning: 'none' | 'warning' | 'final';
+    hadFinalWarning: boolean;
+    upgradesCompleted?: number;
+    [key: string]: unknown;
+}
+
+export interface FinanceFeeEntry {
+    playerId: number | string;
+    annual: number;
+    yearsLeft: number;
+}
+
+export interface FinanceState {
+    season: number;
+    grace: boolean;
+    agentFees: number;
+    fees: FinanceFeeEntry[];
+    breaches: number;
+    transferEmbargo: boolean;
+    administration: boolean;
+    sanctions: string[];
+    [key: string]: unknown;
+}
+
+export interface SellOnClause {
+    id?: string;
+    playerId: number | string;
+    playerName: string;
+    buyer: string;
+    sellOnPct?: number;
+    pct?: number;
+    originalFee: number;
+    seasonSold?: number;
+    expiresSeason?: number;
+    [key: string]: unknown;
+}
+
+export interface AppearanceClause {
+    playerId: number | string;
+    playerName: string;
+    buyer: string;
+    buyerStrength: number;
+    skill: number;
+    apps: number;
+    paidMilestones: number[];
+    season: number;
+    expiresSeason: number;
+}
+
+export interface BuyBackClause {
+    playerId: number | string;
+    playerName: string;
+    buyer: string;
+    fee: number;
+    buyBackFee: number;
+    season: number;
+    expiresSeason: number;
+    player: Player;
+}
+
+export interface AddOnClause {
+    playerId: number | string;
+    playerName: string;
+    buyer: string;
+    amount: number;
+    appsRequired: number;
+    paid: boolean;
+}
+
+export interface IllegalApproachEntry {
+    offender: string;
+    player: string;
+    fine: number;
+    compensation: number;
+    season: number;
+}
+
+export interface FormerPlayerRecord {
+    id: number | string;
+    name: string;
+    position: string;
+    age: number;
+    skill: number;
+    potential: number;
+    season: number;
+    reason: string;
+    careerStats?: Player['careerStats'];
+    clubHistory?: PlayerClubHistory;
+}
+
+export interface World {
+    playerTier: number;
+    playerClubId?: string;
+    difficulty: DifficultyId | string;
+    rngSeed?: number;
+    aiClubs: Array<{
+        id?: string;
+        name: string;
+        tier: number;
+        strength: number;
+        academyQuality?: number;
+        squad?: Player[];
+        squadTarget?: number;
+        formation?: string;
+        tacticalProfile?: string;
+        [key: string]: unknown;
+    }>;
+    cups: Record<string, Record<string, unknown> | null>;
+    cupDays?: Record<string, number>;
+    continental: ContinentalCampaign | null;
+    qualifiedFor?: string | null;
+    youth: Record<string, unknown>;
+    recruitmentTargets: Array<Record<string, unknown>>;
+    scoutMissions: Array<Record<string, unknown>>;
+    staffMarket: StaffMember[];
+    inbox: Array<Record<string, unknown>>;
+    weeklyReport: Record<string, unknown> | null;
+    lastSeasonSummary?: Record<string, unknown> | null;
+    incomingOffers: Array<Record<string, unknown>>;
+    agentOffer: Record<string, unknown> | null;
+    sellOnClauses: SellOnClause[];
+    appearanceClauses?: AppearanceClause[];
+    buyBackClauses?: BuyBackClause[];
+    addOnClauses?: AddOnClause[];
+    compensatedPlayers?: Array<number | string>;
+    pendingDepartures?: Array<Record<string, unknown>>;
+    pendingIllegal?: Array<Record<string, unknown>>;
+    illegalApproaches?: IllegalApproachEntry[];
+    formerPlayers?: FormerPlayerRecord[];
+    freeAgents?: Player[];
+    freeAgentWindow?: string | null;
+    board?: BoardState;
+    boardConfidence: number;
+    finance?: FinanceState;
+    pointsDeduction?: { season: number; points: number } | null;
+    prospectsMigrated?: boolean;
+    sponsorOffers?: Array<Record<string, unknown>>;
+    loans?: Array<Record<string, unknown>>;
+    academyUpgrade?: { targetLevel: number; weeksLeft: number } | null;
+    facilityUpgrade?: { facilityKey: string; targetLevel: number; weeksLeft: number } | null;
+    stadiumUpgrade?: { seats: number; weeksLeft: number } | null;
+    legacy: Record<string, unknown>;
+    founderObjective?: Record<string, unknown> | null;
+    gameOver?: string | null;
+    managerRep?: number;
+    [key: string]: unknown;
+}
+
+export interface ScheduleMatch {
+    home: string;
+    away: string;
+    homeClubId?: string;
+    awayClubId?: string;
+    played: boolean;
+    homeGoals: number | null;
+    awayGoals: number | null;
+    matchDay: number;
+    [key: string]: unknown;
+}
+
+export interface ScheduleWeek {
+    week: number;
+    season: number;
+    leagueName?: string;
+    matches: ScheduleMatch[];
+}
+
+export interface GameSettings {
+    autoAdvanceAfterMatch: boolean;
+    youthFocus: boolean;
+    compactTables: boolean;
+    hardcoreRules: boolean;
+    [key: string]: boolean;
+}
+
+export interface SaveData {
+    schemaVersion: number;
+    week: number;
+    season: number;
+    day: number;
+    view?: string;
+    playerIdCounter: number;
+    scoutReports: Player[];
+    transferTargets: Player[];
+    completedTaskIds: string[];
+    settings: GameSettings;
+    club: Club;
+    world: World;
+    schedule: ScheduleWeek[];
+}
+
+export interface SaveSummary {
+    season?: number;
+    week?: number;
+    day?: number;
+    tier?: number;
+    balance?: number;
+    academyLevel?: number;
+    mode?: string;
+    difficulty?: string;
+}
+
+export interface SaveRecord {
+    schemaVersion?: number;
+    id: string;
+    slotName: string;
+    clubName: string;
+    managerName: string;
+    savedAt: string;
+    summary?: SaveSummary;
+    data: SaveData;
+}
+
+export interface MatchPrep {
+    ok: boolean;
+    message?: string;
+    type?: 'league' | 'cup' | 'continental';
+    fixture?: CalendarFixture;
+    playerMatch?: ScheduleMatch;
+    currentWeekSchedule?: ScheduleWeek;
+    cupMatch?: Record<string, unknown>;
+    isPlayerHome?: boolean;
+    homeTeam?: Record<string, unknown>;
+    awayTeam?: Record<string, unknown>;
+    options?: Record<string, unknown>;
+}
