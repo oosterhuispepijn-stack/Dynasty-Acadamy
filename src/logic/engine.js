@@ -1,6 +1,7 @@
 import { randInt, chance, pick } from './rng';
 import { LEAGUE_TIERS, ACADEMY_LEVELS, YOUTH_REGIONS, defaultYouthTactics, activeDnaTypes, maxDnaStrands, defaultFacilities, defaultStadium } from './constants';
-import { developPlayerAttributes, evolvePotential, migratePlayer, generateAcademyIntake, classifyIntake, generateRandomPlayer } from './player';
+import { developPlayerAttributes, evolvePotential, migratePlayer, generateRandomPlayer } from './player';
+import { generateRealisticIntake } from './intake.ts';
 import { MatchEngine } from './match';
 import {
     createPyramid, teamsForTier, simulateOtherTiers, tableFromSchedule, sortTable,
@@ -654,11 +655,7 @@ export function processWeeklyTick({ club, world, week, season, playerIdCounter, 
         inbox.push(makeInboxItem(week, season, 'board', 'Sponsor meeting', 'Your sponsorship deal is expiring. New offers are on the table in the Finances screen.'));
     }
 
-    // 15. Legend mode sacking check.
-    if (careerCanEnd(config) && nextWorld.boardConfidence <= 5) {
-        nextWorld.gameOver = 'SACKED. In Legend Mode there are no second chances. Your final legacy score: ' + legacyScore(nextWorld.legacy, nextClub);
-        inbox.push(makeInboxItem(week, season, 'board', 'SACKED', nextWorld.gameOver));
-    }
+    // 15. Legend Mode dismissal is handled by board reviews after a final warning (Phase G).
 
     nextWorld.legacy = updateRecords(nextWorld.legacy, [...nextClub.squad, ...nextClub.academy]);
     nextWorld.inbox = [...inbox, ...(nextWorld.inbox || [])].slice(0, 120);
@@ -821,22 +818,25 @@ export function processSeasonEnd({ club, world, season, schedule, playerIdCounte
         summary.events.push(`🌍 ${ballon.name} won the BALLON D'OR! (+10 prestige)`);
     }
 
-    // New intake with golden generation classification (GDD #13).
+    // New intake with realistic potential targets & generation classification (Priority 1, Phase F).
     const intakeSize = 4 + Math.floor((nextClub.academyLevel || 1) / 2);
     const intakeDnaTypes = activeDnaTypes(nextClub.dna, nextClub.academyLevel);
-    const intake = generateAcademyIntake(idCounter, intakeSize, {
-        dnaTypes: intakeDnaTypes,
-        dnaType: nextClub.dna?.type,
-        qualityBonus: intakeQualityBonus(nextClub)
-    });
+    const { players: intake, classification } = generateRealisticIntake(
+        idCounter,
+        intakeSize,
+        {
+            dnaTypes: intakeDnaTypes,
+            dnaType: nextClub.dna?.type,
+            qualityBonus: intakeQualityBonus(nextClub)
+        },
+        nextWorld,
+        nextClub
+    );
     idCounter += intakeSize;
-    const classification = classifyIntake(intake);
     if (classification === 'golden') {
-        intake.forEach(p => { p.potential = Math.min(99, p.potential + 8); p.dynamicPotential = p.potential; });
         nextClub.prestige = clamp((nextClub.prestige || 0) + 6, 0, 100);
         nextWorld.legacy = { ...nextWorld.legacy, bestIntakes: [...nextWorld.legacy.bestIntakes, { season: season + 1, classification, names: intake.map(p => p.name) }] };
     } else if (classification === 'strong') {
-        intake.forEach(p => { p.potential = Math.min(99, p.potential + 3); p.dynamicPotential = p.potential; });
         nextClub.prestige = clamp((nextClub.prestige || 0) + 2, 0, 100);
     }
     inbox.push(goldenGenerationNews(classification, season + 1, 1, intake.map(p => p.name), intakeDnaTypes));

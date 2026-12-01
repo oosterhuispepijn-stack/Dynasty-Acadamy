@@ -538,3 +538,22 @@ Tunable numbers live in `src/logic/rules.ts`.
 - A retained 16+ player can turn the offer down based on family trust, loyalty, agent aggression, ambition vs club prestige, pathway, and rival approaches (rivals approach unsigned 16+ players from week 20).
 - A released player keeps a career record (`world.formerPlayers`); releasing potential 80+ costs 1 academy prestige, 90+ costs 2.
 - Every player keeps a club history (`clubHistory`: `joinedSeason`, `joinedAge`, `clubSeasons15to21`, `countrySeasons15to21`). Existing saves migrate without removing anyone.
+
+### Squad registration and homegrown rules (Phase E)
+- Implemented in `src/logic/registration.ts` (`Session.syncRegistration`, `setRegistered`, `autoRegister`, `confirmRegistration`, `registrationWeek`):
+  - A senior list (`club.registration.domestic`) holds up to 25 players (25 places require 8 homegrown players, at least 4 club-trained — at most 4 association-trained count toward the 8). Each missing homegrown/club-trained player reduces the cap down to a minimum of 17.
+  - Club-trained: `>= 3` seasons at this club aged 15–21 (`clubSeasons15to21`); homegrown: `>= 3` seasons in the country aged 15–21. Players 21 or younger (`age <= 21`) are exempt and need no slot.
+  - Registration locks between transfer windows (Summer weeks 1–5, Winter weeks 17–20); outside windows players may only be added into open legal places. Unconfirmed deadlines auto-register the strongest legal lists. Continental competitions use their own `continental` list under the same rules.
+  - Below 14 available eligible seniors, academy players aged 16+ serve as emergency matchday cover. AI clubs top up to 22–28 players and register under the same rules.
+  - Founder Mode's Champions League objective (`src/logic/objectives.js`) counts club-trained starters in the winning XI (`>= 80%`).
+
+### Academy intake realism (Phase F)
+- Implemented in `src/logic/intake.ts` (`generateRealisticIntake`, `applySeasonPotentialUncertainty`, `normalizeProspectsState`):
+  - Intakes draw potentials from difficulty targets at level 3 (`youth-coach` 20% 80+ / 4% 90+, `academy-director` 12% / 2%, `dynasty-architect` 9% / 1.2%, `football-genius` 6% / 0.7%, `legend` 4% / 0.4%), scaled by academy level (`[0.5, 0.75, 1.0, 1.3, 1.6]`), capped staff/campus/prestige modifier (`+/- 30%`), and class (`golden` 1/12 with `2.5x` odds, `strong` 1/4 with `1.4x`, `standard` balancing long-run average to `1.0`). No flat `+8`/`+3` potential boost is added on top.
+  - Golden generations spread across at least two youth age groups. Academy prospects aged 15–20 have dynamic potential uncertainty each season (stalling 10% at `>= 80`, breaking through 6% below `75`). Existing save potentials are preserved on migration.
+
+### Board objectives, warnings, and spending limits (Phase G)
+- Implemented in `src/logic/board.ts` (`ensureBoard`, `processBoardWeek`, `processBoardNewSeason`, `matchConfidenceDelta`, `spendingBlockReason`):
+  - 6 season objectives scaled to club tier, squad strength, and academy level (`league`, `cup`, `finances`, `debuts`, `youth`, `infrastructure`) plus a 3-season multi-year objective (`promotion` or `europe`).
+  - Formal board reviews run in weeks 12, 24 (`+1` on track / `-1` behind), and 34 (`+3` met / `-3` missed). Match results move confidence relative to opponent strength and league target (`matchConfidenceDelta` in league matches, `+/-1` in cups).
+  - Warnings trigger below confidence `35` (upgrades frozen, transfer fees capped at `20%` of balance) and final warnings below `20` (no transfer fees allowed). Dismissal (`gameOver`) happens **only in Legend Mode** at confidence `<= 5` during a review *after* a prior final warning.

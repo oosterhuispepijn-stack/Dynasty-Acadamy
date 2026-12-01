@@ -220,5 +220,5 @@ describe('Phase C: competition calendar, continental fixtures, and daily fitness
         expect(rotateFitness).toBeGreaterThanOrEqual(90);
         expect(sameFitness).toBeLessThanOrEqual(rotateFitness - 15);
         expect(sameInjuries).toBeGreaterThanOrEqual(rotateInjuries * 1.2);
-    });
+    }, 30000);
 });

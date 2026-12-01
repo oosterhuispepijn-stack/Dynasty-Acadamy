@@ -7,7 +7,7 @@ Goal: Port all features from `origin/main` (security/a11y/bugfix hardening, Prio
 
 - [x] **Milestone 0:** TypeScript toolchain (`tsc --noEmit`, erasable syntax), Vite 6 / Vitest 4 alignment (`0` audit vulnerabilities), `4fb8e40` + `e312952` hardening & bug fixes (`ErrorBoundary.tsx`, `a11y.ts`, `saveCompatibility.js`, `matchFlow.js`, `youth.js`, `player.js` U19 starting squad, `App.jsx`, modals/sidebar/screens, `matchRatings.test.ts`, `hardening.spec.ts`).
 - [x] **Milestone 1:** TS domain types (`src/types/game.ts`), Priority 1 Engine Phases A–D (`rules.ts`, `calendar.ts`, `youthContracts.ts`, `session.ts`) + `session`, `phaseB`, `phaseC`, `phaseD` unit suites.
-- [ ] **Milestone 2:** Priority 1 Engine Phases E–G (`registration.ts`, `intake.ts`, `board.ts`) + unit tests.
+- [x] **Milestone 2:** Priority 1 Engine Phases E–G (`registration.ts`, `intake.ts`, `board.ts`) + `phaseE`, `phaseF`, `phaseG` unit suites (`12` test files / `189` tests passing).
 - [ ] **Milestone 3:** Priority 1 Engine Phases H–I, Follow-ups, & Headless `sim` (`compensation.ts`, `finance.ts`, `freeAgents.ts`, `sim.ts`, `bench/sim.ts`) + 20-season balance & speed verification.
 - [ ] **Milestone 4:** Match Night Dark UI, 4 SVG Charts, & Priority 1 UI screens/panels + Playwright E2E.
 - [ ] **Milestone 5:** Root `README.md`, updated `.agents/AGENTS.md`, `.github/workflows/ci.yml`, full `docs/` reconciliation, final gate.
@@ -15,3 +15,5 @@ Goal: Port all features from `origin/main` (security/a11y/bugfix hardening, Prio
 ## Benchmark Baseline (V8 Native JS/TS)
 
 - **Milestone 0 (`f0adb24` + hardening):** `seasons 20: 497 ms | matches 100: 63 ms` (~24.9 ms/season, ~0.63 ms/match).
+- **Milestone 1 (`Phases A–D`):** `seasons 20: 472 ms | matches 100: 63 ms` (~23.6 ms/season, ~0.63 ms/match).
+- **Milestone 2 (`Phases E–G`):** `seasons 20: 458 ms | matches 100: 64 ms` (~22.9 ms/season, ~0.64 ms/match).

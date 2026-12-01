@@ -44,6 +44,24 @@ import {
     processYouthContractsSeasonEnd,
     offerRefusal
 } from './youthContracts';
+import {
+    aiEligible,
+    autoRegisterClub,
+    confirmClubRegistration,
+    eligibleSquad,
+    processRegistrationWeek,
+    registerPlayerIfFree,
+    setPlayerRegistered,
+    syncClubRegistration
+} from './registration';
+import { applySeasonPotentialUncertainty, normalizeProspectsState } from './intake';
+import {
+    applyBoardCupResult,
+    ensureBoard as ensureBoardState,
+    processBoardNewSeason,
+    processBoardWeek,
+    spendingBlockReason
+} from './board';
 import { medicalInjuryMultiplier, scoutingProgressPerWeek, scoutingProspectQualityBonus } from './clubSystems';
 import { getDateForWeekAndDay } from './dateUtils';
 import { matchInjuryMultiplier, scaleAiSquad, scaleAiStrength } from './difficulty';
@@ -308,7 +326,11 @@ export class Session {
             scoutReports: [],
             transferTargets: []
         });
+        session.syncRegistration();
         session.generateSchedule(1);
+        session.ensureBoard();
+        session.world = { ...session.world, prospectsMigrated: true };
+        session.normalizeProspects();
         return session;
     }
 
@@ -330,7 +352,10 @@ export class Session {
             scoutReports: data.scoutReports ?? [],
             transferTargets: data.transferTargets ?? []
         });
+        session.syncRegistration();
         session.syncCalendar();
+        session.ensureBoard();
+        session.normalizeProspects();
         return session;
     }
 
@@ -467,6 +492,71 @@ export class Session {
         return res.message;
     }
 
+    syncRegistration(): void {
+        const synced = syncClubRegistration(this.club, this.world, this.season);
+        this.club = synced.club;
+        this.world = synced.world;
+    }
+
+    setRegistered(id: number | string, on: boolean, continental = false): { ok: boolean; error: string | null } {
+        const res = setPlayerRegistered(this.club, id, on, continental, this.season, this.week);
+        this.club = res.club;
+        return { ok: res.error === null, error: res.error };
+    }
+
+    autoRegister(): void {
+        this.club = autoRegisterClub(this.club);
+    }
+
+    confirmRegistration(): { ok: boolean; message: string } {
+        const res = confirmClubRegistration(this.club, this.season, this.week);
+        this.club = res.club;
+        return { ok: res.ok, message: res.message };
+    }
+
+    registerIfFree(id: number | string): void {
+        this.club = registerPlayerIfFree(this.club, id, this.season, this.week);
+    }
+
+    registrationWeek(week = this.week): void {
+        const res = processRegistrationWeek(this.club, this.world, this.season, week);
+        this.club = res.club;
+        this.world = res.world;
+    }
+
+    normalizeProspects(): void {
+        const res = normalizeProspectsState({
+            club: this.club,
+            world: this.world,
+            scoutReports: this.scoutReports,
+            transferTargets: this.transferTargets
+        });
+        this.club = res.club;
+        this.world = res.world;
+        this.scoutReports = res.scoutReports;
+        this.transferTargets = res.transferTargets;
+    }
+
+    ensureBoard(): void {
+        this.world = ensureBoardState(this.club, this.world, this.season);
+    }
+
+    boardWeek(week = this.week): void {
+        this.world = processBoardWeek(this.club, this.world, this.schedule, week, this.season);
+    }
+
+    boardNewSeason(): void {
+        this.world = processBoardNewSeason(this.club, this.world, this.season);
+    }
+
+    boardCupResult(won: boolean): void {
+        this.world = applyBoardCupResult(this.world, won);
+    }
+
+    spendingBlock(kind: 'transfer' | 'upgrade' | string, amount: number): string | null {
+        return spendingBlockReason(this.club, this.world, kind, amount, null);
+    }
+
     advanceWeek(): { tick: Record<string, unknown>; rollover: Record<string, unknown> | null } {
         const { week, season } = this;
         const tick = processWeeklyTick({
@@ -487,11 +577,16 @@ export class Session {
         const yc = processYouthContractWeek(this.club, this.world, week, season);
         this.club = yc.club;
         this.world = yc.world;
+        this.registrationWeek(week);
+        this.boardWeek(week);
 
         let ladderEvents: string[] = [];
         if (week >= 34) {
             const ycEnd = processYouthContractsSeasonEnd(this.club, this.world, week, season);
-            this.club = ycEnd.club;
+            this.club = {
+                ...ycEnd.club,
+                academy: applySeasonPotentialUncertainty(ycEnd.club.academy || [])
+            };
             this.world = ycEnd.world;
             ladderEvents = ycEnd.events;
         }
@@ -519,6 +614,8 @@ export class Session {
             this.week = 1;
             this.club = applyYouthContractsNewSeason(nextClub, nextSeason);
             this.world = nextWorld;
+            this.syncRegistration();
+            this.boardNewSeason();
 
             nextClub = this.club;
             nextWorld = this.world;
@@ -549,6 +646,7 @@ export class Session {
         this.scoutReports = combined.slice(Math.max(0, combined.length - MAX_TRACKED_SCOUT_REPORTS));
         this.transferTargets = progressScouting(this.transferTargets, progress) as Player[];
         this.syncCalendar();
+        this.normalizeProspects();
 
         return { tick, rollover };
     }
@@ -578,7 +676,7 @@ export class Session {
             : Array.from({ length: 14 }, (_, i) =>
                 generateRandomPlayer(-(i + 1), 20, 32, false, { qualityBonus: baseStrength - 60 }) as Player
             );
-        const squad = scaleAiSquad(baseSquad, config);
+        const squad = scaleAiSquad(aiEligible(baseSquad), config);
         const formation = opponentClub?.formation && (FORMATIONS as Record<string, unknown>)[opponentClub.formation]
             ? opponentClub.formation
             : pick(Object.keys(FORMATIONS));
@@ -629,9 +727,10 @@ export class Session {
             return { ok: false, message: 'No match scheduled this week.' };
         }
 
+        const continental = fixture.competition === 'continental';
         const playerTeam = {
             name: this.club.name,
-            squad: this.club.squad,
+            squad: eligibleSquad(this.club, continental),
             tactics: this.club.tactics,
             dna: this.club.dna,
             academyLevel: this.club.academyLevel
@@ -856,12 +955,21 @@ export class Session {
                 season: this.season,
                 result,
                 prep
-            }) as { ok: boolean; message?: string; club?: Club; world?: World; outcome?: Record<string, unknown>; cupMatch?: Record<string, unknown> };
+            }) as {
+                ok: boolean;
+                message?: string;
+                club?: Club;
+                world?: World;
+                isWinner?: boolean;
+                outcome?: Record<string, unknown>;
+                cupMatch?: Record<string, unknown>;
+            };
             if (!res.ok || !res.club || !res.world) {
                 applied = { ok: false, message: res.message || 'Cup tie failed.' };
             } else {
                 this.club = res.club;
                 this.world = res.world;
+                this.boardCupResult(Boolean(res.isWinner));
                 const cupName = String((res.outcome?.cup as Record<string, unknown> | undefined)?.name || 'Cup');
                 const cupMatch = res.cupMatch!;
                 const tie = res.outcome?.playerTie as Record<string, unknown> | undefined;
@@ -1040,6 +1148,7 @@ export class Session {
         }
         this.playerIdCounter = start + reports.length;
         this.scoutReports = [...this.scoutReports, ...reports];
+        this.normalizeProspects();
     }
 
     addScoutTarget(id: number | string): void {
@@ -1052,6 +1161,8 @@ export class Session {
         const target = this.transferTargets.find(p => p.id === id);
         if (!target || this.club.balance < amount) return { signed: false, message: '' };
         if (!isTransferWindowOpen(this.week)) return { signed: false, message: 'The transfer window is closed.' };
+        const block = this.spendingBlock('transfer', amount);
+        if (block) return { signed: false, message: block };
 
         const verdict = evaluateBid(target, amount) as { verdict: string; counter: number };
         if (verdict.verdict === 'reject' || verdict.verdict === 'counter') {
@@ -1086,6 +1197,8 @@ export class Session {
             balance: this.club.balance - amount,
             squad: [...this.club.squad, signed]
         };
+        this.syncRegistration();
+        this.registerIfFree(id);
         this.transferTargets = this.transferTargets.filter(p => p.id !== id);
         return { signed: true, message: `${target.name} signs for ${money(amount)} on ${money(wage)}/week` };
     }
@@ -1093,6 +1206,10 @@ export class Session {
     respondToAgentOffer(accept: boolean): string {
         const offer = this.world.agentOffer as { askingPrice: number; player: Player } | null;
         if (!offer) return '';
+        if (accept) {
+            const block = this.spendingBlock('transfer', offer.askingPrice);
+            if (block) return block;
+        }
         let message = '';
         if (accept && this.club.balance >= offer.askingPrice && isTransferWindowOpen(this.week)) {
             const morale = settlingInMorale(offer.player);
@@ -1101,6 +1218,8 @@ export class Session {
                 balance: this.club.balance - offer.askingPrice,
                 squad: [...this.club.squad, { ...offer.player, morale }]
             };
+            this.syncRegistration();
+            this.registerIfFree(offer.player.id);
             message = `${offer.player.name} signed via his agent for ${money(offer.askingPrice)}.`;
         }
         this.world = { ...this.world, agentOffer: null };

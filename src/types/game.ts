@@ -54,8 +54,8 @@ export interface PendingContract {
 }
 
 export interface PlayerClubHistory {
-    joinedSeason: number;
-    joinedAge: number;
+    joinedSeason?: number;
+    joinedAge?: number;
     clubSeasons15to21: number;
     countrySeasons15to21: number;
     estimated?: boolean;
@@ -274,9 +274,9 @@ export interface ContinentalCampaign {
 
 export interface BoardObjective {
     id: string;
-    kind: string;
     label: string;
     target: number;
+    kind?: string;
     startDebt?: number;
     startUpgrades?: number;
     apps?: number;
@@ -285,12 +285,37 @@ export interface BoardObjective {
     [key: string]: unknown;
 }
 
+export interface BoardMultiObjective {
+    id: string;
+    label: string;
+    startTier: number;
+    startSeason: number;
+    deadlineSeason: number;
+    [key: string]: unknown;
+}
+
+export interface BoardReviewObjectiveState {
+    id: string;
+    verdict: string;
+    progress: string;
+}
+
+export interface BoardReviewEntry {
+    season: number;
+    week: number;
+    change: number;
+    confidence: number;
+    objectives: BoardReviewObjectiveState[];
+}
+
 export interface BoardState {
     season: number;
+    startDebt?: number;
     objectives: BoardObjective[];
-    multi: BoardObjective;
+    multi: BoardMultiObjective | null;
     warning: 'none' | 'warning' | 'final';
-    hadFinalWarning: boolean;
+    reviews?: BoardReviewEntry[];
+    hadFinalWarning?: boolean;
     upgradesCompleted?: number;
     [key: string]: unknown;
 }
@@ -425,6 +450,7 @@ export interface World {
     finance?: FinanceState;
     pointsDeduction?: { season: number; points: number } | null;
     prospectsMigrated?: boolean;
+    registrationMigrated?: boolean;
     sponsorOffers?: Array<Record<string, unknown>>;
     loans?: Array<Record<string, unknown>>;
     academyUpgrade?: { targetLevel: number; weeksLeft: number } | null;
