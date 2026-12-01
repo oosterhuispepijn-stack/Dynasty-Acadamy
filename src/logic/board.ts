@@ -6,6 +6,7 @@
 
 import { CUPS, money } from './constants.js';
 import { makeInboxItem } from './events.js';
+import { applyDeduction } from './finance.ts';
 import { sortTable, tableFromSchedule, teamsForTier } from './league.js';
 import { legacyScore } from './legacy.js';
 import { MatchEngine } from './match.js';
@@ -60,29 +61,14 @@ function facilitiesTotal(club: Club): number {
     return facs + (club.academyLevel ?? 1) + (club.stadium?.capacity ?? 0) / 1000;
 }
 
-/** Takes points off the club's row and re-sorts when a Phase I deduction applies this season. */
-export function applyTableDeduction<T extends { name: string; points: number }>(
-    table: T[],
-    world: World,
-    clubName: string,
-    season: number
-): T[] {
-    const deduction = world.pointsDeduction;
-    if (!deduction || deduction.season !== season || !deduction.points) {
-        return table;
-    }
-    const adjusted = table.map((row) =>
-        row.name === clubName ? { ...row, points: row.points - deduction.points } : row
-    );
-    return sortTable(adjusted);
-}
+export { applyDeduction as applyTableDeduction };
 
 /** The club's league table position now (1-based). */
 export function leaguePosition(club: Club, world: World, schedule: ScheduleWeek[], season: number): number {
     const tier = world.playerTier ?? 2;
     const teams = teamsForTier(world.aiClubs || [], tier, club.name, tier);
     const table = tableFromSchedule(schedule || [], teams);
-    const sorted = applyTableDeduction(sortTable(table), world, club.name, season);
+    const sorted = applyDeduction(sortTable(table), world, club.name, season);
     const idx = sorted.findIndex((r) => r.name === club.name);
     return idx >= 0 ? idx + 1 : 18;
 }

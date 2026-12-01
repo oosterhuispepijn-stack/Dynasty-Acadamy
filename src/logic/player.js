@@ -410,10 +410,8 @@ export function developPlayerAttributes(player, growthChance, options = {}) {
         ...player,
         attributes,
         skill,
-        contract: {
-            ...player.contract,
-            wage: Math.max(player.contract.wage, Math.floor(skill * 100))
-        }
+        // Contracted wage stays fixed until a new deal is signed (Priority 1, Phase I).
+        contract: { ...player.contract }
     };
 }
 

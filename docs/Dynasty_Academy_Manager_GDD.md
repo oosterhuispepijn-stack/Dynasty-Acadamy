@@ -557,3 +557,19 @@ Tunable numbers live in `src/logic/rules.ts`.
   - 6 season objectives scaled to club tier, squad strength, and academy level (`league`, `cup`, `finances`, `debuts`, `youth`, `infrastructure`) plus a 3-season multi-year objective (`promotion` or `europe`).
   - Formal board reviews run in weeks 12, 24 (`+1` on track / `-1` behind), and 34 (`+3` met / `-3` missed). Match results move confidence relative to opponent strength and league target (`matchConfidenceDelta` in league matches, `+/-1` in cups).
   - Warnings trigger below confidence `35` (upgrades frozen, transfer fees capped at `20%` of balance) and final warnings below `20` (no transfer fees allowed). Dismissal (`gameOver`) happens **only in Legend Mode** at confidence `<= 5` during a review *after* a prior final warning.
+
+### Transfer compensation and clauses (Phase H)
+- Implemented in `src/logic/compensation.ts`:
+  - Training compensation (`10k / 20k / 40k / 70k / 100k` by academy level `1–5` × seasons trained aged `15–21`, min `1`) is paid on academy raids (replacing the old training share) and walkouts by players turning down deals (once per player via `trainingCompPaid`).
+  - Signing a player aged `<= 23` pays training compensation (`40k/season` for seasons `15–21` trained elsewhere, 1–7 seasons) in addition to the fee.
+  - Every graduate departure leaves an appearance clause (`25k` at 10, `50k` at 25, `100k` at 50 apps over 8 seasons). Every sale with a fee adds a `10%` performance add-on at 25 apps, plus a 3-season `2x`-fee buy-back clause for graduates (`activateBuyBackClause`).
+  - Illegal approaches log offender fines (`50k`) and club compensation (`25k`) in `world.disciplinary`.
+
+### Financial regulations, repaired economy, & follow-ups (Phase I)
+- Implemented in `src/logic/finance.ts`, `src/logic/freeAgents.ts`, and `src/logic/sim.ts`:
+  - Wage demands scale by `TIER_WAGE_FACTOR` (`1.0 / 0.65 / 0.42 / 0.30`) × difficulty income multiplier; new saves calibrate starting wages (`60%` income share in Founder Mode with an 18–20 player young squad, `65%` in Dynasty/other modes) to break even. Weekly development no longer mutates contracted wages.
+  - Facility upkeep scales by tier (`1.0 / 0.8 / 0.6 / 0.45`).
+  - Squad cost ratio = `(senior wages + agent fees + amortised transfer fees capped at 5y)` / non-transfer revenue, checked at season end against `70%` (continental), `85%` (tier 1), `90%` (tier 2), or `100%` (tiers 3–4). Consecutive breaches escalate from warning -> transfer fee embargo -> `6`-point deduction next season.
+  - Debt above 1 season's revenue triggers administration (`9`-point deduction, frozen spending, wage-rise ban, morale pressure) until debt drops below `50%` of revenue; existing saves receive 1 grace season.
+  - Relegation triggers a `25%` wage cut across squad and staff; free-agent pools of 8 unattached players refresh when transfer windows open (affordable even in administration up to squad median wage).
+  - Headless multi-season simulation (`src/logic/sim.ts`, `bench/sim.ts`) verifies 0 errors, 0 fixture clashes, and 0 administration seasons over 120-season batches.

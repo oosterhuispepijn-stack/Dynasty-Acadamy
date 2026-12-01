@@ -25,10 +25,39 @@ import {
     CONTINENTAL_GROUP_WEEKS,
     CONTINENTAL_KNOCKOUT_WEEKS,
     CONTINENTAL_WIN_PRIZE_SHARE,
+    DYNASTY_WAGE_SHARE,
+    FOUNDER_WAGE_SHARE,
+    HARDCORE_WAGE_FACTOR,
     LEAGUE_DAYS,
     MAX_CONTRACT_YEARS_UNDER_18,
     STARTING_CONTRACT_YEARS
 } from './rules';
+import {
+    activateBuyBackClause,
+    appendIllegalApproachLog,
+    processTransferClauses as processTransferClausesState,
+    recordDepartureClauses,
+    settlePendingDeparturesState,
+    settleWalkoutCompensation,
+    signingCompensation
+} from './compensation';
+import {
+    applyRelegationClauseToClub,
+    computeCostRatios,
+    createFounderSquad,
+    ensureFinanceState,
+    financeBlockReason,
+    fitStartingWages,
+    getFinanceSummary,
+    marketWage,
+    processFinanceSeasonEnd,
+    processFinanceWeek,
+    recordAgentFeeState,
+    recordTransferFeeState,
+    wageFactor,
+    wagePressureBlockReason
+} from './finance';
+import { refreshFreeAgentsState, signFreeAgentPlayer } from './freeAgents';
 import {
     absDay,
     getPlayerFixtures,
@@ -71,7 +100,7 @@ import { teamsForTier } from './league';
 import { MatchEngine } from './match';
 import { applyCupResult, applyLeagueResult, applyResultToSquad } from './matchFlow';
 import { evaluateFounderObjective } from './objectives';
-import { generateRandomPlayer, generateStartingAcademy, marketValue, wageDemand } from './player';
+import { generateRandomPlayer, generateStartingAcademy, marketValue } from './player';
 import { chance, pick, randInt, setSeed } from './rng';
 import { isPlayerFixtureTeam, migrateSaveData, PLAYER_CLUB_ID, SAVE_SCHEMA_VERSION } from './saveCompatibility';
 import { progressScouting } from './scouting';
@@ -131,11 +160,20 @@ export function leagueNameForTier(tier: number): string {
     return LEAGUE_TIERS[Math.max(0, Math.min(LEAGUE_TIERS.length - 1, Math.round(tier) - 1))]?.name || 'Division';
 }
 
-export function startingSquads(dnaType = 'technique'): { squad: Player[]; academy: Player[]; nextId: number } {
+export function startingSquads(
+    dnaType = 'technique',
+    founder = false
+): { squad: Player[]; academy: Player[]; nextId: number } {
     let id = 1;
-    const rawSquad: Player[] = [];
-    for (let i = 0; i < 20; i++) {
-        rawSquad.push(generateRandomPlayer(id++, 18, 32, false, {}) as Player);
+    let rawSquad: Player[] = [];
+    if (founder) {
+        const fs = createFounderSquad(id);
+        rawSquad = fs.squad;
+        id = fs.nextId;
+    } else {
+        for (let i = 0; i < 20; i++) {
+            rawSquad.push(generateRandomPlayer(id++, 18, 32, false, {}) as Player);
+        }
     }
     const rawAcademy = generateStartingAcademy(id, 8, dnaType) as Player[];
     id += rawAcademy.length;
@@ -243,8 +281,8 @@ export class Session {
         const dnaType = form.dnaType || defaults.dnaType;
         const difficulty = form.difficulty || defaults.difficulty;
 
-        const { squad, academy, nextId } = startingSquads(dnaType);
         const founder = gameMode === 'founder';
+        const { squad, academy, nextId } = startingSquads(dnaType, founder);
         const stadiumTrimmed = (form.stadiumName || '').trim();
         const stadiumName = stadiumTrimmed || (founder ? `${clubName} Ground` : defaults.stadiumName);
         const budget = founder ? 0 : (form.startingBudget ?? defaults.startingBudget);
@@ -313,6 +351,7 @@ export class Session {
         };
 
         club = migrateClubYouthContracts(club, 1);
+        club = fitStartingWages(club, world, founder ? FOUNDER_WAGE_SHARE : DYNASTY_WAGE_SHARE);
 
         const session = new Session({
             week: 1,
@@ -329,6 +368,8 @@ export class Session {
         session.syncRegistration();
         session.generateSchedule(1);
         session.ensureBoard();
+        session.ensureFinance(false);
+        session.refreshFreeAgents();
         session.world = { ...session.world, prospectsMigrated: true };
         session.normalizeProspects();
         return session;
@@ -355,6 +396,7 @@ export class Session {
         session.syncRegistration();
         session.syncCalendar();
         session.ensureBoard();
+        session.ensureFinance(true);
         session.normalizeProspects();
         return session;
     }
@@ -554,7 +596,111 @@ export class Session {
     }
 
     spendingBlock(kind: 'transfer' | 'upgrade' | string, amount: number): string | null {
-        return spendingBlockReason(this.club, this.world, kind, amount, null);
+        const finBlock = financeBlockReason(this.world, kind, amount);
+        return spendingBlockReason(this.club, this.world, kind, amount, finBlock);
+    }
+
+    recordDeparture(player: Player, buyer: string, fee: number, kind: 'sale' | 'poached' | 'walkout'): void {
+        this.world = recordDepartureClauses(this.world, this.season, player, buyer, fee, kind);
+    }
+
+    walkoutCompensation(player: Player): string | null {
+        const res = settleWalkoutCompensation(this.club, this.world, this.season, player);
+        this.club = res.club;
+        this.world = res.world;
+        return res.line;
+    }
+
+    processTransferClauses(): string[] {
+        const res = processTransferClausesState(this.club, this.world, this.season);
+        this.club = res.club;
+        this.world = res.world;
+        return res.lines;
+    }
+
+    activateBuyBack(clauseId: string): string {
+        const res = activateBuyBackClause({
+            club: this.club,
+            world: this.world,
+            week: this.week,
+            season: this.season,
+            clauseId,
+            spendingBlockFn: (k, a) => this.spendingBlock(k, a)
+        });
+        this.club = res.club;
+        this.world = res.world;
+        if (res.playerId !== null) {
+            this.syncRegistration();
+            this.registerIfFree(res.playerId);
+        }
+        return res.message;
+    }
+
+    settlePendingDepartures(): void {
+        this.world = settlePendingDeparturesState(this.world, this.season, this.week);
+    }
+
+    logIllegalApproach(offender: string, playerName: string): void {
+        this.world = appendIllegalApproachLog(this.world, this.season, this.week, offender, playerName);
+    }
+
+    ensureFinance(grace = false): void {
+        this.world = ensureFinanceState(this.world, this.season, grace);
+    }
+
+    recordAgentFee(fee: number): void {
+        this.world = recordAgentFeeState(this.world, fee);
+    }
+
+    recordTransferFee(playerId: number | string, fee: number, years: number): void {
+        this.world = recordTransferFeeState(this.world, this.season, playerId, fee, years);
+    }
+
+    costRatios(): { ratio: number; wageRatio: number; limit: number } {
+        return computeCostRatios(this.club, this.world, this.week, this.season);
+    }
+
+    financeWeek(): void {
+        const res = processFinanceWeek(this.club, this.world, this.season);
+        this.club = res.club;
+        this.world = res.world;
+    }
+
+    financeSeasonEnd(): string[] {
+        const res = processFinanceSeasonEnd(this.club, this.world, this.week, this.season);
+        this.world = res.world;
+        return res.lines;
+    }
+
+    financeBlock(kind: string, amount: number): string | null {
+        return financeBlockReason(this.world, kind, amount);
+    }
+
+    wagePressureBlock(currentWage: number, offeredWage: number): string | null {
+        return wagePressureBlockReason(this.world, currentWage, offeredWage);
+    }
+
+    applyRelegationClause(): string {
+        const res = applyRelegationClauseToClub(this.club);
+        this.club = res.club;
+        return res.line;
+    }
+
+    financeSummary() {
+        return getFinanceSummary(this.club, this.world, this.week, this.season);
+    }
+
+    refreshFreeAgents(): void {
+        const res = refreshFreeAgentsState(this.club, this.world, this.week, this.playerIdCounter);
+        this.world = res.world;
+        this.playerIdCounter = res.playerIdCounter;
+    }
+
+    signFreeAgent(id: number | string): string {
+        const res = signFreeAgentPlayer(this.club, this.world, this.week, this.season, id);
+        this.club = res.club;
+        this.world = res.world;
+        return res.message;
     }
 
     advanceWeek(): { tick: Record<string, unknown>; rollover: Record<string, unknown> | null } {
@@ -570,25 +716,39 @@ export class Session {
 
         this.club = tick.club;
         this.world = tick.world;
-        // Clear pending departure staging arrays once weekly tick ran (Phase H consumes them in Milestone 3).
-        if (this.world.pendingDepartures?.length) this.world = { ...this.world, pendingDepartures: [] };
-        if (this.world.pendingIllegal?.length) this.world = { ...this.world, pendingIllegal: [] };
+        this.settlePendingDepartures();
 
-        const yc = processYouthContractWeek(this.club, this.world, week, season);
+        const yc = processYouthContractWeek(
+            this.club,
+            this.world,
+            week,
+            season,
+            (p, c) => marketWage(p, c, this.world)
+        );
         this.club = yc.club;
         this.world = yc.world;
         this.registrationWeek(week);
         this.boardWeek(week);
+        this.financeWeek();
+        this.refreshFreeAgents();
 
         let ladderEvents: string[] = [];
         if (week >= 34) {
-            const ycEnd = processYouthContractsSeasonEnd(this.club, this.world, week, season);
+            const ycEnd = processYouthContractsSeasonEnd(
+                this.club,
+                this.world,
+                week,
+                season,
+                (p, c) => marketWage(p, c, this.world),
+                (c, w, p) => settleWalkoutCompensation(c, w, season, p)
+            );
             this.club = {
                 ...ycEnd.club,
                 academy: applySeasonPotentialUncertainty(ycEnd.club.academy || [])
             };
             this.world = ycEnd.world;
             ladderEvents = ycEnd.events;
+            ladderEvents.push(...this.financeSeasonEnd());
         }
 
         let nextClub = this.club;
@@ -597,6 +757,7 @@ export class Session {
         let rollover: Record<string, unknown> | null = null;
 
         if (week >= 34) {
+            const tierBefore = this.world.playerTier ?? 2;
             const se = processSeasonEnd({
                 club: nextClub,
                 world: nextWorld,
@@ -616,6 +777,10 @@ export class Session {
             this.world = nextWorld;
             this.syncRegistration();
             this.boardNewSeason();
+            if ((this.world.playerTier ?? 2) > tierBefore) {
+                ladderEvents.push(this.applyRelegationClause());
+            }
+            ladderEvents.push(...this.processTransferClauses());
 
             nextClub = this.club;
             nextWorld = this.world;
@@ -1069,6 +1234,8 @@ export class Session {
                 squad: this.club.squad.filter(p => p.id !== offer.playerId),
                 transferList: (this.club.transferList || []).filter(id => id !== offer.playerId)
             };
+            this.recordDeparture(player, offer.from, offer.amount, 'sale');
+            this.syncRegistration();
             if ((offer.sellOn ?? 0) > 0) {
                 const clause = createSellOnClause({
                     player,
@@ -1111,6 +1278,8 @@ export class Session {
             squad: this.club.squad.filter(p => p.id !== id),
             transferList: (this.club.transferList || []).filter(x => x !== id)
         };
+        this.recordDeparture(player, valuation.buyer, valuation.fee, 'sale');
+        this.syncRegistration();
         if (valuation.sellOnPct > 0) {
             const clause = createSellOnClause({
                 player,
@@ -1159,7 +1328,9 @@ export class Session {
 
     bidOnTarget(id: number | string, amount: number): { signed: boolean; message: string } {
         const target = this.transferTargets.find(p => p.id === id);
-        if (!target || this.club.balance < amount) return { signed: false, message: '' };
+        if (!target) return { signed: false, message: '' };
+        const comp = signingCompensation(target);
+        if (this.club.balance < amount + comp) return { signed: false, message: '' };
         if (!isTransferWindowOpen(this.week)) return { signed: false, message: 'The transfer window is closed.' };
         const block = this.spendingBlock('transfer', amount);
         if (block) return { signed: false, message: block };
@@ -1173,7 +1344,7 @@ export class Session {
             return { signed: false, message };
         }
 
-        const wage = wageDemand(target, this.club.prestige);
+        const wage = marketWage(target, this.club, this.world);
         const decision = playerAcceptsMove(target, this.club, {
             tier: this.world.playerTier,
             wageOffer: wage,
@@ -1194,13 +1365,15 @@ export class Session {
         };
         this.club = {
             ...this.club,
-            balance: this.club.balance - amount,
+            balance: this.club.balance - amount - comp,
             squad: [...this.club.squad, signed]
         };
+        this.recordTransferFee(id, amount + comp, 3);
         this.syncRegistration();
         this.registerIfFree(id);
         this.transferTargets = this.transferTargets.filter(p => p.id !== id);
-        return { signed: true, message: `${target.name} signs for ${money(amount)} on ${money(wage)}/week` };
+        const compText = comp > 0 ? ` (+ ${money(comp)} training compensation)` : '';
+        return { signed: true, message: `${target.name} signs for ${money(amount)}${compText} on ${money(wage)}/week` };
     }
 
     respondToAgentOffer(accept: boolean): string {
@@ -1213,11 +1386,13 @@ export class Session {
         let message = '';
         if (accept && this.club.balance >= offer.askingPrice && isTransferWindowOpen(this.week)) {
             const morale = settlingInMorale(offer.player);
+            const years = offer.player.contract?.years ?? 3;
             this.club = {
                 ...this.club,
                 balance: this.club.balance - offer.askingPrice,
                 squad: [...this.club.squad, { ...offer.player, morale }]
             };
+            this.recordTransferFee(offer.player.id, offer.askingPrice, years);
             this.syncRegistration();
             this.registerIfFree(offer.player.id);
             message = `${offer.player.name} signed via his agent for ${money(offer.askingPrice)}.`;
@@ -1239,25 +1414,32 @@ export class Session {
         const refusal = offerRefusal(player.age, 'professional', years);
         if (refusal) return { signed: false, message: refusal };
 
-        const verdict = evaluateContractOffer(player, this.club, wage) as {
+        const pressureBlock = this.wagePressureBlock(player.contract?.wage ?? 0, wage);
+        if (pressureBlock) return { signed: false, message: pressureBlock };
+
+        const hardcore = this.club.hardcoreRules?.reducedSponsorIncome ? HARDCORE_WAGE_FACTOR : 1;
+        const factor = Math.max(0.01, wageFactor(this.world) * hardcore);
+        const rawVerdict = evaluateContractOffer(player, this.club, wage / factor) as {
             verdict: string;
             message?: string;
             demand?: number;
             agentFee?: number;
         };
-        if (verdict.verdict === 'agent-block') {
-            return { signed: false, message: verdict.message || '' };
+        const demand = Math.round((rawVerdict.demand ?? 0) * factor);
+        if (rawVerdict.verdict === 'agent-block') {
+            return { signed: false, message: rawVerdict.message || '' };
         }
-        if (verdict.verdict === 'reject' || verdict.verdict === 'counter') {
+        if (rawVerdict.verdict === 'reject' || rawVerdict.verdict === 'counter') {
             return {
                 signed: false,
-                message: `${player.name}: ${verdict.message} (demand ~${money(verdict.demand ?? 0)}/w)`
+                message: `${player.name}: ${rawVerdict.message} (demand ~${money(demand)}/w)`
             };
         }
-        const fee = verdict.agentFee ?? 0;
+        const fee = rawVerdict.agentFee ?? 0;
         if (this.club.balance < fee) {
             return { signed: false, message: `Deal agreed but you cannot afford the ${money(fee)} agent fee.` };
         }
+        this.recordAgentFee(fee);
         const wasPro = player.contract?.type === 'professional';
         const nextList = (this.club[listKey] || []).map(p => {
             if (p.id !== id) return p;

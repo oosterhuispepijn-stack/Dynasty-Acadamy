@@ -1,5 +1,6 @@
 import { randInt, chance, pick } from './rng';
 import { generateRandomPlayer } from './player';
+import { poachingPayment } from './compensation.ts';
 import { poachingCompensation } from './transfers';
 import { staffSystemAbility, staffTraitBonus, scoutRevealLevel } from './staff';
 import { recruitmentScoutLevel } from './scouting';
@@ -260,12 +261,14 @@ export function processPoachingThreats(academy, club, options = {}) {
             }
             if (chance(threatChance) && protection < 70) {
                 const comp = poachingCompensation(player);
-                compensationIncome += comp.total;
+                const { training, development } = poachingPayment(club, player);
+                const total = training + development;
+                compensationIncome += total;
                 poached.push(player.id);
-                raids.push({ player, buyer: rival, sellOnPct: comp.sellOn, fee: comp.total });
+                raids.push({ player, buyer: rival, sellOnPct: comp.sellOn, fee: total });
                 alerts.push({
                     level: 'critical',
-                    text: `ACADEMY RAID: ${rival} poached ${player.name}. Compensation: $${comp.total.toLocaleString()} (training + development, ${comp.sellOn}% sell-on retained).`
+                    text: `ACADEMY RAID: ${rival} poached ${player.name}. Compensation: ${money(total)} (training ${money(training)} + development ${money(development)}, ${comp.sellOn}% sell-on retained).`
                 });
                 return player; // filtered out below
             }

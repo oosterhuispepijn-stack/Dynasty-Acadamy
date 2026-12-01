@@ -153,6 +153,10 @@ export interface Player {
     preferredFoot?: string;
     nationality?: string;
     traits?: string[];
+    trainingCompPaid?: boolean;
+    freeAgent?: boolean;
+    askingWage?: number;
+    transferListed?: boolean;
 }
 
 export interface StaffMember {
@@ -320,22 +324,65 @@ export interface BoardState {
     [key: string]: unknown;
 }
 
-export interface FinanceFeeEntry {
+export interface FinanceAmortisationEntry {
     playerId: number | string;
-    annual: number;
-    yearsLeft: number;
+    fee: number;
+    years: number;
+    startSeason: number;
+}
+
+export interface FinanceHistoryEntry {
+    season: number;
+    ratio: number;
+    wageRatio: number;
+    limit: number;
+    revenue: number;
+    breach: boolean;
 }
 
 export interface FinanceState {
     season: number;
-    grace: boolean;
+    revenue: number;
+    wages: number;
     agentFees: number;
-    fees: FinanceFeeEntry[];
+    amortisation: FinanceAmortisationEntry[];
     breaches: number;
-    transferEmbargo: boolean;
+    restricted: boolean;
     administration: boolean;
-    sanctions: string[];
+    graceSeason: number | null;
+    history?: FinanceHistoryEntry[];
     [key: string]: unknown;
+}
+
+export interface TransferClauseMilestone {
+    apps: number;
+    amount: number;
+}
+
+export interface TransferClause {
+    id: string;
+    type: 'appearances' | 'addon' | 'buyBack';
+    playerId: number | string;
+    playerName: string;
+    club: string;
+    season: number;
+    expiresSeason: number;
+    milestones?: TransferClauseMilestone[];
+    paid?: number[];
+    apps?: number;
+    price?: number;
+    used?: boolean;
+    reason?: string;
+    player?: Partial<Player>;
+}
+
+export interface DisciplinaryEntry {
+    season: number;
+    week: number;
+    offender: string;
+    player: string;
+    fine: number;
+    compensation: number;
 }
 
 export interface SellOnClause {
@@ -435,6 +482,8 @@ export interface World {
     incomingOffers: Array<Record<string, unknown>>;
     agentOffer: Record<string, unknown> | null;
     sellOnClauses: SellOnClause[];
+    transferClauses?: TransferClause[];
+    disciplinary?: DisciplinaryEntry[];
     appearanceClauses?: AppearanceClause[];
     buyBackClauses?: BuyBackClause[];
     addOnClauses?: AddOnClause[];

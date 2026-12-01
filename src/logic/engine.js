@@ -1,6 +1,7 @@
 import { randInt, chance, pick } from './rng';
 import { LEAGUE_TIERS, ACADEMY_LEVELS, YOUTH_REGIONS, defaultYouthTactics, activeDnaTypes, maxDnaStrands, defaultFacilities, defaultStadium } from './constants';
 import { developPlayerAttributes, evolvePotential, migratePlayer, generateRandomPlayer } from './player';
+import { applyDeduction } from './finance.ts';
 import { generateRealisticIntake } from './intake.ts';
 import { MatchEngine } from './match';
 import {
@@ -682,7 +683,12 @@ export function processSeasonEnd({ club, world, season, schedule, playerIdCounte
             ...(match.awayClubId && match.awayClubId === nextClub.id ? { away: nextClub.name } : {})
         }))
     }));
-    const playerTable = sortTable(tableFromSchedule(identitySchedule, teams));
+    const playerTable = applyDeduction(
+        sortTable(tableFromSchedule(identitySchedule, teams)),
+        nextWorld,
+        nextClub.name,
+        season
+    );
     const outcome = processPromotionRelegation(nextWorld, playerTable, nextClub.name);
     const prize = leaguePrizeMoney(nextWorld.playerTier, outcome.playerPosition);
     nextClub.balance += prize;
