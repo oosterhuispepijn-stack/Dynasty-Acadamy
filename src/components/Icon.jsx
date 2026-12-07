@@ -11,6 +11,7 @@ const PATHS = {
     squad: <><circle cx="9" cy="8" r="3" /><path d="M3.5 20a5.5 5.5 0 0 1 11 0" /><path d="M16 5.2a3 3 0 0 1 0 5.6" /><path d="M16.5 14.6A5.5 5.5 0 0 1 20.5 20" /></>,
     tactics: <><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 3V2h6v1" /><path d="M12 7v10M8.5 9.5l3.5 3 3.5-3" /><circle cx="12" cy="7" r="0.6" fill="currentColor" stroke="none" /></>,
     training: <><circle cx="12" cy="13" r="7" /><path d="M12 13V9" /><path d="M9.5 3h5" /><path d="M12 3v3" /></>,
+    coaching: <><path d="M4 12a5 5 0 0 1 5-5h6l3-3v6a5 5 0 0 1-5 5H9" /><circle cx="8.5" cy="14.5" r="3.5" /><path d="M6 20.5h5" /></>,
     academy: <><path d="M3 8l9-4 9 4-9 4-9-4z" /><path d="M6.5 10v4.5c0 1.4 2.5 2.5 5.5 2.5s5.5-1.1 5.5-2.5V10" /><path d="M21 8v5" /></>,
     youth: <><path d="M6 4v16" /><path d="M6 5h11l-2 3 2 3H6" /></>,
     recruitment: <><circle cx="10" cy="9" r="4" /><path d="M3.5 20a6.5 6.5 0 0 1 13 0" /><path d="M18 6v6M15 9h6" /></>,

@@ -84,6 +84,13 @@ export const NEGATIVE_STAFF_TRAITS = [
 // by calculateStaffRating/createStaffMember for every staff member.
 export const ROLE_TRAIT_TAGS = {
     coach: ['seniorGrowth', 'youthGrowth', 'morale', 'rating-only', 'wage'],
+    gkCoach: ['seniorGrowth', 'morale', 'rating-only', 'wage'],
+    defenceCoach: ['seniorGrowth', 'morale', 'rating-only', 'wage'],
+    attackCoach: ['seniorGrowth', 'morale', 'rating-only', 'wage'],
+    fitnessCoach: ['injury', 'seniorGrowth', 'rating-only', 'wage'],
+    youthCoachFoundation: ['youthGrowth', 'morale', 'rating-only', 'wage'],
+    youthCoachDevelopment: ['youthGrowth', 'morale', 'rating-only', 'wage'],
+    youthCoachProfessional: ['youthGrowth', 'morale', 'rating-only', 'wage'],
     headOfYouth: ['youthGrowth', 'morale', 'poachingDefense', 'rating-only', 'wage'],
     recruiter: ['recruitment', 'poachingDefense', 'negotiation', 'rating-only', 'wage'],
     youthScout: ['recruitment', 'scoutReveal', 'poachingDefense', 'rating-only', 'wage'],
@@ -95,6 +102,13 @@ export const ROLE_TRAIT_TAGS = {
 
 const ROLE_ATTRIBUTE_WEIGHTS = {
     coach: { coaching: 0.28, tacticalKnowledge: 0.2, motivation: 0.16, discipline: 0.12, manManagement: 0.14, youthDevelopment: 0.1 },
+    gkCoach: { coaching: 0.4, tacticalKnowledge: 0.2, motivation: 0.15, discipline: 0.15, manManagement: 0.1 },
+    defenceCoach: { coaching: 0.35, tacticalKnowledge: 0.3, discipline: 0.2, motivation: 0.15 },
+    attackCoach: { coaching: 0.35, tacticalKnowledge: 0.25, motivation: 0.25, manManagement: 0.15 },
+    fitnessCoach: { sportsScience: 0.45, coaching: 0.2, discipline: 0.2, motivation: 0.15 },
+    youthCoachFoundation: { youthDevelopment: 0.35, coaching: 0.25, manManagement: 0.2, motivation: 0.2 },
+    youthCoachDevelopment: { youthDevelopment: 0.35, coaching: 0.25, manManagement: 0.2, motivation: 0.2 },
+    youthCoachProfessional: { youthDevelopment: 0.3, coaching: 0.3, tacticalKnowledge: 0.2, motivation: 0.2 },
     headOfYouth: { youthDevelopment: 0.32, judgingPotential: 0.22, manManagement: 0.14, coaching: 0.12, motivation: 0.1, discipline: 0.1 },
     recruiter: { negotiation: 0.28, judgingPotential: 0.2, judgingAbility: 0.14, motivation: 0.12, manManagement: 0.14, tacticalKnowledge: 0.12 },
     youthScout: { judgingPotential: 0.34, judgingAbility: 0.24, tacticalKnowledge: 0.12, youthDevelopment: 0.12, negotiation: 0.1, discipline: 0.08 },
@@ -211,12 +225,22 @@ export function createStaffMember(role, qualityMin = 30, qualityMax = 85) {
 }
 
 // A rolling market of hireable staff (GDD #24).
-export function generateStaffMarket(count = 8) {
+// Every coaching area gets at least one candidate per refresh, so a gap in the
+// department can always be filled; the rest of the market is random.
+const MARKET_GUARANTEED_ROLES = [
+    'coach', 'gkCoach', 'defenceCoach', 'attackCoach', 'fitnessCoach',
+    'youthCoachFoundation', 'youthCoachDevelopment', 'youthCoachProfessional'
+];
+
+export function generateStaffMarket(extra = 6) {
     const roles = Object.keys(STAFF_ROLES);
-    return Array.from({ length: count }, () => createStaffMember(pick(roles)));
+    return [
+        ...MARKET_GUARANTEED_ROLES.map(role => createStaffMember(role)),
+        ...Array.from({ length: extra }, () => createStaffMember(pick(roles)))
+    ];
 }
 
-const allClubStaff = (club) => [
+export const allClubStaff = (club) => [
     ...(club.staffList || []).map(migrateStaffMember),
     ...Object.entries(club.staff || {})
         .filter(([, s]) => s && s.name)
@@ -279,6 +303,8 @@ export function developStaff(staffList) {
         return { ...updated, rating, skill: rating };
     });
 }
+
+export { ROLE_ATTRIBUTE_WEIGHTS };
 
 export function migrateStaffMember(staff) {
     if (!staff) return staff;

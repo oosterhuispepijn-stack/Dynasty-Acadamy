@@ -21,6 +21,7 @@ import Inbox from './components/Inbox';
 import Training from './components/Training';
 import Contracts from './components/Contracts';
 import StaffScreen from './components/StaffScreen';
+import CoachingScreen from './components/CoachingScreen';
 import Recruitment from './components/Recruitment';
 import YouthCompetitions from './components/YouthCompetitions';
 import Competitions from './components/Competitions';
@@ -882,16 +883,17 @@ function App() {
 
   // ---------- Staff ----------
 
-  const hireStaff = (staffId) => {
-    const candidate = (world.staffMarket || []).find(s => s.id === staffId);
-    if (!candidate) return;
-    setClub(prev => ({ ...prev, staffList: [...(prev.staffList || []), candidate] }));
-    setWorld(prev => ({ ...prev, staffMarket: prev.staffMarket.filter(s => s.id !== staffId) }));
+  const [staffMessage, setStaffMessage] = useState('');
+  const staffAction = (method) => (staffId) => {
+    const session = buildSession();
+    const msg = session[method](staffId);
+    commitSession(session);
+    if (msg) setStaffMessage(msg);
   };
-
-  const fireStaff = (staffId) => {
-    setClub(prev => ({ ...prev, staffList: (prev.staffList || []).filter(s => s.id !== staffId) }));
-  };
+  const hireStaff = staffAction('hireStaff');
+  const fireStaff = staffAction('releaseStaff');
+  const renewStaff = staffAction('renewStaff');
+  const sendStaffOnCourse = staffAction('sendStaffOnCourse');
 
   // ---------- Recruitment & protection ----------
 
@@ -1426,7 +1428,8 @@ function App() {
           />
         )}
         {view === 'contracts' && <Contracts club={club} world={world} onOffer={offerContract} onPlayerClick={setSelectedPlayer} message={contractMessage} />}
-        {view === 'staff' && <StaffScreen club={club} staffMarket={world.staffMarket || []} onHire={hireStaff} onFire={fireStaff} />}
+        {view === 'staff' && <StaffScreen club={club} season={season} staffMarket={world.staffMarket || []} onHire={hireStaff} onFire={fireStaff} onRenew={renewStaff} onCourse={sendStaffOnCourse} message={staffMessage} />}
+        {view === 'coaching' && <CoachingScreen club={club} season={season} staffMarket={world.staffMarket || []} onHire={hireStaff} onFire={fireStaff} onRenew={renewStaff} onCourse={sendStaffOnCourse} message={staffMessage} />}
         {view === 'finances' && <Finances club={club} world={world} week={week} season={season} finances={world.weeklyReport?.finance || financesPreview} onAcceptSponsor={acceptSponsor} onExpandStadium={expandStadium} />}
         {view === 'analytics' && <Analytics club={club} schedule={playerSchedule} weeklyWageBill={calculateWageBill()} report={world.weeklyReport} onPlayerClick={setSelectedPlayer} />}
         {view === 'facilities' && (

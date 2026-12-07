@@ -12,7 +12,7 @@ const COACH_VIEWS = [
 ];
 const MANAGER_ADDITIONS = [
     'registration', 'academy', 'youth-competitions', 'recruitment', 'map', 'scouting',
-    'shortlist', 'transfers', 'contracts', 'staff'
+    'shortlist', 'transfers', 'contracts', 'staff', 'coaching'
 ];
 const DYNASTY_ADDITIONS = ['finances', 'facilities', 'competitions', 'legacy'];
 

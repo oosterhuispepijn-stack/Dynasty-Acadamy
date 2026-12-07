@@ -206,6 +206,21 @@ test.describe('Dynasty Academy Manager smoke', () => {
         await expect(page.getByRole('button', { name: /Bid|Window closed|No funds/ }).first()).toBeVisible();
     });
 
+    test('coaching screen shows coverage and fills a gap', async ({ page }) => {
+        await page.goto('/');
+        await page.getByRole('button', { name: 'Start New Save' }).click();
+        await page.getByRole('button', { name: 'Create Save' }).click();
+
+        await page.locator('#sidebar li', { hasText: 'Coaching' }).first().click();
+        await expect(page.getByRole('heading', { name: 'Coaching', exact: true })).toBeVisible();
+        await expect(page.getByText('Coaching posts')).toBeVisible();
+        const main = page.locator('#main-content');
+        await expect(main.getByText('No coach').first()).toBeVisible();
+        await main.getByRole('button', { name: /^Hire / }).first().click();
+        await expect(main.getByText(/joins as .* deal/)).toBeVisible();
+        await expect(main.getByRole('button', { name: /^Renew/ }).first()).toBeVisible();
+    });
+
     test('staff market shows ratings, personality, traits, and fit', async ({ page }) => {
         await page.goto('/');
         await page.getByRole('button', { name: 'Start New Save' }).click();

@@ -226,6 +226,13 @@ export const defaultStadium = () => ({
 
 export const STAFF_ROLES = {
     coach: { name: 'First-Team Coach', effect: 'Improves senior training growth' },
+    gkCoach: { name: 'Goalkeeping Coach', effect: 'Develops goalkeepers' },
+    defenceCoach: { name: 'Defensive Coach', effect: 'Develops defenders and holding midfielders' },
+    attackCoach: { name: 'Attacking Coach', effect: 'Develops forwards and attacking midfielders' },
+    fitnessCoach: { name: 'Fitness Coach', effect: 'Faster fitness recovery, fewer injuries, physical growth' },
+    youthCoachFoundation: { name: 'Foundation Coach (U9-U12)', effect: 'Develops the youngest academy age group' },
+    youthCoachDevelopment: { name: 'Youth Development Coach (U13-U16)', effect: 'Develops the middle academy age group' },
+    youthCoachProfessional: { name: 'Professional Development Coach (U17-U21)', effect: 'Develops the oldest academy age group' },
     headOfYouth: { name: 'Head of Youth', effect: 'Improves intake quality' },
     recruiter: { name: 'Recruiter', effect: 'Improves recruitment battle odds' },
     youthScout: { name: 'Youth Scout', effect: 'Finds better external prospects' },

@@ -12,7 +12,8 @@ const NAV_SECTIONS = [
             { id: 'squad', label: 'Squad', icon: 'squad' },
             { id: 'registration', label: 'Registration', icon: 'contracts' },
             { id: 'tactics', label: 'Tactics', icon: 'tactics' },
-            { id: 'training', label: 'Training', icon: 'training' }
+            { id: 'training', label: 'Training', icon: 'training' },
+            { id: 'coaching', label: 'Coaching', icon: 'coaching' }
         ]
     },
     {

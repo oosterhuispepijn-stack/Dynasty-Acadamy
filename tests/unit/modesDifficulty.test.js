@@ -27,7 +27,7 @@ describe('documented game mode hierarchy', () => {
 
     it('adds academy and squad-management systems in Manager Mode, but not Dynasty systems', () => {
         const views = getAvailableViews(GAME_MODES.MANAGER);
-        ['academy', 'youth-competitions', 'recruitment', 'map', 'scouting', 'shortlist', 'transfers', 'contracts', 'staff']
+        ['academy', 'youth-competitions', 'recruitment', 'map', 'scouting', 'shortlist', 'transfers', 'contracts', 'staff', 'coaching']
             .forEach(view => expect(views).toContain(view));
         ['finances', 'facilities', 'competitions', 'legacy']
             .forEach(view => expect(views).not.toContain(view));

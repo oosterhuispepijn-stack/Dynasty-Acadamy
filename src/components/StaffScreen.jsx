@@ -2,9 +2,17 @@ import React, { useMemo, useState } from 'react';
 import { STAFF_ROLES, money } from '../logic/constants';
 import { STAFF_ATTRIBUTES, calculateStaffRating, migrateStaffMember, staffFitForClub } from '../logic/staff';
 import Face from './Face';
+import { COURSE_COST, coachingSlots, coachingStaffCount, isCoachingRole, renewalTerms, signingFee } from '../logic/coaching';
 
 const ROLE_KEY_ATTRIBUTES = {
     coach: ['coaching', 'tacticalKnowledge', 'motivation'],
+    gkCoach: ['coaching', 'tacticalKnowledge', 'discipline'],
+    defenceCoach: ['coaching', 'tacticalKnowledge', 'discipline'],
+    attackCoach: ['coaching', 'tacticalKnowledge', 'motivation'],
+    fitnessCoach: ['sportsScience', 'coaching', 'discipline'],
+    youthCoachFoundation: ['youthDevelopment', 'coaching', 'manManagement'],
+    youthCoachDevelopment: ['youthDevelopment', 'coaching', 'manManagement'],
+    youthCoachProfessional: ['youthDevelopment', 'coaching', 'tacticalKnowledge'],
     headOfYouth: ['youthDevelopment', 'judgingPotential', 'manManagement'],
     recruiter: ['negotiation', 'judgingPotential', 'manManagement'],
     youthScout: ['judgingPotential', 'judgingAbility', 'tacticalKnowledge'],
@@ -66,7 +74,7 @@ const TraitList = ({ title, traits, tone }) => (
     </div>
 );
 
-const StaffCard = ({ staff, club, action, actionLabel, muted }) => {
+const StaffCard = ({ staff, club, action, actionLabel, muted, season, onRenew, onCourse, disabledReason }) => {
     const normalized = migrateStaffMember(staff);
     const rating = normalized.rating ?? calculateStaffRating(normalized);
     const fit = staffFitForClub(normalized, club);
@@ -126,14 +134,28 @@ const StaffCard = ({ staff, club, action, actionLabel, muted }) => {
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', alignItems: 'center' }}>
                 <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.75rem' }}>
                     Market read: {personalityRisk(normalized)}. Fit score {fit.score}/99.
+                    {normalized.contract && <> Contract: <strong style={{ color: normalized.contract.years <= 1 ? 'var(--danger-color)' : undefined }}>{normalized.contract.years} season{normalized.contract.years === 1 ? '' : 's'}</strong>.</>}
                 </p>
-                {action && <button className="table-action" onClick={() => action(normalized.id)}>{actionLabel}</button>}
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                    {onRenew && (
+                        <button className="table-action" title={`+2 seasons at ${money(renewalTerms(normalized).wage)}/w`} disabled={club.balance < renewalTerms(normalized).fee} onClick={() => onRenew(normalized.id)}>
+                            Renew ({money(renewalTerms(normalized).fee)})
+                        </button>
+                    )}
+                    {onCourse && (
+                        <button className="table-action" disabled={normalized.lastCourseSeason === season || club.balance < COURSE_COST} onClick={() => onCourse(normalized.id)}>
+                            {normalized.lastCourseSeason === season ? 'Course done' : `Course (${money(COURSE_COST)})`}
+                        </button>
+                    )}
+                    {action && <button className="table-action" disabled={Boolean(disabledReason)} title={disabledReason || undefined} onClick={() => action(normalized.id)}>{actionLabel}</button>}
+                </div>
             </div>
         </div>
     );
 };
 
-const StaffScreen = ({ club, staffMarket, onHire, onFire }) => {
+const StaffScreen = ({ club, season, staffMarket, onHire, onFire, onRenew, onCourse, message }) => {
+    const coachingFull = coachingStaffCount(club) >= coachingSlots(club);
     const [roleFilter, setRoleFilter] = useState('all');
     const legacyStaff = useMemo(
         () => Object.entries(club.staff || {})
@@ -149,8 +171,9 @@ const StaffScreen = ({ club, staffMarket, onHire, onFire }) => {
         <div>
             <h2 style={{ marginBottom: '8px' }}>Staff Market</h2>
             <p style={{ color: 'var(--text-secondary)', marginBottom: '24px' }}>
-                Staff now have role attributes, personality, ambition, loyalty, positive traits, and negative traits. Ratings are calculated from the attributes that matter most for their role.
+                Staff have role attributes, personality, ambition, loyalty and traits. New hires sign a contract and take a signing fee of four weeks' wages; coaches also need a free coaching post (see Coaching).
             </p>
+            {message && <p style={{ color: 'var(--accent-color)', fontWeight: 700, marginBottom: '16px' }}>{message}</p>}
 
             <div className="grid-container" style={{ marginBottom: '32px' }}>
                 <div className="card">
@@ -176,7 +199,7 @@ const StaffScreen = ({ club, staffMarket, onHire, onFire }) => {
                     <StaffCard key={s.id} staff={s} club={club} muted />
                 ))}
                 {hiredStaff.map(s => (
-                    <StaffCard key={s.id} staff={s} club={club} action={onFire} actionLabel="Fire" />
+                    <StaffCard key={s.id} staff={s} club={club} season={season} action={onFire} actionLabel="Release" onRenew={onRenew} onCourse={onCourse} />
                 ))}
                 {legacyStaff.length === 0 && hiredStaff.length === 0 && (
                     <div className="card"><p style={{ color: 'var(--text-secondary)', margin: 0 }}>No staff hired.</p></div>
@@ -195,7 +218,14 @@ const StaffScreen = ({ club, staffMarket, onHire, onFire }) => {
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '16px' }}>
                 {visibleMarket.map(s => (
-                    <StaffCard key={s.id} staff={s} club={club} action={onHire} actionLabel="Hire" />
+                    <StaffCard
+                        key={s.id}
+                        staff={s}
+                        club={club}
+                        action={onHire}
+                        actionLabel={`Hire (${money(signingFee(s))})`}
+                        disabledReason={isCoachingRole(s.role) && coachingFull ? 'No coaching post free' : club.balance < signingFee(s) ? 'Not enough money for the signing fee' : ''}
+                    />
                 ))}
                 {visibleMarket.length === 0 && (
                     <div className="card"><p style={{ color: 'var(--text-secondary)', margin: 0 }}>No candidates match this role filter.</p></div>

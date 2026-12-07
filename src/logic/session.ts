@@ -59,6 +59,7 @@ import {
 } from './finance';
 import { refreshFreeAgentsState, signFreeAgentPlayer } from './freeAgents';
 import { normalizeIdentity, normalizeManager, startingBudgetFor } from './clubCreation';
+import { hireStaff as hireStaffMember, releaseStaff, renewStaffContract, sendOnCourse } from './coaching';
 import { managerMatchProfile, startingReputationBonus } from './manager';
 import {
     absDay,
@@ -1241,6 +1242,31 @@ export class Session {
         };
         const result = MatchEngine.simulate(prep.homeTeam, prep.awayTeam, options) as Record<string, unknown>;
         return this.completeMatch(result, prep);
+    }
+
+    hireStaff(staffId: number | string): string {
+        const res = hireStaffMember(this.club, this.world, staffId, this.season);
+        this.club = res.club;
+        if (res.world) this.world = res.world;
+        return res.message;
+    }
+
+    releaseStaff(staffId: number | string): string {
+        const res = releaseStaff(this.club, staffId);
+        this.club = res.club;
+        return res.message;
+    }
+
+    renewStaff(staffId: number | string): string {
+        const res = renewStaffContract(this.club, staffId, this.season);
+        this.club = res.club;
+        return res.message;
+    }
+
+    sendStaffOnCourse(staffId: number | string): string {
+        const res = sendOnCourse(this.club, staffId, this.season);
+        this.club = res.club;
+        return res.message;
     }
 
     promotePlayer(id: number | string): void {
