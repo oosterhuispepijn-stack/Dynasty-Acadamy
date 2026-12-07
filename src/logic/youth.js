@@ -18,7 +18,7 @@ export const REGION_DIVISION_SIZE = 12;
 // season length; fixtures stop once it completes so tables never double-count.
 export const youthSeasonRounds = (teamCount) => 2 * Math.max(1, teamCount - 1);
 
-const REGION_PREFIXES = {
+export const REGION_PREFIXES = {
     North: ['Northgate', 'Northbridge', 'Northfield', 'Highland', 'Frostwell', 'Boreal Park', 'Northcliff', 'Arden', 'Blackfell', 'Duskmoor'],
     South: ['Southgate', 'Southport', 'Sunview', 'Palm Coast', 'Meridian', 'Southbank', 'Coral Bay', 'Sandhurst', 'Vale South', 'Amber Shore'],
     East: ['Eastgate', 'Eastwick', 'Riverdawn', 'Sunrise', 'Eastmoor', 'Amberlight', 'Farrow', 'Easthaven', 'Marlowe', 'Thornfield'],

@@ -2,6 +2,8 @@ import { randInt, chance, pick } from './rng';
 import { LEAGUE_TIERS, ACADEMY_LEVELS, YOUTH_REGIONS, defaultYouthTactics, activeDnaTypes, maxDnaStrands, defaultFacilities, defaultStadium } from './constants';
 import { developPlayerAttributes, evolvePotential, migratePlayer, generateRandomPlayer } from './player';
 import { applyDeduction } from './finance.ts';
+import { normalizeIdentity, normalizeManager } from './clubCreation.ts';
+import { growManagerAtSeasonEnd } from './manager.ts';
 import { generateRealisticIntake } from './intake.ts';
 import { MatchEngine } from './match';
 import {
@@ -39,10 +41,10 @@ export function difficultyConfig(world) {
     return getDifficultyConfig(world);
 }
 
-export function createWorld(clubName, { tier = 2, difficulty = 'academy-director', gameMode = GAME_MODES.DYNASTY } = {}) {
+export function createWorld(clubName, { tier = 2, difficulty = 'academy-director', gameMode = GAME_MODES.DYNASTY, region = null } = {}) {
     const playerClubId = 'player-club';
     const aiClubs = createPyramid(clubName, tier);
-    const academyRegion = pick(YOUTH_REGIONS);
+    const academyRegion = YOUTH_REGIONS.includes(region) ? region : pick(YOUTH_REGIONS);
     return {
         playerTier: tier,
         playerClubId,
@@ -122,6 +124,14 @@ export function migrateGameState(club, world, saveData = {}) {
     migratedClub.facilities = { ...defaultFacilities(), ...(migratedClub.facilities || {}) };
     migratedClub.staff = migratedClub.staff || {};
     migratedClub.stadium = { ...defaultStadium(), ...(migratedClub.stadium || {}) };
+    // Club identity and manager profile arrived after v5; older saves get defaults
+    // (the youth region they were already playing in is kept).
+    migratedClub.identity = normalizeIdentity(
+        migratedClub.identity || { region: world?.academyRegion },
+        migratedClub.name
+    );
+    migratedClub.manager = normalizeManager(migratedClub.manager, migratedClub.managerName || 'Academy Director');
+    migratedClub.managerName = migratedClub.manager.name;
     // v5: normalize academy/senior promises to the (season, week) deadline shape,
     // anchoring legacy `deadlineSeasonWeek` promises to the current season.
     const normalizePlayerPromises = (p) => (p.promises && p.promises.length
@@ -860,7 +870,10 @@ export function processSeasonEnd({ club, world, season, schedule, playerIdCounte
         homegrownDebuts,
         debt: nextClub.debt || 0
     });
-    nextWorld.managerRep = clamp((nextWorld.managerRep || 40) + repDelta, 0, 100);
+    const growth = growManagerAtSeasonEnd(nextClub.manager, nextClub.gameMode, season);
+    if (nextClub.manager) nextClub.manager = growth.manager;
+    growth.messages.forEach(text => summary.events.push(text));
+    nextWorld.managerRep = clamp((nextWorld.managerRep || 40) + repDelta + growth.reputationGain, 0, 100);
     nextWorld.legacy = {
         ...nextWorld.legacy,
         seasonHistory: [...nextWorld.legacy.seasonHistory, {

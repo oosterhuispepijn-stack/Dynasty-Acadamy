@@ -1,3 +1,4 @@
+import { managerEdge } from './manager.ts';
 import { rand, randInt, chance, pick } from './rng';
 import { isTransferWindowOpen, ageGroupMinAge } from './constants';
 import { displayPositionForAge, marketValue, wageDemand, generateRandomPlayer } from './player';
@@ -115,7 +116,8 @@ export function evaluateContractOffer(player, club, wageOffer, years) {
     }
     const loyaltyBonus = ((player.personality?.loyalty ?? 10) - 10) * 0.02;
     const recruiterAbility = staffSystemAbility(club, 'recruiter', ['negotiation', 'manManagement']);
-    const negotiationBonus = recruiterAbility * 0.0012 + staffTraitBonus(club, 'recruiter', 'negotiation') * 0.015;
+    const negotiationBonus = recruiterAbility * 0.0012 + staffTraitBonus(club, 'recruiter', 'negotiation') * 0.015
+        + managerEdge(club, 'negotiation') * 0.05;
     const threshold = demand * (1 - loyaltyBonus - negotiationBonus);
     if (wageOffer >= threshold) {
         return { verdict: 'accept', demand, agentFee: player.agent ? player.agent.fee : 0 };

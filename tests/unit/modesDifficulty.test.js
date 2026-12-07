@@ -18,7 +18,7 @@ beforeEach(() => setSeed(9001));
 describe('documented game mode hierarchy', () => {
     it('exposes only Coach systems in Coach Mode', () => {
         expect(getAvailableViews(GAME_MODES.COACH)).toEqual([
-            'dashboard', 'squad', 'tactics', 'training', 'league', 'matchday',
+            'dashboard', 'manager', 'squad', 'tactics', 'training', 'league', 'matchday',
             'analytics', 'inbox', 'settings'
         ]);
         expect(canAccessView(GAME_MODES.COACH, 'academy')).toBe(false);
@@ -27,7 +27,7 @@ describe('documented game mode hierarchy', () => {
 
     it('adds academy and squad-management systems in Manager Mode, but not Dynasty systems', () => {
         const views = getAvailableViews(GAME_MODES.MANAGER);
-        ['academy', 'youth-competitions', 'recruitment', 'scouting', 'shortlist', 'transfers', 'contracts', 'staff']
+        ['academy', 'youth-competitions', 'recruitment', 'map', 'scouting', 'shortlist', 'transfers', 'contracts', 'staff']
             .forEach(view => expect(views).toContain(view));
         ['finances', 'facilities', 'competitions', 'legacy']
             .forEach(view => expect(views).not.toContain(view));

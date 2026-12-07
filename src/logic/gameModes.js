@@ -7,11 +7,11 @@ export const GAME_MODES = Object.freeze({
 
 // Dashboard is the common shell/home rather than a management system.
 const COACH_VIEWS = [
-    'dashboard', 'squad', 'tactics', 'training', 'league', 'matchday',
+    'dashboard', 'manager', 'squad', 'tactics', 'training', 'league', 'matchday',
     'analytics', 'inbox', 'settings'
 ];
 const MANAGER_ADDITIONS = [
-    'registration', 'academy', 'youth-competitions', 'recruitment', 'scouting',
+    'registration', 'academy', 'youth-competitions', 'recruitment', 'map', 'scouting',
     'shortlist', 'transfers', 'contracts', 'staff'
 ];
 const DYNASTY_ADDITIONS = ['finances', 'facilities', 'competitions', 'legacy'];

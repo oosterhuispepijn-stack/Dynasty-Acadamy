@@ -93,7 +93,7 @@ const AttributeRadar = ({ attributes }) => {
     );
 };
 
-const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare }) => {
+const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare, origin }) => {
     const dialogRef = useDialog(onClose, !!player);
     if (!player) return null;
     const attributes = player.attributes || {};
@@ -162,6 +162,7 @@ const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare }) => {
                                 {!externalMasked && player.archetype && <span className="stat-badge" style={{ padding: '2px 8px', fontSize: '0.65rem', background: 'rgba(255,255,255,0.05)', color: 'var(--accent-color)' }}>{STORY_ARCHETYPES[player.archetype]?.name.toUpperCase()}</span>}
                                 {registrationBadge && <span className="stat-badge" style={{ padding: '2px 8px', fontSize: '0.65rem', background: 'rgba(79,209,123,0.12)', color: 'var(--up)' }}>{registrationBadge}</span>}
                             </div>
+                            {origin && <p className="player-origin">{origin}</p>}
                         </div>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexShrink: 0 }}>

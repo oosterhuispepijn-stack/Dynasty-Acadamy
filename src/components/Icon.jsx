@@ -4,6 +4,8 @@ import React from 'react';
 // currentColor, no emoji. 24px grid, round caps/joins. Sized via the `size`
 // prop; colour is inherited from the surrounding text colour.
 const PATHS = {
+    manager: <><circle cx="12" cy="7" r="3.5" /><path d="M5 21v-.5a7 7 0 0 1 14 0v.5" /><path d="M12 13.5l-1.2 2.3L12 20l1.2-4.2z" /></>,
+    map: <><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z" /><path d="M9 4v13.5M15 6.5V20" /></>,
     dashboard: <><rect x="3" y="3" width="7" height="8" rx="1" /><rect x="14" y="3" width="7" height="5" rx="1" /><rect x="14" y="11" width="7" height="10" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /></>,
     inbox: <><path d="M3 13l2.5-8h13L21 13" /><path d="M3 13v6a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-6" /><path d="M3 13h5l1.5 2.5h5L16 13h5" /></>,
     squad: <><circle cx="9" cy="8" r="3" /><path d="M3.5 20a5.5 5.5 0 0 1 11 0" /><path d="M16 5.2a3 3 0 0 1 0 5.6" /><path d="M16.5 14.6A5.5 5.5 0 0 1 20.5 20" /></>,

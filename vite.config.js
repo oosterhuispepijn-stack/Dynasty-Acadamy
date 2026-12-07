@@ -5,7 +5,7 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react()],
   server: {
-    watch: { ignored: ['**/test-results/**', '**/playwright-report/**'] },
+    watch: { ignored: ['**/test-results/**', '**/playwright-report/**', '**/rust/**', '**/dist/**'] },
   },
   optimizeDeps: { entries: ['index.html'] },
 })

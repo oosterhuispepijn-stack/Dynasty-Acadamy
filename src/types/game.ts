@@ -181,6 +181,10 @@ export interface Club {
     name: string;
     gameMode: GameModeId | string;
     managerName?: string;
+    /** Club identity chosen at creation (colours, crest, nickname, region). */
+    identity?: import('../logic/clubCreation').ClubIdentity;
+    /** Manager profile chosen at creation. */
+    manager?: import('../logic/clubCreation').ManagerProfile;
     balance: number;
     reputation: number;
     level: number;

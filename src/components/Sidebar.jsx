@@ -1,5 +1,6 @@
 import React from 'react';
 import Icon from './Icon';
+import Crest from './Crest';
 
 const NAV_SECTIONS = [
     {
@@ -7,6 +8,7 @@ const NAV_SECTIONS = [
         items: [
             { id: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
             { id: 'inbox', label: 'Inbox', icon: 'inbox' },
+            { id: 'manager', label: 'Manager', icon: 'manager' },
             { id: 'squad', label: 'Squad', icon: 'squad' },
             { id: 'registration', label: 'Registration', icon: 'contracts' },
             { id: 'tactics', label: 'Tactics', icon: 'tactics' },
@@ -18,7 +20,8 @@ const NAV_SECTIONS = [
         items: [
             { id: 'academy', label: 'Academy', icon: 'academy' },
             { id: 'youth-competitions', label: 'Youth Competitions', icon: 'youth' },
-            { id: 'recruitment', label: 'Recruitment', icon: 'recruitment' }
+            { id: 'recruitment', label: 'Recruitment', icon: 'recruitment' },
+            { id: 'map', label: 'Map', icon: 'map' }
         ]
     },
     {
@@ -51,7 +54,7 @@ const NAV_SECTIONS = [
     }
 ];
 
-const Sidebar = ({ activeView, gameMode, availableViews, unreadCount, onNavigate, onOpenCalendar, onReturnHome, onSaveGame, mobileOpen, onCloseMobile }) => {
+const Sidebar = ({ activeView, clubName, clubIdentity, gameMode, availableViews, unreadCount, onNavigate, onOpenCalendar, onReturnHome, onSaveGame, mobileOpen, onCloseMobile }) => {
     const modeLabels = {
         coach: 'Coach Mode',
         founder: 'Founder Mode',
@@ -68,8 +71,10 @@ const Sidebar = ({ activeView, gameMode, availableViews, unreadCount, onNavigate
             {mobileOpen && <div className="sidebar-backdrop" onClick={onCloseMobile} />}
             <aside id="sidebar" className={mobileOpen ? 'mobile-open' : ''}>
                 <div className="sidebar-brand">
-                    <span className="brand-mark" aria-hidden="true">DA</span>
-                    <span className="brand-name">Dynasty Academy</span>
+                    {clubIdentity
+                        ? <Crest identity={clubIdentity} clubName={clubName} size={34} className="brand-crest" />
+                        : <span className="brand-mark" aria-hidden="true">DA</span>}
+                    <span className="brand-name">{clubName || 'Dynasty Academy'}</span>
                     {modeLabels[gameMode] && <div className="mode-badge">{modeLabels[gameMode]}</div>}
                 </div>
                 <nav aria-label="Main" className="sidebar-nav">

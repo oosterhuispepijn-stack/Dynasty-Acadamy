@@ -140,7 +140,8 @@ export const MatchEngine = {
         return total / Math.max(11, elevenSlots.length);
     },
 
-    tacticalModifiers(tactics, opponentTactics, dna = null, academyLevel = 1) {
+    /** @param {{ control?: number, talk?: number } | null} [manager] the side's manager profile (managerMatchProfile) */
+    tacticalModifiers(tactics, opponentTactics, dna = null, academyLevel = 1, manager = null) {
         const t = { ...DEFAULT_TACTICS, ...(tactics || {}) };
         const style = PLAYING_STYLES[t.style] || PLAYING_STYLES['possession'];
         let attack = style.attack;
@@ -165,13 +166,17 @@ export const MatchEngine = {
         attack += dnaBonus.attack;
         control += dnaBonus.control;
 
-        // Team talk.
+        // The manager's tactical knowledge reads the game a little better.
+        control += manager?.control || 0;
+
+        // Team talk: a motivating manager lifts more and backfires less.
         const talk = TEAM_TALKS[t.teamTalk] || TEAM_TALKS.calm;
         if (talk.boost) {
-            if (talk.backfire && chance(talk.backfire)) {
+            const lift = 1 + (manager?.talk || 0);
+            if (talk.backfire && chance(talk.backfire * (2 - lift))) {
                 attack -= talk.boost;
             } else {
-                attack += talk.boost;
+                attack += talk.boost * lift;
             }
         }
 
@@ -243,6 +248,7 @@ export const MatchEngine = {
                 name: team.name,
                 dna: team.dna || null,
                 academyLevel: team.academyLevel || 1,
+                manager: team.manager || null,
                 tactics: { ...DEFAULT_TACTICS, ...tactics },
                 baseTactics: { ...DEFAULT_TACTICS, ...tactics },
                 preset: 'balanced',
@@ -289,8 +295,8 @@ export const MatchEngine = {
         // Team talks only apply at kickoff; mid-match recomputes use a calm baseline
         // so repeated tactic changes can't fish for a fresh motivation roll.
         const effective = t => (state.minute > 0 ? { ...t, teamTalk: 'calm' } : t);
-        state.home.mods = this.tacticalModifiers(effective(state.home.tactics), state.away.tactics, state.home.dna, state.home.academyLevel);
-        state.away.mods = this.tacticalModifiers(effective(state.away.tactics), state.home.tactics, state.away.dna, state.away.academyLevel);
+        state.home.mods = this.tacticalModifiers(effective(state.home.tactics), state.away.tactics, state.home.dna, state.home.academyLevel, state.home.manager);
+        state.away.mods = this.tacticalModifiers(effective(state.away.tactics), state.home.tactics, state.away.dna, state.away.academyLevel, state.away.manager);
         state.home.strength = this.calculateStrength(state.home.eleven) * (1 + state.home.mods.control * 0.3) * (1 + (state.home.talkModifier || 0)) + 2; // home advantage
         state.away.strength = this.calculateStrength(state.away.eleven) * (1 + state.away.mods.control * 0.3) * (1 + (state.away.talkModifier || 0));
     },

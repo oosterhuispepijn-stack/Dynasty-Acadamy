@@ -58,6 +58,8 @@ import {
     wagePressureBlockReason
 } from './finance';
 import { refreshFreeAgentsState, signFreeAgentPlayer } from './freeAgents';
+import { normalizeIdentity, normalizeManager } from './clubCreation';
+import { managerMatchProfile, startingReputationBonus } from './manager';
 import {
     absDay,
     getPlayerFixtures,
@@ -128,6 +130,10 @@ export interface NewSaveForm {
     difficulty?: string;
     dnaType?: string;
     seed?: number;
+    /** Club identity (colours, crest, nickname, region); validated on use. */
+    identity?: unknown;
+    /** Manager profile minus the name (age, nationality, background, philosophy). */
+    manager?: unknown;
 }
 
 export function defaultSettings(gameMode: string): GameSettings {
@@ -140,7 +146,7 @@ export function defaultSettings(gameMode: string): GameSettings {
     };
 }
 
-export function defaultNewSaveForm(): Required<NewSaveForm> {
+export function defaultNewSaveForm(): Required<Omit<NewSaveForm, 'identity' | 'manager'>> {
     return {
         slotName: 'New Dynasty',
         gameMode: 'dynasty',
@@ -285,14 +291,23 @@ export class Session {
         const { squad, academy, nextId } = startingSquads(dnaType, founder);
         const stadiumTrimmed = (form.stadiumName || '').trim();
         const stadiumName = stadiumTrimmed || (founder ? `${clubName} Ground` : defaults.stadiumName);
+        const identity = normalizeIdentity(form.identity, clubName);
+        // Without a manager profile (tests, headless sims) every attribute is a neutral 10.
+        const manager = normalizeManager(
+            { ...(form.manager && typeof form.manager === 'object' ? form.manager : {}), name: managerName },
+            managerName,
+            { enforceBudget: Boolean(form.manager) }
+        );
+        const reputationBonus = form.manager ? startingReputationBonus(manager.licence, manager.playingPast) : 0;
         const budget = founder ? 0 : (form.startingBudget ?? defaults.startingBudget);
         const tier = founder ? 4 : 2;
 
         const world = (createWorld as unknown as (
             clubName: string,
             options: { tier: number; difficulty: string; gameMode: string }
-        ) => World)(clubName, { tier, difficulty, gameMode });
+        ) => World)(clubName, { tier, difficulty, gameMode, region: form.identity ? identity.region : null } as { tier: number; difficulty: string; gameMode: string });
         world.rngSeed = seed;
+        world.managerRep = Math.min(100, (Number(world.managerRep) || 40) + reputationBonus);
 
         const staff = founder
             ? {
@@ -304,8 +319,13 @@ export class Session {
                 coach: { name: 'Elena Rodriguez', skill: 82, wage: 8000 }
             };
 
+        const facilities = defaultFacilities();
+
         const tactics = {
             ...DEFAULT_TACTICS,
+            formation: manager.formation,
+            style: manager.style,
+            pressingHeight: manager.pressing,
             tempo: Number(form.attackingStyle) || defaults.attackingStyle
         };
 
@@ -314,6 +334,8 @@ export class Session {
             name: clubName,
             gameMode,
             managerName,
+            manager,
+            identity,
             balance: budget,
             reputation: founder ? 12 : 72,
             level: founder ? 1 : 8,
@@ -338,7 +360,7 @@ export class Session {
             squad,
             academy,
             stadium: { name: stadiumName, capacity: 2500 },
-            facilities: defaultFacilities(),
+            facilities,
             staff,
             tactics,
             youthTactics: defaultYouthTactics(),
@@ -898,7 +920,8 @@ export class Session {
             squad: eligibleSquad(this.club, continental),
             tactics: this.club.tactics,
             dna: this.club.dna,
-            academyLevel: this.club.academyLevel
+            academyLevel: this.club.academyLevel,
+            manager: managerMatchProfile(this.club)
         };
         const home = Boolean(fixture.home);
         const teams = (rival: Record<string, unknown>) => (home ? [playerTeam, rival] : [rival, playerTeam]);

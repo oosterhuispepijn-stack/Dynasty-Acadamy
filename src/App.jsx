@@ -27,6 +27,14 @@ import Competitions from './components/Competitions';
 import Legacy from './components/Legacy';
 import Registration from './components/Registration';
 import CalendarModal from './components/CalendarModal';
+import NewSaveWizard from './components/NewSaveWizard';
+import Crest from './components/Crest';
+import { defaultSetupForm, normalizeManager } from './logic/clubCreation';
+import { COACHING_STYLES, LICENCES, nextLicence } from './logic/manager';
+import ManagerScreen from './components/ManagerScreen';
+import MapScreen from './components/MapScreen';
+import { originLabel } from './logic/geography';
+import { applyClubTheme } from './logic/clubTheme';
 import { MatchEngine } from './logic/match';
 import { applyInboxAction, difficultyConfig } from './logic/engine';
 import { Session, fixtureMatch } from './logic/session';
@@ -162,18 +170,7 @@ const initialCompletedTaskIds = (day, gameMode, currentView) => {
   return new Set(tasks.filter(task => task.view === currentView).map(task => task.id));
 };
 
-const defaultNewSaveForm = {
-  slotName: 'New Dynasty',
-  gameMode: GAME_MODES.DYNASTY,
-  clubName: 'Dynasty FC',
-  managerName: 'Academy Director',
-  stadiumName: 'Dynasty Arena',
-  startingBudget: 1000000,
-  academyFocus: 80,
-  attackingStyle: 65,
-  difficulty: 'academy-director',
-  dnaType: 'technique'
-};
+const defaultNewSaveForm = defaultSetupForm();
 
 // Always read the list fresh before writing it: another tab may have saved
 // since this one loaded, and writing a stale in-memory copy would delete that save.
@@ -352,6 +349,8 @@ function App() {
       attackingStyle: Number(newSaveForm.attackingStyle) || defaultNewSaveForm.attackingStyle,
       difficulty: newSaveForm.difficulty,
       dnaType,
+      identity: newSaveForm.identity,
+      manager: newSaveForm.manager,
       seed: ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0) || 1
     });
 
@@ -1069,6 +1068,29 @@ function App() {
     }));
   };
 
+  // Club colours tint the whole game while a save is open; the home screen stays neutral.
+  useEffect(() => {
+    applyClubTheme(gameStarted ? club.identity || {} : null);
+    return () => applyClubTheme(null);
+  }, [gameStarted, club.identity]);
+
+  const [managerMessage, setManagerMessage] = useState('');
+  const enrolLicenceCourse = () => {
+    const manager = normalizeManager(club.manager, club.managerName);
+    const target = nextLicence(manager.licence);
+    const fee = LICENCES[manager.licence].courseFee;
+    if (!target || manager.course) return;
+    if (club.balance < fee) { setManagerMessage('The club cannot afford the course fee.'); return; }
+    const blocked = buildSession().spendingBlock('upgrade', fee);
+    if (blocked) { setManagerMessage(blocked); return; }
+    setClub(prev => ({
+      ...prev,
+      balance: prev.balance - fee,
+      manager: { ...normalizeManager(prev.manager, prev.managerName), course: { target, season } }
+    }));
+    setManagerMessage(`Enrolled on the ${LICENCES[target].name}. You qualify at the end of season ${season}.`);
+  };
+
   const updateClubName = (name) => {
     const renamed = renamePlayerClub(club, world, schedule, name);
     if (renamed.error) return { ok: false, message: renamed.error };
@@ -1232,86 +1254,12 @@ function App() {
         )}
 
         {homeMode === 'new' && (
-          <div className="home-panel">
-            <div className="home-panel-header">
-              <h2>New Save Setup</h2>
-              <button className="text-button" onClick={() => setHomeMode('menu')}>Back</button>
-            </div>
-            <div className="setup-grid">
-              <label>
-                Save Name
-                <input className="text-input" value={newSaveForm.slotName} onChange={event => setNewSaveForm(prev => ({ ...prev, slotName: event.target.value }))} />
-              </label>
-              <label>
-                Game Mode
-                <select className="text-input" value={newSaveForm.gameMode} onChange={event => setNewSaveForm(prev => ({
-                  ...prev,
-                  gameMode: event.target.value,
-                  startingBudget: event.target.value === GAME_MODES.FOUNDER ? 0 : (prev.startingBudget || defaultNewSaveForm.startingBudget),
-                  academyFocus: event.target.value === GAME_MODES.FOUNDER ? 45 : prev.academyFocus
-                }))}>
-                  <option value={GAME_MODES.DYNASTY}>Dynasty Mode - Everything, long-term legacy</option>
-                  <option value={GAME_MODES.MANAGER}>Manager Mode - First team, academy, recruitment, contracts</option>
-                  <option value={GAME_MODES.COACH}>Coach Mode - Coaching and match preparation only</option>
-                  <option value={GAME_MODES.FOUNDER}>Founder Mode - League Two hardcore start</option>
-                </select>
-              </label>
-              <label>
-                Difficulty
-                <select className="text-input" value={newSaveForm.difficulty} onChange={event => setNewSaveForm(prev => ({ ...prev, difficulty: event.target.value }))}>
-                  {Object.entries(DIFFICULTIES).map(([id, d]) => (
-                    <option key={id} value={id}>{d.name} - {d.description}</option>
-                  ))}
-                </select>
-              </label>
-              {hasDynastyScope(newSaveForm.gameMode) && (
-                <label>
-                  Academy DNA
-                  <select className="text-input" value={newSaveForm.dnaType} onChange={event => setNewSaveForm(prev => ({ ...prev, dnaType: event.target.value }))}>
-                    {Object.entries(DNA_TYPES).map(([id, d]) => (
-                      <option key={id} value={id}>{d.name} - {d.description}</option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              <label>
-                Club Name
-                <input className="text-input" value={newSaveForm.clubName} onChange={event => setNewSaveForm(prev => ({ ...prev, clubName: event.target.value }))} />
-              </label>
-              <label>
-                Manager Name
-                <input className="text-input" value={newSaveForm.managerName} onChange={event => setNewSaveForm(prev => ({ ...prev, managerName: event.target.value }))} />
-              </label>
-              <label>
-                Stadium Name
-                <input className="text-input" value={newSaveForm.stadiumName} onChange={event => setNewSaveForm(prev => ({ ...prev, stadiumName: event.target.value }))} />
-              </label>
-              <label>
-                Starting Budget
-                <select className="text-input" value={newSaveForm.startingBudget} disabled={newSaveForm.gameMode === GAME_MODES.FOUNDER} onChange={event => setNewSaveForm(prev => ({ ...prev, startingBudget: Number(event.target.value) }))}>
-                  <option value={0}>Founder - $0</option>
-                  <option value={500000}>Lean - $500,000</option>
-                  <option value={1000000}>Standard - $1,000,000</option>
-                  <option value={2500000}>Ambitious - $2,500,000</option>
-                </select>
-              </label>
-              {hasDynastyScope(newSaveForm.gameMode) && (
-                <label>
-                  Academy Focus
-                  <input type="range" min="40" max="95" value={newSaveForm.academyFocus} disabled={newSaveForm.gameMode === GAME_MODES.FOUNDER} onChange={event => setNewSaveForm(prev => ({ ...prev, academyFocus: Number(event.target.value) }))} />
-                  <span>{newSaveForm.academyFocus}</span>
-                </label>
-              )}
-              <label>
-                Attacking Style
-                <input type="range" min="30" max="95" value={newSaveForm.attackingStyle} onChange={event => setNewSaveForm(prev => ({ ...prev, attackingStyle: Number(event.target.value) }))} />
-                <span>{newSaveForm.attackingStyle}</span>
-              </label>
-            </div>
-            <button className="home-menu-button primary" onClick={startNewSave}>
-              Create Save
-            </button>
-          </div>
+          <NewSaveWizard
+            form={newSaveForm}
+            onChange={setNewSaveForm}
+            onCreate={startNewSave}
+            onBack={() => setHomeMode('menu')}
+          />
         )}
       </div>
     );
@@ -1334,6 +1282,8 @@ function App() {
       <a className="skip-link" href="#main-content">Skip to main content</a>
       <Sidebar
         activeView={view}
+        clubName={club.name}
+        clubIdentity={club.identity}
         gameMode={club.gameMode}
         availableViews={getAvailableViews(club.gameMode)}
         unreadCount={unreadInbox}
@@ -1356,7 +1306,9 @@ function App() {
           >
             <Icon name="menu" size={16} /> Menu
           </button>
-          <span style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '0.95rem', color: 'var(--paper)' }}>{club.name}</span>
+          <span style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '0.95rem', color: 'var(--paper)', display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+            <Crest identity={club.identity} clubName={club.name} size={22} />{club.name}
+          </span>
         </div>
 
         <header className="topbar">
@@ -1366,6 +1318,11 @@ function App() {
                   {getModeLabel(club.gameMode)} • {LEAGUE_TIERS[world.playerTier - 1].name} • Rep {world.managerRep ?? 40}
                 </p>
                 <p style={{ fontWeight: 800, fontSize: '1.25rem' }}>{club.managerName || 'Academy Director'}</p>
+                {club.manager && (
+                  <p className="manager-meta">
+                    {COACHING_STYLES[club.manager.coachingStyle]?.name || 'Manager'} • {LICENCES[club.manager.licence]?.name || 'No licence'} • {club.manager.nationality} • Age {club.manager.age}
+                  </p>
+                )}
             </div>
           </div>
             <div className="topbar-actions">
@@ -1484,6 +1441,8 @@ function App() {
           />
         )}
         {view === 'legacy' && <Legacy world={world} club={club} />}
+        {view === 'map' && <MapScreen club={club} world={world} scoutReports={scoutReports} onNavigate={navigateToView} onPlayerClick={setSelectedPlayer} />}
+        {view === 'manager' && <ManagerScreen club={club} season={season} managerRep={world.managerRep ?? 40} onEnrol={enrolLicenceCourse} message={managerMessage} />}
         {view === 'settings' && <Settings clubName={club.name} gameMode={club.gameMode} difficulty={world.difficulty} settings={settings} onClubNameChange={updateClubName} onSettingsChange={setSettings} />}
       </main>
 
@@ -1508,6 +1467,7 @@ function App() {
 
       <PlayerModal
         player={selectedPlayer}
+        origin={gameStarted ? originLabel(selectedPlayer, club, world) : null}
         onClose={() => setSelectedPlayer(null)}
         isInCompare={selectedPlayer ? compareIds.includes(selectedPlayer.id) : false}
         onToggleCompare={toggleCompareSelection}

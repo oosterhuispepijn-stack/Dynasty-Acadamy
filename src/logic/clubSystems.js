@@ -1,4 +1,5 @@
 import { staffSystemAbility, staffTraitBonus } from './staff';
+import { managerEdge } from './manager.ts';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const level = (club, key) => clamp(Number(club?.facilities?.[key]) || 1, 1, 5);
@@ -17,12 +18,13 @@ export function facilityUpgradeWeeks(facilityKey, targetLevel) {
 
 export function coachTrainingBonus(club) {
     const ability = staffSystemAbility(club, 'coach', ['coaching', 'motivation', 'discipline']);
-    return ability ? 0.008 + ability * 0.00048 : 0;
+    // The manager's own coaching adds up to about +/-0.4 percentage points of weekly growth.
+    return (ability ? 0.008 + ability * 0.00048 : 0) + managerEdge(club, 'coaching') * 0.004;
 }
 
 export function headOfYouthDevelopmentBonus(club) {
     const ability = staffSystemAbility(club, 'headOfYouth', ['youthDevelopment', 'coaching', 'motivation']);
-    return ability ? 0.008 + ability * 0.00052 : 0;
+    return (ability ? 0.008 + ability * 0.00052 : 0) + managerEdge(club, 'youthDevelopment') * 0.005;
 }
 
 export function intakeQualityBonus(club) {
@@ -42,7 +44,8 @@ export function mentorDevelopmentMultiplier(club, player) {
 export function mentorActionMultiplier(club) {
     const ability = staffSystemAbility(club, 'mentor', ['manManagement', 'motivation']);
     if (!ability) return 1;
-    return clamp(0.75 + ability / 100 + staffTraitBonus(club, 'mentor', 'youthGrowth') * 0.04, 0.75, 1.8);
+    const manager = 1 + managerEdge(club, 'manManagement') * 0.12;
+    return clamp((0.75 + ability / 100 + staffTraitBonus(club, 'mentor', 'youthGrowth') * 0.04) * manager, 0.7, 1.9);
 }
 
 export function medicalInjuryMultiplier(club) {
@@ -66,7 +69,8 @@ export function weeklyFitnessRecovery(club, injured = false) {
 export function psychologistOutcomeMultiplier(club) {
     const ability = staffSystemAbility(club, 'psychologist', ['manManagement', 'motivation', 'discipline']);
     if (!ability) return 1;
-    return clamp(0.7 + ability / 100 + staffTraitBonus(club, 'psychologist', 'morale') * 0.04, 0.6, 1.8);
+    const manager = 1 + managerEdge(club, 'manManagement') * 0.12;
+    return clamp((0.7 + ability / 100 + staffTraitBonus(club, 'psychologist', 'morale') * 0.04) * manager, 0.6, 1.9);
 }
 
 export function scoutingProgressPerWeek(club) {
@@ -80,12 +84,14 @@ export function scoutingProspectQualityBonus(club) {
     const scout = staffSystemAbility(club, 'youthScout', ['judgingPotential']);
     const analyst = staffSystemAbility(club, 'talentAnalyst', ['judgingAbility']);
     const network = staffTraitBonus(club, ['youthScout', 'recruiter'], 'recruitment');
-    return clamp(Math.round((scout * 0.7 + analyst * 0.3 - 45) / 12 + network), -3, 8);
+    const manager = Math.round(managerEdge(club, 'judgingPotential') * 2);
+    return clamp(Math.round((scout * 0.7 + analyst * 0.3 - 45) / 12 + network) + manager, -4, 10);
 }
 
 export function opponentAnalysisMargin(club) {
     const analyst = staffSystemAbility(club, 'talentAnalyst', ['judgingAbility', 'tacticalKnowledge']);
-    return clamp(12 - level(club, 'dataHub') * 2 - Math.round(analyst / 15), 1, 10);
+    const manager = Math.round(managerEdge(club, 'judgingAbility') * 2);
+    return clamp(12 - level(club, 'dataHub') * 2 - Math.round(analyst / 15) - manager, 1, 10);
 }
 
 export function opponentStrengthEstimate(actualStrength, club) {
