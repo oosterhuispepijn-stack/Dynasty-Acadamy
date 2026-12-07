@@ -14,6 +14,8 @@ import {
     MAX_CUSTOM_PRESETS,
     NATIONALITIES,
     START_LEAGUES,
+    BUDGET_CHOICES,
+    startingBudgetFor,
     leagueName,
     defaultSetupForm,
     defaultShortName,
@@ -40,11 +42,6 @@ const MODE_OPTIONS = [
     { id: GAME_MODES.FOUNDER, name: 'Founder', text: 'League Two hardcore start, no money' }
 ];
 
-const BUDGETS = [
-    { value: 500_000, label: 'Lean' },
-    { value: 1_000_000, label: 'Standard' },
-    { value: 2_500_000, label: 'Ambitious' }
-];
 
 interface Props {
     form: SetupForm;
@@ -122,7 +119,8 @@ export default function NewSaveWizard({ form, onChange, onCreate, onBack }: Prop
         if (activePresetId === id) setActivePresetId(null);
     };
 
-    const effectiveBudget = founder ? 0 : form.startingBudget;
+    const budgetTier = founder ? 4 : (form.startTier || 2);
+    const effectiveBudget = founder ? 0 : startingBudgetFor(budgetTier, form.startingBudget);
     const isLast = step === STEPS.length - 1;
 
     return (
@@ -360,7 +358,7 @@ export default function NewSaveWizard({ form, onChange, onCreate, onBack }: Prop
                                 Starting budget
                                 <select className="text-input" value={founder ? 0 : form.startingBudget} disabled={founder} onChange={e => set({ startingBudget: Number(e.target.value) })}>
                                     {founder && <option value={0}>Founder - $0</option>}
-                                    {BUDGETS.map(b => <option key={b.value} value={b.value}>{b.label} - {money(b.value)}</option>)}
+                                    {BUDGET_CHOICES.map(b => <option key={b.value} value={b.value}>{b.label} - {money(startingBudgetFor(budgetTier, b.value))}</option>)}
                                 </select>
                             </label>
                             {hasDynastyScope(form.gameMode) && (

@@ -10,6 +10,7 @@ import {
     normalizeSetupForm,
     randomizeSetup,
     readCustomPresets,
+    startingBudgetFor,
     writeCustomPresets
 } from '../../src/logic/clubCreation';
 import {
@@ -81,10 +82,21 @@ describe('club creation', () => {
     it('creating without a manager profile keeps the old starting state and neutral effects', () => {
         const s = Session.createNew({ clubName: 'Plain', seed: 5 });
         expect(s.club.staff.headOfYouth.skill).toBe(75);
-        expect(s.club.balance).toBe(1_000_000);
+        expect(s.club.balance).toBe(5_000_000); // Championship, Standard budget
         expect(s.club.tactics.formation).toBe('4-3-3');
         expect(s.world.managerRep).toBe(40);
         for (const key of ATTRIBUTE_KEYS) expect(managerEdge(s.club, key)).toBe(0);
+    });
+
+    it('scales the starting budget by league and choice; Founder starts with nothing', () => {
+        expect(startingBudgetFor(1, 1_000_000)).toBe(10_000_000);
+        expect(startingBudgetFor(4, 1_000_000)).toBe(2_000_000);
+        expect(startingBudgetFor(1, 500_000)).toBe(5_000_000);
+        expect(startingBudgetFor(4, 2_500_000)).toBe(4_000_000);
+        expect(startingBudgetFor(2, 0)).toBe(0);
+        expect(Session.createNew({ clubName: 'Rich', seed: 5, startTier: 1, startingBudget: 2_500_000 }).club.balance).toBe(20_000_000);
+        expect(Session.createNew({ clubName: 'Poor', seed: 5, startTier: 4, startingBudget: 500_000 }).club.balance).toBe(1_000_000);
+        expect(Session.createNew({ clubName: 'Founder', seed: 5, gameMode: 'founder', startingBudget: 2_500_000 }).club.balance).toBe(0);
     });
 
     it('identity and manager survive a save round trip; old saves get neutral defaults', () => {

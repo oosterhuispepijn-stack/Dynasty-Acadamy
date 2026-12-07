@@ -58,7 +58,7 @@ import {
     wagePressureBlockReason
 } from './finance';
 import { refreshFreeAgentsState, signFreeAgentPlayer } from './freeAgents';
-import { normalizeIdentity, normalizeManager } from './clubCreation';
+import { normalizeIdentity, normalizeManager, startingBudgetFor } from './clubCreation';
 import { managerMatchProfile, startingReputationBonus } from './manager';
 import {
     absDay,
@@ -317,7 +317,7 @@ export class Session {
             { enforceBudget: Boolean(form.manager) }
         );
         const reputationBonus = form.manager ? startingReputationBonus(manager.licence, manager.playingPast) : 0;
-        const budget = founder ? 0 : (form.startingBudget ?? defaults.startingBudget);
+        const budget = founder ? 0 : startingBudgetFor(tier, form.startingBudget ?? defaults.startingBudget);
 
         const world = (createWorld as unknown as (
             clubName: string,

@@ -92,6 +92,27 @@ export const START_LEAGUES = [
     { tier: 4, name: 'League Two', blurb: 'The bottom of the pyramid. Every step up is earned.' }
 ] as const;
 
+/** Standard starting cash by league: richer leagues start richer. */
+export const LEAGUE_START_BUDGET: Readonly<Record<number, number>> = { 1: 10_000_000, 2: 5_000_000, 3: 3_500_000, 4: 2_000_000 };
+
+/**
+ * The budget choice is stored as its legacy value (500k Lean / 1m Standard /
+ * 2.5m Ambitious, so old presets still load) and scaled by league here.
+ */
+export const BUDGET_CHOICES = [
+    { value: 500_000, label: 'Lean', multiplier: 0.5 },
+    { value: 1_000_000, label: 'Standard', multiplier: 1 },
+    { value: 2_500_000, label: 'Ambitious', multiplier: 2 }
+] as const;
+
+/** Actual starting cash for a budget choice in a league (0 stays 0, for Founder mode). */
+export function startingBudgetFor(tier: number, choice: number): number {
+    if (!choice) return 0;
+    const base = LEAGUE_START_BUDGET[tier] ?? LEAGUE_START_BUDGET[2];
+    const option = BUDGET_CHOICES.find(b => b.value === choice) ?? BUDGET_CHOICES[1];
+    return Math.round(base * option.multiplier);
+}
+
 export const leagueName = (tier: number) => START_LEAGUES.find(l => l.tier === tier)?.name || 'Championship';
 
 export const NATIONALITIES = [
