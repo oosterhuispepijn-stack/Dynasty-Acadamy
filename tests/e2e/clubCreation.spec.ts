@@ -43,13 +43,13 @@ test.describe('club and manager creation', () => {
         await expect(page.getByRole('tab', { name: /South region/ })).toBeVisible();
 
         // The custom preset is offered next time.
-        await page.getByRole('button', { name: 'Home' }).click();
-        const leave = page.getByRole('button', { name: /Leave|Discard|Continue/ });
-        if (await leave.count()) await leave.first().click();
+        // Leaving an unsaved game asks for confirmation (a native confirm).
+        page.once('dialog', dialog => dialog.accept());
+        await page.getByRole('button', { name: 'Home', exact: true }).click();
         await page.getByRole('button', { name: 'Start New Save' }).click();
-        await expect(page.getByRole('button', { name: /My Kings/ })).toBeVisible();
+        await expect(page.getByRole('button', { name: /^My Kings/ })).toBeVisible();
         await page.getByRole('button', { name: 'Delete preset My Kings' }).click();
-        await expect(page.getByRole('button', { name: /My Kings/ })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: /^My Kings/ })).toHaveCount(0);
     });
 
     test('phone width: wizard has no horizontal scroll', async ({ page }) => {
