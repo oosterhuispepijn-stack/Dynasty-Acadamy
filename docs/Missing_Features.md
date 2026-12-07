@@ -1,9 +1,5 @@
 # Missing Features
 
-> **Rust app:** this document describes the React app in `src/`. The Rust app (branch
-> `priority-1`, ADR-031) is now the game; its rules are in the "Implemented rules" appendix of
-> [Dynasty_Academy_Manager_GDD.md](./Dynasty_Academy_Manager_GDD.md) and in `rust/PROGRESS.md`.
-
 Full audit of every doc in `docs/` against the current `src/` implementation. Everything below is confirmed **not built** (or only a stub/text label) as of this pass. Anything not listed here — including items earlier versions of this doc used to flag (Super Cup, interactive cup matchdays, regional N/S/E/W youth divisions, per-match youth simulation modes, **the live 2D match view, in-match substitutions and opponent-AI management, half-time team talks, persistent AI squads, personality-driven pros/cons, and save rename/duplicate/export-import**) — is already implemented; those were corrected during this audit.
 
 > For the authoritative, feature-by-feature status table (Implemented / Partially Implemented / Missing / Deliberately Simplified) with source-file and test links, see [`Implementation_Status.md`](./Implementation_Status.md).

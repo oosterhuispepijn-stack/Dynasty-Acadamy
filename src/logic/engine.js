@@ -1,6 +1,8 @@
 import { randInt, chance, pick } from './rng';
 import { LEAGUE_TIERS, ACADEMY_LEVELS, YOUTH_REGIONS, defaultYouthTactics, activeDnaTypes, maxDnaStrands, defaultFacilities, defaultStadium } from './constants';
-import { developPlayerAttributes, evolvePotential, migratePlayer, generateAcademyIntake, classifyIntake, generateRandomPlayer } from './player';
+import { developPlayerAttributes, evolvePotential, migratePlayer, generateRandomPlayer } from './player';
+import { applyDeduction } from './finance.ts';
+import { generateRealisticIntake } from './intake.ts';
 import { MatchEngine } from './match';
 import {
     createPyramid, teamsForTier, simulateOtherTiers, tableFromSchedule, sortTable,
@@ -11,7 +13,7 @@ import {
 import { createYouthSeason, playYouthRound, playYouthCups, computeYouthAwards } from './youth';
 import { computeWeeklyFinances, settleBalance, generateSponsorOffers, boardConfidenceDelta } from './economy';
 import { generateStaffMarket, developStaff, hasStaff, migrateStaffMember, staffTraitBonus } from './staff';
-import { generateIncomingOffers, generateAgentOffer, processSellOnClauses } from './transfers';
+import { generateIncomingOffers, generateAgentOffer, processSellOnClauses, createSellOnClause } from './transfers';
 import { progressRecruitmentBattles, processPoachingThreats, maybeSelfApplication, accrueHomegrownAttachment } from './recruitment';
 import { resolvePromises, normalizePromise, createPromise } from './promises';
 import { tickScoutMissions, resolveScoutMission } from './scoutingMissions';
@@ -31,6 +33,7 @@ import {
     medicalInjuryMultiplier, medicalRecoveryChance, mentorDevelopmentMultiplier,
     psychologistOutcomeMultiplier, weeklyFitnessRecovery
 } from './clubSystems';
+import { ACADEMY_RETAIN_POTENTIAL, ACADEMY_RETAIN_YEARS } from './rules';
 
 export function difficultyConfig(world) {
     return getDifficultyConfig(world);
@@ -305,11 +308,10 @@ function tickPlayerCondition(player, moraleBonus = 0, fitnessRecovery = 0) {
     let updated = player;
     if (player.injury && player.injury.weeksOut > 0) {
         const weeksOut = player.injury.weeksOut - 1;
-        updated = { ...updated, injury: weeksOut <= 0 ? null : { ...player.injury, weeksOut }, fitness: clamp((player.fitness ?? 100) + fitnessRecovery, 20, 100) };
-    } else {
-        updated = { ...updated, fitness: clamp((player.fitness ?? 100) + randInt(2, 6) + Math.floor(fitnessRecovery / 2), 20, 100) };
+        updated = { ...updated, injury: weeksOut <= 0 ? null : { ...player.injury, weeksOut } };
     }
-    if (player.suspension > 0) updated = { ...updated, suspension: player.suspension - 1 };
+    // Fitness recovers day by day in Session (Phase C); suspensions are served per match played.
+    void fitnessRecovery;
     if (player.injuryRiskWeeks > 0) updated = { ...updated, injuryRiskWeeks: player.injuryRiskWeeks - 1 };
     const moraleDrift = (updated.morale ?? 75) < 50 ? randInt(0, 2) : randInt(-1, 1);
     const morale = clamp((updated.morale ?? 75) + moraleDrift + moraleBonus, 5, 100);
@@ -432,6 +434,16 @@ export function processWeeklyTick({ club, world, week, season, playerIdCounter, 
     const poaching = processPoachingThreats(nextClub.academy, nextClub, { poachingMultiplier: difficultyPoachingMultiplier(config) });
     nextClub.academy = poaching.academy;
     extraIncome += poaching.compensationIncome;
+    if (poaching.raids?.length) {
+        nextWorld.sellOnClauses = [
+            ...(nextWorld.sellOnClauses || []),
+            ...poaching.raids.map(raid => createSellOnClause({ ...raid, season }))
+        ];
+        nextWorld.pendingDepartures = [...(nextWorld.pendingDepartures || []), ...poaching.raids];
+    }
+    if (poaching.illegal?.length) {
+        nextWorld.pendingIllegal = [...(nextWorld.pendingIllegal || []), ...poaching.illegal];
+    }
     poaching.alerts.forEach(alert => {
         report.alerts.push(alert.text);
         inbox.push(makeInboxItem(week, season, 'poaching', alert.level === 'critical' ? '🚨 Poaching alert' : 'Scouting alert', alert.text));
@@ -544,7 +556,8 @@ export function processWeeklyTick({ club, world, week, season, playerIdCounter, 
     });
 
     // 10. Continental campaign.
-    if (nextWorld.continental) {
+    // Campaigns with fixtures are played as real matches via the calendar (Phase C).
+    if (nextWorld.continental && !Array.isArray(nextWorld.continental.fixtures)) {
         const strength = MatchEngine.calculateStrength(MatchEngine.getBestEleven(nextClub.squad, nextClub.tactics?.formation, nextClub.tactics?.lineup));
         const { campaign, event } = simulateContinentalWeek(nextWorld.continental, week, strength, config.aiStrength);
         nextWorld.continental = campaign;
@@ -643,11 +656,7 @@ export function processWeeklyTick({ club, world, week, season, playerIdCounter, 
         inbox.push(makeInboxItem(week, season, 'board', 'Sponsor meeting', 'Your sponsorship deal is expiring. New offers are on the table in the Finances screen.'));
     }
 
-    // 15. Legend mode sacking check.
-    if (careerCanEnd(config) && nextWorld.boardConfidence <= 5) {
-        nextWorld.gameOver = 'SACKED. In Legend Mode there are no second chances. Your final legacy score: ' + legacyScore(nextWorld.legacy, nextClub);
-        inbox.push(makeInboxItem(week, season, 'board', 'SACKED', nextWorld.gameOver));
-    }
+    // 15. Legend Mode dismissal is handled by board reviews after a final warning (Phase G).
 
     nextWorld.legacy = updateRecords(nextWorld.legacy, [...nextClub.squad, ...nextClub.academy]);
     nextWorld.inbox = [...inbox, ...(nextWorld.inbox || [])].slice(0, 120);
@@ -674,7 +683,12 @@ export function processSeasonEnd({ club, world, season, schedule, playerIdCounte
             ...(match.awayClubId && match.awayClubId === nextClub.id ? { away: nextClub.name } : {})
         }))
     }));
-    const playerTable = sortTable(tableFromSchedule(identitySchedule, teams));
+    const playerTable = applyDeduction(
+        sortTable(tableFromSchedule(identitySchedule, teams)),
+        nextWorld,
+        nextClub.name,
+        season
+    );
     const outcome = processPromotionRelegation(nextWorld, playerTable, nextClub.name);
     const prize = leaguePrizeMoney(nextWorld.playerTier, outcome.playerPosition);
     nextClub.balance += prize;
@@ -769,12 +783,25 @@ export function processSeasonEnd({ club, world, season, schedule, playerIdCounte
         summary.events.push(`${p.name} left on a free transfer (contract expired).`);
         return false;
     });
-    // U21 academy players over age move up or leave.
-    nextClub.academy = nextClub.academy.filter(p => {
-        if (p.age <= 21) return true;
-        summary.events.push(`${p.name} (22) left the academy - too old for youth football.`);
-        return false;
-    });
+    // U21 academy players over age move up or leave; expiring academy contracts retain 1y at 70+ or release.
+    nextClub.academy = nextClub.academy.reduce((acc, p) => {
+        const decided = Boolean(p.pendingContract) || p.contract?.type === 'registration';
+        if (!decided && (p.contract?.years ?? 1) <= 0 && p.age <= 21) {
+            if (p.potential >= ACADEMY_RETAIN_POTENTIAL) {
+                summary.events.push(`${p.name} retained on a 1-year academy deal (potential ${p.potential}).`);
+                acc.push({ ...p, contract: { ...p.contract, years: ACADEMY_RETAIN_YEARS } });
+            } else {
+                summary.events.push(`${p.name} released by the academy (contract expired, potential ${p.potential}).`);
+            }
+            return acc;
+        }
+        if (p.age <= 21) {
+            acc.push(p);
+        } else {
+            summary.events.push(`${p.name} (22) left the academy - too old for youth football.`);
+        }
+        return acc;
+    }, []);
 
     // Retirements and Hall of Fame.
     const retirement = processRetirements(nextClub.squad, season);
@@ -797,35 +824,25 @@ export function processSeasonEnd({ club, world, season, schedule, playerIdCounte
         summary.events.push(`🌍 ${ballon.name} won the BALLON D'OR! (+10 prestige)`);
     }
 
-    const intakeSeason = season + 1;
-    let nextGoldenSeason = nextWorld.nextGoldenIntakeSeason;
-    if (!Number.isInteger(nextGoldenSeason) || nextGoldenSeason < 2) {
-        // Older saves already have the season of each golden intake in Legacy.
-        const lastGoldenSeason = nextWorld.legacy.bestIntakes.reduce((latest, entry) => (
-            entry.classification === 'golden' && Number.isInteger(entry.season) && entry.season <= season
-                ? Math.max(latest, entry.season)
-                : latest
-        ), nextClub.foundedSeason || 1);
-        nextGoldenSeason = lastGoldenSeason + randInt(8, 15);
-    }
-    const golden = intakeSeason >= nextGoldenSeason;
-    nextWorld.nextGoldenIntakeSeason = golden ? intakeSeason + randInt(8, 15) : nextGoldenSeason;
-    const intakeSize = golden ? randInt(6, 10) : 4 + Math.floor((nextClub.academyLevel || 1) / 2);
+    // New intake with realistic potential targets & generation classification (Priority 1, Phase F).
+    const intakeSize = 4 + Math.floor((nextClub.academyLevel || 1) / 2);
     const intakeDnaTypes = activeDnaTypes(nextClub.dna, nextClub.academyLevel);
-    const intake = generateAcademyIntake(idCounter, intakeSize, {
-        dnaTypes: intakeDnaTypes,
-        dnaType: nextClub.dna?.type,
-        qualityBonus: intakeQualityBonus(nextClub),
-        golden
-    });
+    const { players: intake, classification } = generateRealisticIntake(
+        idCounter,
+        intakeSize,
+        {
+            dnaTypes: intakeDnaTypes,
+            dnaType: nextClub.dna?.type,
+            qualityBonus: intakeQualityBonus(nextClub)
+        },
+        nextWorld,
+        nextClub
+    );
     idCounter += intakeSize;
-    const classification = golden ? 'golden' : classifyIntake(intake);
     if (classification === 'golden') {
-        intake.forEach(p => { p.potential = clamp(p.potential + 8, 85, 99); p.dynamicPotential = p.potential; });
         nextClub.prestige = clamp((nextClub.prestige || 0) + 6, 0, 100);
-        nextWorld.legacy = { ...nextWorld.legacy, bestIntakes: [...nextWorld.legacy.bestIntakes, { season: intakeSeason, classification, names: intake.map(p => p.name) }] };
+        nextWorld.legacy = { ...nextWorld.legacy, bestIntakes: [...nextWorld.legacy.bestIntakes, { season: season + 1, classification, names: intake.map(p => p.name) }] };
     } else if (classification === 'strong') {
-        intake.forEach(p => { p.potential = Math.min(99, p.potential + 3); p.dynamicPotential = p.potential; });
         nextClub.prestige = clamp((nextClub.prestige || 0) + 2, 0, 100);
     }
     inbox.push(goldenGenerationNews(classification, season + 1, 1, intake.map(p => p.name), intakeDnaTypes));

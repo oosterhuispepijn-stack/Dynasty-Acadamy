@@ -506,158 +506,85 @@ After 100 seasons, the game presents the manager with a final **Legacy Score** �
 
 ---
 
-## Appendix: Implemented rules (Rust app)
+## Appendix: Implemented rules (TypeScript engine)
 
-What the Rust game actually does where it differs from, or makes concrete, the design above.
-Tunable numbers live in `rust/constants-rs/src/port/rules.rs`. Updated per Priority 1 phase.
+What the TypeScript game actually does where it differs from, or makes concrete, the design above.
+Tunable numbers live in `src/logic/rules.ts`.
 
 ### Calendar and randomness (Phase A)
 - A season is 34 league weeks; day 1 of a week is Monday (season start: Monday 31 August 2026).
-- Every save runs on one seeded random generator; the seed is stored with the save.
+- Every save runs on one seeded random generator (`src/logic/rng.js`); the seed is stored with the save (`world.rngSeed`).
+- Game state orchestration runs headlessly in `Session` (`src/logic/session.ts`).
 
-### Transfers: sell-on clauses (Phase B)
+### Transfers: sell-on clauses & contracts (Phase B)
 - Accepting an incoming offer that carries a sell-on stores the clause (once).
 - An academy raid (poaching) keeps the announced 15% sell-on as a stored clause.
-
-### Contracts (Phase B)
-- A new save's contracts are spread over 1-4 years (under-18s at most 3), so they do not all
-  expire together.
-- Temporary academy rule until the youth contract ladder: an academy contract that runs out is
-  renewed for one year if the player's potential is 70+, otherwise he is released; the season
-  review lists both.
+- A new save's contracts are spread over 1–4 years (under-18s at most 3), so they do not all expire together.
+- Expiring academy contracts not covered by the youth contract ladder renew for 1 year at potential 70+, otherwise release.
 
 ### Competition calendar (Phase C)
-- One fixture calendar per club: league rounds on Saturday or Sunday, continental games on
-  Tuesday, National Cup / League Cup / Super Cup ties on Wednesday (Thursday, then Friday, when
-  Wednesday would leave no rest day).
-- A club always gets at least one full rest day between two matches; the calendar moves the
-  league game between Saturday and Sunday or the cup tie to its fallback day to guarantee it.
-- 18 teams, 34 weeks, a 32-team National Cup; the continental format stays abstract (three
-  group games, two wins go through, then four knockout rounds against drawn foreign clubs), but
-  every continental game is a real match of your club, playable live or on instant result.
-- Every senior match counts for fitness, injuries, cards and appearances. A due fixture is never
-  skipped: advancing the day plays it on instant result if it was not played.
+- One fixture calendar per club (`src/logic/calendar.ts`): league rounds on Saturday or Sunday, continental games on Tuesday, National Cup / League Cup / Super Cup ties on Wednesday (Thursday, then Friday, when Wednesday would leave no rest day).
+- A club always gets at least one full rest day between two matches; `resolveRest` moves the league game between Saturday and Sunday or the cup tie to its fallback day to guarantee it.
+- 18 teams, 34 weeks, a 32-team National Cup; the continental format stays abstract (three group games, two wins go through, then four knockout rounds against drawn foreign clubs), and every continental game is a real match of your club, playable live or on instant result.
+- Every senior match counts for fitness, injuries, cards, and appearances. A due fixture is never skipped: advancing the day plays it on instant result if it was not played.
 - Suspensions are served per match the club plays, not per week.
-- Fitness recovers every day (2.5 a day plus a medical bonus; 1 a day while injured). A match
-  costs about 10-20. Tired players are injured more often (+100% risk per 12.5 points of match
-  fitness below 75), and an
-  automatic line-up rests anyone below 60 when enough fit players are left. Playing the same XI
-  twice a week leaves it around 63 fitness after five weeks with about a third more injuries,
-  against ~100 fitness when rotating.
-- The day's tasks follow the calendar: any day with a match asks you to play it.
+- Fitness recovers every day (`2.5` a day plus the medical bonus / 7; `1.0` a day while injured). Tired players are injured more often (+100% risk per `12.5` points of match fitness below `75`), and automatic line-ups rest anyone below `60` fitness when enough fit players remain.
 
 ### Youth contract ladder (Phase D)
-- Ages 13-15: youth registration (no professional contract), renewed every year.
-- 16: a scholarship of 1-2 years. 17: the first professional contract; under 18 at most 3 years,
-  from 18 at most 5. 19-21: development, first team or loans.
-- Every season the Academy screen lists players whose deal ends; retain or release them by the
-  end of week 30 (inbox reminders in weeks 24 and 28). Undecided: retained at potential 70+,
-  otherwise released. Decisions take effect at the season's end.
-- A retained 16+ player can turn the offer down: family trust, loyalty, an aggressive agent, an
-  ambitious player at a low-prestige club, no pathway to the first team, or a rival's approach
-  (rivals approach unsigned 16+ players from week 20) all count.
-- A released player keeps a career record (`world.formerPlayers`); releasing potential 80+
-  costs 1 academy prestige, 90+ costs 2.
-- Every player keeps a club history: season and age he joined, seasons at this club aged 15-21,
-  seasons trained in the country aged 15-21. Existing saves are migrated without removing anyone
-  (histories of homegrown players are estimated).
+- Implemented in `src/logic/youthContracts.ts`:
+  - Ages 13–15: youth registration (no professional contract), renewed every year.
+  - 16: a scholarship of 1–2 years. 17: first professional contract; under 18 at most 3 years, from 18 at most 5.
+- Every season the Academy screen lists players whose deal ends; retain or release them by the end of week 30 (inbox reminders in weeks 24 and 28). Undecided: retained at potential 70+, otherwise released.
+- A retained 16+ player can turn the offer down based on family trust, loyalty, agent aggression, ambition vs club prestige, pathway, and rival approaches (rivals approach unsigned 16+ players from week 20).
+- A released player keeps a career record (`world.formerPlayers`); releasing potential 80+ costs 1 academy prestige, 90+ costs 2.
+- Every player keeps a club history (`clubHistory`: `joinedSeason`, `joinedAge`, `clubSeasons15to21`, `countrySeasons15to21`). Existing saves migrate without removing anyone.
 
 ### Squad registration and homegrown rules (Phase E)
-- A senior list of at most 25. A full list has 8 homegrown players, at least 4 of them
-  club-trained (at most 4 association-trained count); each missing one costs one of the 25 places.
-- Club-trained: 3 seasons at this club aged 15-21. Homegrown: 3 seasons in the country aged
-  15-21 (club-trained counts). Players 21 or younger at the season's start need no place.
-- Lists are set at the end of each transfer window (weeks 5 and 20) on the Registration screen;
-  "Auto-register" picks the strongest legal lists, and an unconfirmed list is registered
-  automatically at the deadline (Coach mode, which has no Registration screen, always is).
-  Between windows a player may only be added, into a free legal place; new signings are added
-  automatically when a place is free. Continental games use their own list, same rules.
-- Unregistered players cannot play: they are left out of the team for manual line-ups, the best
-  XI, the AI and live substitutions. With fewer than 14 eligible seniors, academy players aged
-  16+ may play as emergency cover.
-- AI clubs register automatically under the same rules and keep squads of 22-28.
-- Existing saves: `homegrown: true` players count as club-trained; about 70% of other seniors and
-  of AI players are homegrown (seeded; half of the AI's homegrown players are club-trained).
-- Founder objective: at least 80% club-trained players in the XI that started the won Champions
-  League final.
+- Implemented in `src/logic/registration.ts` (`Session.syncRegistration`, `setRegistered`, `autoRegister`, `confirmRegistration`, `registrationWeek`):
+  - A senior list (`club.registration.domestic`) holds up to 25 players (25 places require 8 homegrown players, at least 4 club-trained — at most 4 association-trained count toward the 8). Each missing homegrown/club-trained player reduces the cap down to a minimum of 17.
+  - Club-trained: `>= 3` seasons at this club aged 15–21 (`clubSeasons15to21`); homegrown: `>= 3` seasons in the country aged 15–21. Players 21 or younger (`age <= 21`) are exempt and need no slot.
+  - Registration locks between transfer windows (Summer weeks 1–5, Winter weeks 17–20); outside windows players may only be added into open legal places. Unconfirmed deadlines auto-register the strongest legal lists. Continental competitions use their own `continental` list under the same rules.
+  - Below 14 available eligible seniors, academy players aged 16+ serve as emergency matchday cover. AI clubs top up to 22–28 players and register under the same rules.
+  - Founder Mode's Champions League objective (`src/logic/objectives.js`) counts club-trained starters in the winning XI (`>= 80%`).
 
-### Academy intake (Phase F)
-- Intake potential targets at academy level 3 with neutral staff: Youth Coach 20% 80+ / 4% 90+,
-  Academy Director 12% / 2%, Dynasty Architect 9% / 1.2%, Football Genius 6% / 0.7%,
-  Legend 4% / 0.4%.
-- Academy level multiplies them (L1 x0.5, L2 x0.75, L3 x1, L4 x1.3, L5 x1.6); head of youth, youth
-  campus and reputation together move them by at most +/-30%.
-- Golden intakes about 1 season in 12, strong about 1 in 4; they raise the odds (x2.5, x1.4), they
-  do not guarantee anything, and a golden generation spans at least two age groups.
-- Every season academy players aged 15-20 may stall (10% for a dynamic potential of 80+, -4 to -10)
-  or break through (6% below 75, +5 to +12). Existing players' potential is never rewritten.
+### Academy intake realism (Phase F)
+- Implemented in `src/logic/intake.ts` (`generateRealisticIntake`, `applySeasonPotentialUncertainty`, `normalizeProspectsState`):
+  - Intakes draw potentials from difficulty targets at level 3 (`youth-coach` 20% 80+ / 4% 90+, `academy-director` 12% / 2%, `dynasty-architect` 9% / 1.2%, `football-genius` 6% / 0.7%, `legend` 4% / 0.4%), scaled by academy level (`[0.5, 0.75, 1.0, 1.3, 1.6]`), capped staff/campus/prestige modifier (`+/- 30%`), and class (`golden` 1/12 with `2.5x` odds, `strong` 1/4 with `1.4x`, `standard` balancing long-run average to `1.0`). No flat `+8`/`+3` potential boost is added on top.
+  - Golden generations spread across at least two youth age groups. Academy prospects aged 15–20 have dynamic potential uncertainty each season (stalling 10% at `>= 80`, breaking through 6% below `75`). Existing save potentials are preserved on migration.
 
-### Board objectives (Phase G)
-- Each season the board sets six objectives scaled to the club: a league position (two places
-  below where the squad's strength ranks it), a National Cup round (by tier), finances (no more
-  debt than at the start), senior minutes for academy graduates (by academy level), the youth share
-  of senior appearances (by tier) and one infrastructure improvement. One long-term objective runs
-  three seasons: promotion, or European qualification in the top tier.
-- Reviews at the end of weeks 12, 24 and 34 (on track +1 / behind -1 per objective; at the season
-  review met +3 / missed -3; the long-term objective +10 / -12). Every league result moves
-  confidence against expectation: a win, draw or loss against a stronger side counts +3 / +1 / -1,
-  against an even side +2 / 0 / -2, against a weaker side +1 / -1 / -3; being 3+ places better than
-  the board's target adds 1, 3+ places worse costs 1. Cup ties count +1 / -1.
-- Below 35 the board warns, below 20 it gives a final warning. The Dashboard shows confidence,
-  each objective's state and any warning.
-- "No Sacking" pillar: dismissal is Legend Mode only, at confidence 5 or lower at a review after an
-  earlier final warning (the list of difficulties that may dismiss is a constant). Everywhere,
-  low confidence limits spending until it recovers: below 35 no upgrades and transfer fees at most
-  20% of the balance; below 20 no transfer fees.
+### Board objectives, warnings, and spending limits (Phase G)
+- Implemented in `src/logic/board.ts` (`ensureBoard`, `processBoardWeek`, `processBoardNewSeason`, `matchConfidenceDelta`, `spendingBlockReason`):
+  - 6 season objectives scaled to club tier, squad strength, and academy level (`league`, `cup`, `finances`, `debuts`, `youth`, `infrastructure`) plus a 3-season multi-year objective (`promotion` or `europe`).
+  - Formal board reviews run in weeks 12, 24 (`+1` on track / `-1` behind), and 34 (`+3` met / `-3` missed). Match results move confidence relative to opponent strength and league target (`matchConfidenceDelta` in league matches, `+/-1` in cups).
+  - Warnings trigger below confidence `35` (upgrades frozen, transfer fees capped at `20%` of balance) and final warnings below `20` (no transfer fees allowed). Dismissal (`gameOver`) happens **only in Legend Mode** at confidence `<= 5` during a review *after* a prior final warning.
 
-### Transfer compensation (Phase H)
-- Training compensation: per season trained at the club aged 15-21 (at least one), by academy
-  level 10k / 20k / 40k / 70k / 100k. Paid when a raid takes an academy player (it replaces the
-  training part of the old poaching payment; the development part stays) and when a player walks
-  out after turning down a deal. Each player is compensated for once.
-- Every departed graduate (sold, poached or walked out) brings 25k, 50k and 100k when he reaches
-  10, 25 and 50 senior appearances at his new club; departed players' appearances are simulated
-  each season from their quality against the buying club. These clauses lapse after 8 seasons.
-- Every sale carries a performance add-on (10% of the fee at 25 appearances for the buyer). Selling
-  a graduate also gives a buy-back: re-sign him for twice the fee within 3 seasons, in a window.
-  Sell-on clauses stay as before (at most 30%, paid once on a resale, 4 seasons).
-- Illegal approaches: the offender is fined 50k and the club receives 25k; both are logged.
-- All clauses are kept in the save, listed on the Transfers screen, paid once and removed when
-  paid or expired.
+### Transfer compensation and clauses (Phase H)
+- Implemented in `src/logic/compensation.ts`:
+  - Training compensation (`10k / 20k / 40k / 70k / 100k` by academy level `1–5` × seasons trained aged `15–21`, min `1`) is paid on academy raids (replacing the old training share) and walkouts by players turning down deals (once per player via `trainingCompPaid`).
+  - Signing a player aged `<= 23` pays training compensation (`40k/season` for seasons `15–21` trained elsewhere, 1–7 seasons) in addition to the fee.
+  - Every graduate departure leaves an appearance clause (`25k` at 10, `50k` at 25, `100k` at 50 apps over 8 seasons). Every sale with a fee adds a `10%` performance add-on at 25 apps, plus a 3-season `2x`-fee buy-back clause for graduates (`activateBuyBackClause`).
+  - Illegal approaches log offender fines (`50k`) and club compensation (`25k`) in `world.disciplinary`.
 
-### Economy and financial regulations (Phase I)
-- Wages follow the league: a player's demand is scaled by his club's tier (x1, x0.65, x0.42, x0.3
-  for tiers 1-4), the difficulty's income factor, and x0.7 under Founder Mode's hardcore income
-  rules. A contracted wage only changes when a contract is signed (the original raised it with
-  every training gain).
-- Every new save starts compliant and at least breaking even: starting wages are fitted to the
-  club's income (Dynasty at most 65%, Founder at most 60%). Founder Mode starts with a young, weak
-  squad of 18-20 (ages 17-24).
-- Squad cost ratio = (senior wages + agent fees + transfer fees spread over the contract, at most
-  5 years) / revenue without player sales, shown with the wage-to-revenue ratio on the Finances
-  screen. Academy spending does not count. Limits: continental clubs 70%, tier 1 85%, tier 2 90%,
-  tiers 3-4 100%.
-- At the season's end consecutive breaches bring a warning, then a transfer-fee block for the next
-  season, then a 6-point deduction (next season). Debt above a season's revenue means
-  administration: 9 points deducted, spending frozen, no wage rises, weekly morale pressure, until
-  debt is below half a season's revenue. None of this ends a save.
-- Existing saves get one grace season.
+### Financial regulations, repaired economy, & follow-ups (Phase I)
+- Implemented in `src/logic/finance.ts`, `src/logic/freeAgents.ts`, and `src/logic/sim.ts`:
+  - Wage demands scale by `TIER_WAGE_FACTOR` (`1.0 / 0.65 / 0.42 / 0.30`) × difficulty income multiplier; new saves calibrate starting wages (`60%` income share in Founder Mode with an 18–20 player young squad, `65%` in Dynasty/other modes) to break even. Weekly development no longer mutates contracted wages.
+  - Facility upkeep scales by tier (`1.0 / 0.8 / 0.6 / 0.45`).
+  - Squad cost ratio = `(senior wages + agent fees + amortised transfer fees capped at 5y)` / non-transfer revenue, checked at season end against `70%` (continental), `85%` (tier 1), `90%` (tier 2), or `100%` (tiers 3–4). Consecutive breaches escalate from warning -> transfer fee embargo -> `6`-point deduction next season.
+  - Debt above 1 season's revenue triggers administration (`9`-point deduction, frozen spending, wage-rise ban, morale pressure) until debt drops below `50%` of revenue; existing saves receive 1 grace season.
+  - Relegation triggers a `25%` wage cut across squad and staff; free-agent pools of 8 unattached players refresh when transfer windows open (affordable even in administration up to squad median wage).
+  - Headless multi-season simulation (`src/logic/sim.ts`, `bench/sim.ts`) verifies 0 errors, 0 fixture clashes, and 0 administration seasons over 120-season batches.
 
-### Follow-ups after Priority 1
-- Relegation clauses: when the club goes down a tier, player and staff wages fall by 25%.
-- Facility upkeep (1,500 a week per facility level) scales with the league: x1, x0.8, x0.6, x0.45 for
-  tiers 1-4.
-- Administration is an embargo with one exception: free agents on no more than the squad's
-  median wage, so a club in administration can always field a squad. Renewals at the current wage
-  are allowed; wage rises are not.
-- Free agents: eight unattached players appear when each transfer window opens, a little below
-  the club's league level. They sign for wages only (no fee), for 2 years (1 year from age 30), and
-  need a registration place to play. Listed on the Transfers screen.
-- Young players who arrive outside the yearly intake (scout reports, scouting missions,
-  recruitment targets, self-applications, a new save's starting academy) get their potential from
-  the same difficulty rates as the intake (with the club's scouting modifier, without the academy
-  level or intake class). Players already in a save keep their potential.
-- Signing a player aged 23 or younger pays training compensation to his former club: 40k per
-  season he trained aged 15-21 (a level-3 academy rate). AI clubs do not trade players with each
-  other (their squads refill from their own academies), so there is nothing between them to
-  compensate.
+### Match Night UI, SVG charts, and Priority 1 screens
+- **Theme (`src/App.css`):** Match Night dark press palette (`ink-900` / `ink-850`, ivory paper text, sunshine `#ffcb05` primary spot accent, editorial condensed numerals via Barlow Condensed, Geist UI copy, Geist Mono tabular figures, position-line badges via `posBadgeClass` in `src/components/uiHelpers.ts`, and `<= 760px` responsive mobile drawer + table scroll containers).
+- **SVG Data Visualizations (`src/components/Charts.tsx`):**
+  1. `AcademyPipeline`: youth pipeline dot-and-runway SVG chart across U13–U21 with U13 graded markers and clickable prospect navigation.
+  2. `PointsRace`: cumulative league points race SVG line chart highlighting the user's club against the division leader and top three.
+  3. `ResultsBars`: match-by-match goal-difference bar chart across played league weeks.
+  4. `CashComposition`: stacked weekly income vs. expenses breakdown bars with ranked legend.
+- **Priority 1 UI Surfaces:**
+  - `Registration.tsx` (`Sidebar.jsx` Club section): domestic & continental registration toggles, homegrown/club-trained slot counter, auto-register, and deadline confirmation.
+  - `BoardPanel.tsx` (`Dashboard.jsx`): board confidence readout, warning/embargo state, multi-year goal, and live progress for all 6 season objectives.
+  - `RetainReleasePanel.tsx` (`Academy.jsx`): expiring youth retain/release decision panel with trust/agent warning context and deadline week display.
+  - `TransferClausesPanels.tsx` (`Transfers.jsx`): `FreeAgentsCard` and `ClausesCard` (activate graduate buy-back clauses and inspect appearance/add-on clauses).
+  - `FinancialRegsCard.tsx` (`Finances.jsx`): squad cost ratio vs. division/continental limit, wage-to-revenue ratio, grace-season/breach/administration notices.
+  - `League.jsx` applies active season points deductions (`applyDeduction`) and displays the deduction banner; `Contracts.jsx` uses `marketWage`; `PlayerModal.jsx` surfaces `CLUB-TRAINED` / `HOMEGROWN` / `U21 EXEMPT` badges; `CalendarModal.jsx` reads unified `Session.playerFixtures()` across league, cups, and continental ties.

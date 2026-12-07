@@ -1,8 +1,8 @@
 import React from 'react';
-import { displayPositionForAge } from '../logic/player';
 import { getRatingBadgeClass } from '../logic/playerDisplay';
 import Face from './Face';
 import { activateProps } from './a11y';
+import { displayPosition, posBadgeClass, shirtNumber } from './uiHelpers.ts';
 
 const Squad = ({ squad, onPlayerClick, compareIds, onToggleCompare }) => {
     return (
@@ -35,9 +35,10 @@ const Squad = ({ squad, onPlayerClick, compareIds, onToggleCompare }) => {
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                                     <Face seed={`${p.id}-${p.name}`} age={p.age} size={30} title={p.name} />
                                     <span style={{ fontWeight: 700 }}>{p.name}</span>
+                                    <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--paper-faint)' }}>#{shirtNumber(p)}</span>
                                 </div>
                             </td>
-                            <td><span className="stat-badge">{displayPositionForAge(p.position, p.age)}</span></td>
+                            <td><span className={posBadgeClass(p)}>{displayPosition(p)}</span></td>
                             <td>{p.age}</td>
                             <td>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>

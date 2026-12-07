@@ -1,11 +1,13 @@
 import { randInt, chance, pick } from './rng';
 import { generateRandomPlayer } from './player';
+import { poachingPayment } from './compensation.ts';
 import { poachingCompensation } from './transfers';
 import { staffSystemAbility, staffTraitBonus, scoutRevealLevel } from './staff';
 import { recruitmentScoutLevel } from './scouting';
 import { scoutingProspectQualityBonus } from './clubSystems';
-import { activeDnaTypes } from './constants';
+import { activeDnaTypes, money } from './constants';
 import { createPromise } from './promises';
+import { ILLEGAL_APPROACH_COMPENSATION, ILLEGAL_APPROACH_FINE } from './rules';
 
 // ---------- Recruiting external youth talent (GDD #14) ----------
 
@@ -224,6 +226,8 @@ export function processPoachingThreats(academy, club, options = {}) {
     const alerts = [];
     let compensationIncome = 0;
     const poached = [];
+    const raids = [];
+    const illegal = [];
 
     const poachingDefenseTraitBonus = staffTraitBonus(club, ['recruiter', 'mentor', 'headOfYouth'], 'poachingDefense') * 3;
     const staffDefense = Math.round(Math.max(
@@ -245,19 +249,26 @@ export function processPoachingThreats(academy, club, options = {}) {
 
         if (chance(threatChance * 3)) {
             const rival = pick(['Capital City', 'Kings Athletic', 'Imperial FC', 'Steelworks United', 'Royal Oak']);
-            if (chance(0.12) ) {
-                // Illegal approach - reported and fined (GDD #15).
-                compensationIncome += 25000;
-                alerts.push({ level: 'investigation', text: `${rival} made an illegal approach for ${player.name}. They were fined - you receive $25,000 and he stays.` });
+            if (chance(0.12)) {
+                // Illegal approach - reported and fined (Phase H).
+                compensationIncome += ILLEGAL_APPROACH_COMPENSATION;
+                illegal.push({ offender: rival, player: player.name });
+                alerts.push({
+                    level: 'investigation',
+                    text: `${rival} made an illegal approach for ${player.name}. They were fined ${money(ILLEGAL_APPROACH_FINE)} - you receive ${money(ILLEGAL_APPROACH_COMPENSATION)} and he stays.`
+                });
                 return { ...player, homegrownAttachment: Math.min(100, (player.homegrownAttachment || 50) + 5) };
             }
             if (chance(threatChance) && protection < 70) {
                 const comp = poachingCompensation(player);
-                compensationIncome += comp.total;
+                const { training, development } = poachingPayment(club, player);
+                const total = training + development;
+                compensationIncome += total;
                 poached.push(player.id);
+                raids.push({ player, buyer: rival, sellOnPct: comp.sellOn, fee: total });
                 alerts.push({
                     level: 'critical',
-                    text: `ACADEMY RAID: ${rival} poached ${player.name}. Compensation: $${comp.total.toLocaleString()} (training + development, ${comp.sellOn}% sell-on retained).`
+                    text: `ACADEMY RAID: ${rival} poached ${player.name}. Compensation: ${money(total)} (training ${money(training)} + development ${money(development)}, ${comp.sellOn}% sell-on retained).`
                 });
                 return player; // filtered out below
             }
@@ -270,7 +281,9 @@ export function processPoachingThreats(academy, club, options = {}) {
         academy: updated.filter(p => !poached.includes(p.id)),
         alerts,
         compensationIncome,
-        poachedCount: poached.length
+        poachedCount: poached.length,
+        raids,
+        illegal
     };
 }
 

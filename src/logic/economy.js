@@ -1,5 +1,6 @@
 import { chance } from './rng';
 import { LEAGUE_TIERS } from './constants';
+import { FACILITY_UPKEEP_BY_TIER } from './rules.ts';
 
 // GDD #21: full weekly balance sheet.
 export function computeWeeklyFinances(club, world, options = {}) {
@@ -23,7 +24,8 @@ export function computeWeeklyFinances(club, world, options = {}) {
         + Object.values(club.staff || {}).reduce((sum, s) => sum + (s?.wage || 0), 0);
 
     const facilityLevels = Object.values(club.facilities || {}).reduce((a, b) => a + b, 0);
-    const maintenance = Math.round(club.stadium.capacity * 1.2 + facilityLevels * 1500);
+    const upkeepFactor = FACILITY_UPKEEP_BY_TIER[Math.max(1, Math.min(4, Math.trunc(tier))) - 1];
+    const maintenance = Math.round(club.stadium.capacity * 1.2 + facilityLevels * 1500 * upkeepFactor);
     const academyCosts = (club.academyLevel || 1) * 2000;
     const scoutingCosts = (club.staffList || []).filter(s => s.role === 'youthScout' || s.role === 'recruiter').length * 800 + 500;
     const debtInterest = club.debt > 0 ? Math.round(club.debt * 0.005) : 0;

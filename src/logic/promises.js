@@ -1,4 +1,5 @@
 import { makeInboxItem } from './events';
+import { rand } from './rng';
 
 // ---------- Academy promises (GDD #14 / club-story roadmap Phase 1a) ----------
 //
@@ -96,7 +97,7 @@ export function createPromise(type, { season = 1, week = 1, player = null, overr
     // next season so the club still has a fair window to honour it.
     const deadlineSeason = week < deadlineWeek ? season : season + 1;
     return {
-        id: `${type}-${season}-${week}-${Math.floor(Math.random() * 1e6)}`,
+        id: `${type}-${season}-${week}-${Math.floor(rand() * 1e6)}`,
         type,
         madeSeason: season,
         madeWeek: week,

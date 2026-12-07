@@ -4,6 +4,8 @@ import { displayPositionForAge, marketValue } from '../logic/player';
 import { computeSaleValuation, MAX_SELL_ON_PCT } from '../logic/transfers';
 import Face from './Face';
 import { activateProps } from './a11y';
+import { displayPosition, posBadgeClass } from './uiHelpers.ts';
+import { FreeAgentsCard, ClausesCard } from './TransferClausesPanels.tsx';
 
 const SELL_ON_OPTIONS = [0, 10, 20, MAX_SELL_ON_PCT];
 
@@ -11,7 +13,8 @@ const Transfers = ({
     club, balance, week,
     incomingOffers, onRespondOffer, transferList, onToggleList,
     onSellPlayer, sellOnClauses, world,
-    agentOffer, onAgentOfferResponse, onLoanOut, onPlayerClick, message
+    agentOffer, onAgentOfferResponse, onLoanOut, onPlayerClick,
+    onBuyBack, onSignFreeAgent, message
 }) => {
     const windowOpen = TRANSFER_WINDOWS.some(w => week >= w.from && week <= w.to);
     const currentWindow = TRANSFER_WINDOWS.find(w => week >= w.from && week <= w.to);
@@ -93,7 +96,7 @@ const Transfers = ({
                         return (
                             <tr key={p.id} {...activateProps(() => onPlayerClick?.(p))} style={{ cursor: 'pointer' }}>
                                 <td><div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}><Face seed={`${p.id}-${p.name}`} age={p.age} size={28} title={p.name} /><strong>{p.name}</strong></div></td>
-                                <td><span className="stat-badge">{displayPositionForAge(p.position, p.age)}</span></td>
+                                <td><span className={posBadgeClass(p)}>{displayPosition(p)}</span></td>
                                 <td>{p.skill}</td>
                                 <td>{money(marketValue(p))}</td>
                                 <td>{listedIds.has(p.id) ? <span style={{ color: 'var(--accent-color)', fontWeight: 700, fontSize: '0.75rem' }}>LISTED</span> : <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>—</span>}</td>
@@ -131,6 +134,14 @@ const Transfers = ({
                         </div>
                     ))}
                 </div>
+            )}
+
+            {onSignFreeAgent && (
+                <FreeAgentsCard world={world} onSignFreeAgent={onSignFreeAgent} onPlayerClick={onPlayerClick} />
+            )}
+
+            {onBuyBack && (
+                <ClausesCard world={world} onActivateBuyBack={onBuyBack} />
             )}
 
             <h3 style={{ marginBottom: '12px' }}>Loans (17+ academy players)</h3>

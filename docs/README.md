@@ -2,15 +2,6 @@
 
 Long-term football management game with a focus on youth development, talent progression, and club building.
 
-## Rust app (Priority 1)
-
-The game has been rewritten in Rust (engine and Dioxus/WebAssembly UI, `rust/`); on branch
-`priority-1` it is the source of truth (ADR-031) and adds a fixture calendar with rest days, the
-youth contract ladder, squad registration and homegrown rules, realistic academy intakes, board
-objectives, transfer compensation and financial regulations. See `rust/HANDOFF.md` for how to
-build, test and simulate it, and the GDD appendix for its rules. The React app below is kept as it
-was.
-
 ## Current Project Status: **MVP v1.1**
 
 The project has achieved MVP status with the core game loop fully implemented in a React + Vite architecture.

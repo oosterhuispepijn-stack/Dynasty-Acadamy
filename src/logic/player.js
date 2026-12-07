@@ -410,10 +410,8 @@ export function developPlayerAttributes(player, growthChance, options = {}) {
         ...player,
         attributes,
         skill,
-        contract: {
-            ...player.contract,
-            wage: Math.max(player.contract.wage, Math.floor(skill * 100))
-        }
+        // Contracted wage stays fixed until a new deal is signed (Priority 1, Phase I).
+        contract: { ...player.contract }
     };
 }
 
@@ -538,9 +536,11 @@ export function generateStartingAcademy(startIndex, count, dnaType = 'technique'
     return [...intake, ...u19];
 }
 
-// Golden generations are scheduled separately from ordinary intake quality.
+// GDD #13: intake years are classified; golden generations are rare.
 export function classifyIntake(intake) {
     const avgPotential = intake.reduce((sum, p) => sum + p.potential, 0) / Math.max(1, intake.length);
-    if (rand() < 0.3 || avgPotential >= 75) return 'strong';
+    const roll = rand();
+    if (roll < 0.07 || avgPotential >= 85) return 'golden';
+    if (roll < 0.3 || avgPotential >= 75) return 'strong';
     return 'standard';
 }

@@ -1,5 +1,6 @@
 export function getDateForWeekAndDay(week, day) {
-    const start = new Date(2026, 8, 1); // Sept 1st, 2026
+    // Day 1 is a Monday: Monday 31 August 2026 (Saturday = day 6, Sunday = day 7).
+    const start = new Date(2026, 7, 31);
 
     // Calculate how many break days to add based on the match week
     let breakDays = 0;

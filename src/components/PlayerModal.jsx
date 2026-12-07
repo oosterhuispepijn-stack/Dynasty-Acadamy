@@ -5,8 +5,10 @@ import { displayPositionForAge, isGoalkeeper, marketValue, potentialTier, visibi
 import { GROUP_LABELS, ATTRIBUTE_LABELS, PERSONALITY_LABELS, attrColor, deriveProsAndCons } from '../logic/playerDisplay';
 import { recruitmentEstimate } from '../logic/scouting';
 import { activePromises, promiseLabel } from '../logic/promises';
+import { isClubTrained, isHomegrown, isExempt } from '../logic/registration.ts';
 import Icon from './Icon';
 import Face from './Face';
+import { posBadgeClass } from './uiHelpers.ts';
 
 const SectionLabel = ({ children }) => (
     <h3 style={{ fontSize: '0.65rem', fontWeight: 800, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '1px', margin: '0 0 6px' }}>
@@ -100,6 +102,13 @@ const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare }) => {
     const externalMasked = player.isExternalRecruit && scoutLevel < 3;
     const hidden = player.hidden || {};
     const displayPosition = displayPositionForAge(player.position, player.age);
+    const registrationBadge = isClubTrained(player)
+        ? 'CLUB-TRAINED'
+        : isHomegrown(player)
+            ? 'HOMEGROWN'
+            : isExempt(player)
+                ? 'U21 EXEMPT'
+                : null;
     const isGK = isGoalkeeper(player.position);
     const columnGroups = [
         ['technical', ATTRIBUTE_GROUPS.technical],
@@ -146,11 +155,12 @@ const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare }) => {
                         <Face seed={`${player.id}-${player.name}`} age={player.age} size={56} title={player.name} />
                         <div style={{ minWidth: 0 }}>
                             <h2 id="player-modal-title" style={{ margin: 0, fontSize: '1.6rem', letterSpacing: '-0.5px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{player.name}</h2>
-                            <div style={{ display: 'flex', gap: '6px', marginTop: '6px', flexWrap: 'wrap' }}>
-                                <span className="stat-badge" style={{ padding: '2px 8px', fontSize: '0.65rem', background: 'rgba(6,182,212,0.18)', color: 'var(--accent-color)', fontWeight: 800 }}>{displayPosition}</span>
+                            <div style={{ display: 'flex', gap: '6px', marginTop: '6px', flexWrap: 'nowrap', alignItems: 'center' }}>
+                                <span className={posBadgeClass(player)} style={{ padding: '2px 8px', fontSize: '0.65rem' }}>{displayPosition}</span>
                                 <span className="stat-badge" style={{ padding: '2px 8px', fontSize: '0.65rem' }}>{player.age} YRS</span>
                                 <span className="stat-badge" style={{ padding: '2px 8px', fontSize: '0.65rem', background: 'rgba(6,182,212,0.12)' }}>{externalMasked ? `SCOUTING ${scoutLevel}/3` : potentialTier(player).toUpperCase()}</span>
                                 {!externalMasked && player.archetype && <span className="stat-badge" style={{ padding: '2px 8px', fontSize: '0.65rem', background: 'rgba(255,255,255,0.05)', color: 'var(--accent-color)' }}>{STORY_ARCHETYPES[player.archetype]?.name.toUpperCase()}</span>}
+                                {registrationBadge && <span className="stat-badge" style={{ padding: '2px 8px', fontSize: '0.65rem', background: 'rgba(79,209,123,0.12)', color: 'var(--up)' }}>{registrationBadge}</span>}
                             </div>
                         </div>
                     </div>

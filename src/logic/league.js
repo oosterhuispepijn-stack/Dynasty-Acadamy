@@ -1,5 +1,6 @@
 import { randInt, chance, pick, shuffle } from './rng';
 import { LEAGUE_TIERS, CUPS, CONTINENTAL, PLAYING_STYLES, FORMATIONS } from './constants';
+import { AI_SQUAD_SIZE_RANGE } from './rules.ts';
 import { MatchEngine } from './match';
 import { generateRandomPlayer } from './player';
 
@@ -58,6 +59,21 @@ export function createAiSquad(clubName, strength) {
     );
 }
 
+// An AI squad topped up to its size (22-28, Phase E; drawn once and kept as
+// `squadTarget`) with young players from the club's academy.
+export function topUpAiSquad(club) {
+    const [lo, hi] = AI_SQUAD_SIZE_RANGE;
+    const target = club.squadTarget || randInt(lo, hi);
+    const squad = [...(club.squad || [])];
+    const bonus = Math.round((club.academyQuality || 50) / 3) - 20;
+    const base = (club.strength || 60) - 60;
+    while (squad.length < target) {
+        const quality = squad.length === 0 ? base : Math.max(bonus, base - 6);
+        squad.push(createAiPlayer(aiPlayerId(club.name), 17, 30, quality));
+    }
+    return { ...club, squadTarget: target, squad };
+}
+
 export function aiSquadStrength(squad) {
     if (!squad || squad.length === 0) return 50;
     const top = [...squad].sort((a, b) => b.skill - a.skill).slice(0, 11);
@@ -109,7 +125,8 @@ export function progressAiClubs(aiClubs) {
                 return { ...p, age, skill: Math.max(30, Math.min(95, skill)) };
             })
             .filter(p => !(p.age >= 34 && chance((p.age - 33) * 0.35)));
-        while (squad.length < AI_SQUAD_SIZE) {
+        const target = club.squadTarget || AI_SQUAD_SIZE;
+        while (squad.length < target) {
             // Regens come through the club's own academy; better academies produce better youth.
             squad.push(createAiPlayer(aiPlayerId(club.name), 17, 21, Math.round(club.academyQuality / 3) - 20));
         }

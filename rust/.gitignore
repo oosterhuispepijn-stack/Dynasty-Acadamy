@@ -1,9 +1,0 @@
-# Recordings are large (whole clubs and worlds per call) and regenerate deterministically
-# (seeded inputs, pinned clock and random numbers): rust/record-unit.sh rust/<unit>-rs
-# Hand-written edge cases (inputs/extra.jsonl) stay committed. ADR-021.
-*-rs/cases.jsonl
-*-rs/test-inputs.jsonl
-*-rs/inputs/tests.jsonl
-*-rs/inputs/workload.jsonl
-*-rs/inputs/all.jsonl
-*-rs/inputs/merged.jsonl

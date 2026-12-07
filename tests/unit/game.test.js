@@ -85,7 +85,7 @@ describe('player generation', () => {
 
     it('classifies intakes', () => {
         const intake = generateAcademyIntake(1, 5);
-        expect(['strong', 'standard']).toContain(classifyIntake(intake));
+        expect(['golden', 'strong', 'standard']).toContain(classifyIntake(intake));
     });
 
     it('computes market value and wage demands', () => {
@@ -644,34 +644,6 @@ describe('engine weekly tick and season rollover', () => {
         if (survivor) expect(survivor.age).toBe(before + 1);
         expect(rollover.club.academy.length).toBeGreaterThan(0);
         expect(rollover.summary.intake.names.length).toBeGreaterThan(0);
-    });
-
-    it('schedules golden intakes eight to fifteen seasons apart and preserves the schedule on load', () => {
-        const club = makeClub();
-        const world = createWorld(club.name, { tier: 2 });
-        const first = processSeasonEnd({ club, world, season: 1, schedule: [], playerIdCounter: 500 });
-        const due = first.world.nextGoldenIntakeSeason;
-        expect(due).toBeGreaterThanOrEqual(9);
-        expect(due).toBeLessThanOrEqual(16);
-        expect(first.summary.intake.classification).not.toBe('golden');
-
-        const loaded = migrateGameState(first.club, first.world);
-        expect(loaded.world.nextGoldenIntakeSeason).toBe(due);
-        const before = processSeasonEnd({ ...loaded, season: due - 2, schedule: [], playerIdCounter: 700 });
-        expect(before.summary.intake.classification).not.toBe('golden');
-        expect(before.world.nextGoldenIntakeSeason).toBe(due);
-
-        const golden = processSeasonEnd({ club: before.club, world: before.world, season: due - 1, schedule: [], playerIdCounter: 900 });
-        const cohort = golden.club.academy.filter(p => p.id >= 900 && p.id < golden.playerIdCounter);
-        expect(golden.summary.intake.classification).toBe('golden');
-        expect(cohort).toHaveLength(golden.summary.intake.names.length);
-        expect(cohort.length).toBeGreaterThanOrEqual(6);
-        expect(cohort.length).toBeLessThanOrEqual(10);
-        expect(new Set(cohort.map(p => getAgeGroup(p.age)))).toEqual(new Set(['U13', 'U15']));
-        expect(cohort.every(p => p.dynamicPotential >= 85)).toBe(true);
-        expect(golden.world.legacy.bestIntakes.at(-1)).toMatchObject({ season: due, classification: 'golden' });
-        expect(golden.world.nextGoldenIntakeSeason - due).toBeGreaterThanOrEqual(8);
-        expect(golden.world.nextGoldenIntakeSeason - due).toBeLessThanOrEqual(15);
     });
 
     it('migrates a legacy save to the full model', () => {

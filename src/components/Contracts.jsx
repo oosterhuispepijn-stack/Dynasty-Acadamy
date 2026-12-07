@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
-import { displayPositionForAge, wageDemand } from '../logic/player';
+import { marketWage } from '../logic/finance.ts';
 import { money, ageGroupMinAge } from '../logic/constants';
 import Face from './Face';
 import { activateProps } from './a11y';
+import { displayPosition, posBadgeClass } from './uiHelpers.ts';
 
-const ContractRow = ({ player, club, onOffer, onPlayerClick, isAcademy }) => {
-    const [wage, setWage] = useState(wageDemand(player, club.prestige || 50));
+const ContractRow = ({ player, club, world, onOffer, onPlayerClick, isAcademy }) => {
+    const demand = marketWage(player, club, world || {});
+    const [wage, setWage] = useState(demand);
     const [years, setYears] = useState(3);
-    const demand = wageDemand(player, club.prestige || 50);
     const isScholar = player.contract?.type !== 'professional';
     const canGoPro = isScholar && player.age >= ageGroupMinAge('U17');
 
@@ -24,7 +25,7 @@ const ContractRow = ({ player, club, onOffer, onPlayerClick, isAcademy }) => {
                     </div>
                 </div>
             </td>
-            <td><span className="stat-badge">{displayPositionForAge(player.position, player.age)}</span></td>
+            <td><span className={posBadgeClass(player)}>{displayPosition(player)}</span></td>
             <td>{player.age}</td>
             <td>
                 {isScholar ? <span style={{ color: 'var(--accent-color)', fontSize: '0.75rem', fontWeight: 700 }}>SCHOLARSHIP</span> : `${money(player.contract.wage)}/w`}
@@ -60,7 +61,7 @@ const ContractRow = ({ player, club, onOffer, onPlayerClick, isAcademy }) => {
     );
 };
 
-const Contracts = ({ club, onOffer, onPlayerClick, message }) => {
+const Contracts = ({ club, world, onOffer, onPlayerClick, message }) => {
     const expiring = club.squad.filter(p => (p.contract?.years ?? 3) <= 1);
     return (
         <div>
@@ -76,7 +77,7 @@ const Contracts = ({ club, onOffer, onPlayerClick, message }) => {
                 <thead><tr><th>Player</th><th>Pos</th><th>Age</th><th>Current</th><th>Demand</th><th>Offer</th></tr></thead>
                 <tbody>
                     {[...club.squad].sort((a, b) => (a.contract?.years ?? 0) - (b.contract?.years ?? 0)).map(p => (
-                        <ContractRow key={p.id} player={p} club={club} onOffer={onOffer} onPlayerClick={onPlayerClick} isAcademy={false} />
+                        <ContractRow key={p.id} player={p} club={club} world={world} onOffer={onOffer} onPlayerClick={onPlayerClick} isAcademy={false} />
                     ))}
                 </tbody>
             </table>
@@ -86,7 +87,7 @@ const Contracts = ({ club, onOffer, onPlayerClick, message }) => {
                 <thead><tr><th>Player</th><th>Pos</th><th>Age</th><th>Current</th><th>Demand</th><th>Offer</th></tr></thead>
                 <tbody>
                     {[...club.academy].sort((a, b) => b.age - a.age).map(p => (
-                        <ContractRow key={p.id} player={p} club={club} onOffer={onOffer} onPlayerClick={onPlayerClick} isAcademy={true} />
+                        <ContractRow key={p.id} player={p} club={club} world={world} onOffer={onOffer} onPlayerClick={onPlayerClick} isAcademy={true} />
                     ))}
                 </tbody>
             </table>

@@ -5,6 +5,7 @@ import {
     simulateCupRound, cupRoundThisWeek, playerCupTie
 } from './league';
 import { boardConfidenceDelta } from './economy';
+import { applyTableDeduction, matchConfidenceDelta } from './board.ts';
 import { makeInboxItem } from './events';
 import { isPlayerFixtureTeam } from './saveCompatibility';
 
@@ -96,14 +97,16 @@ export function applyLeagueResult({ club, world, schedule, week, result, prep })
 
     // Board confidence responds to the result and the resulting league position.
     const teams = teamsForTier(world.aiClubs, world.playerTier, club.name, world.playerTier);
-    const table = sortTable(tableFromSchedule(nextSchedule, teams));
+    const table = applyTableDeduction(sortTable(tableFromSchedule(nextSchedule, teams)), world, club.name, world.board?.season ?? 1);
     const position = Math.max(1, table.findIndex(r => r.name === club.name) + 1);
+    const letter = isWinner ? 'W' : isDraw ? 'D' : 'L';
+    const opponent = isPlayerHome ? prep.awayTeam : prep.homeTeam;
+    const confidenceDelta = world.board?.objectives
+        ? matchConfidenceDelta(world, nextClub, opponent, letter, position)
+        : boardConfidenceDelta(letter, position, world.playerTier);
     const nextWorld = {
         ...world,
-        boardConfidence: clamp(
-            (world.boardConfidence ?? 60) + boardConfidenceDelta(isWinner ? 'W' : isDraw ? 'D' : 'L', position, world.playerTier),
-            0, 100
-        )
+        boardConfidence: clamp((world.boardConfidence ?? 60) + confidenceDelta, 0, 100)
     };
 
     return { ok: true, club: nextClub, world: nextWorld, schedule: nextSchedule, playerMatch, isPlayerHome, position };

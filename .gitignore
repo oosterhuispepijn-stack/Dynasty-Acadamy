@@ -15,6 +15,8 @@ dist-ssr
 # Test artifacts
 test-results
 playwright-report
+.taste-skill/
+code_review.md
 
 # Editor directories and files
 .vscode/*

@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { applyDeduction } from '../logic/finance.ts';
+import { PointsRace } from './Charts.tsx';
 
 const fallbackTeams = [
     "Dynasty FC",
@@ -21,7 +23,7 @@ const fallbackTeams = [
     "Apex United"
 ];
 
-const League = ({ schedule, clubName, currentWeek, leagueName }) => {
+const League = ({ schedule, clubName, currentWeek, leagueName, world, season }) => {
     const [selectedWeek, setSelectedWeek] = useState(currentWeek || 1);
     const activeLeagueName = leagueName || schedule[0]?.leagueName || 'League Championship';
     const teams = schedule.length > 0
@@ -76,7 +78,7 @@ const League = ({ schedule, clubName, currentWeek, leagueName }) => {
         });
     });
 
-    const standingsArray = Object.values(standings).sort((a, b) => {
+    const rawStandings = Object.values(standings).sort((a, b) => {
         if (b.points !== a.points) {
             return b.points - a.points;
         }
@@ -87,12 +89,17 @@ const League = ({ schedule, clubName, currentWeek, leagueName }) => {
         }
         return b.goalsFor - a.goalsFor;
     });
+    const activeSeason = season || 1;
+    const standingsArray = applyDeduction(rawStandings, world || {}, clubName, activeSeason);
+    const deduction = world?.pointsDeduction?.season === activeSeason && world.pointsDeduction.points > 0
+        ? world.pointsDeduction
+        : null;
 
     const weekData = schedule.find(w => w.week === selectedWeek);
 
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
                 <h2>{activeLeagueName}</h2>
                 <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                     <button 
@@ -115,11 +122,16 @@ const League = ({ schedule, clubName, currentWeek, leagueName }) => {
                 </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: '32px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))', gap: '32px' }}>
                 {/* Standings Table */}
-                <div className="card" style={{ padding: '0px', overflow: 'hidden' }}>
-                    <div style={{ padding: '24px 24px 16px' }}>
+                <div className="card" style={{ padding: '0px', overflowX: 'auto' }}>
+                    <div style={{ padding: '24px 24px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: '8px' }}>
                         <h3 style={{ margin: 0, color: 'var(--text-color)', fontSize: '1rem', fontWeight: 800 }}>Standings</h3>
+                        {deduction && (
+                            <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--down)' }}>
+                                -{deduction.points} pts ({deduction.reason || 'financial breach'})
+                            </span>
+                        )}
                     </div>
                     <table style={{ border: 'none', borderRadius: '0' }}>
                         <thead>
@@ -236,6 +248,8 @@ const League = ({ schedule, clubName, currentWeek, leagueName }) => {
                     </div>
                 </div>
             </div>
+
+            <PointsRace schedule={schedule} clubName={clubName} />
         </div>
     );
 };

@@ -11,7 +11,7 @@ const monthNames = [
 // Months of the season: Sept (8), Oct (9), Nov (10), Dec (11), Jan (0), Feb (1), Mar (2), Apr (3), May (4), June (5)
 const seasonMonths = [8, 9, 10, 11, 0, 1, 2, 3, 4, 5];
 
-const CalendarModal = ({ show, onClose, schedule, clubName, currentWeek, currentDay }) => {
+const CalendarModal = ({ show, onClose, schedule, fixtures, clubName, clubId, currentWeek, currentDay }) => {
     const currentDate = getDateForWeekAndDay(currentWeek, currentDay);
 
     // Default to the current month in the game
@@ -50,9 +50,35 @@ const CalendarModal = ({ show, onClose, schedule, clubName, currentWeek, current
 
     // Find if the player has a match on a specific date
     const getMatchForDate = (date) => {
+        if (Array.isArray(fixtures) && fixtures.length > 0) {
+            for (const f of fixtures) {
+                const matchDate = getDateForWeekAndDay(f.week, f.day);
+                if (
+                    matchDate.getFullYear() === date.getFullYear() &&
+                    matchDate.getMonth() === date.getMonth() &&
+                    matchDate.getDate() === date.getDate()
+                ) {
+                    return {
+                        week: f.week,
+                        label: f.competition === 'league' ? `W${f.week} Match` : (f.name || f.competition),
+                        match: {
+                            home: f.home ? clubName : f.opponent,
+                            away: f.home ? f.opponent : clubName,
+                            played: f.played,
+                            homeGoals: f.homeGoals,
+                            awayGoals: f.awayGoals
+                        }
+                    };
+                }
+            }
+            return null;
+        }
         for (const w of schedule) {
             if (!w.matches) continue;
-            const playerMatch = w.matches.find(m => m.home === clubName || m.away === clubName);
+            const playerMatch = w.matches.find(m =>
+                (clubId && (m.homeId === clubId || m.awayId === clubId)) ||
+                m.home === clubName || m.away === clubName
+            );
             if (playerMatch) {
                 const matchDate = getDateForWeekAndDay(w.week, playerMatch.matchDay);
                 if (
@@ -62,6 +88,7 @@ const CalendarModal = ({ show, onClose, schedule, clubName, currentWeek, current
                 ) {
                     return {
                         week: w.week,
+                        label: `W${w.week} Match`,
                         match: playerMatch
                     };
                 }
@@ -289,7 +316,7 @@ const CalendarModal = ({ show, onClose, schedule, clubName, currentWeek, current
                                             fontWeight: 800,
                                             marginBottom: '2px'
                                         }}>
-                                            W{matchData.week} Match
+                                            W{matchData.week} {matchData.label && matchData.label !== `W${matchData.week} Match` ? matchData.label : 'Match'}
                                         </div>
                                         <div style={{ 
                                             fontSize: '0.8rem', 

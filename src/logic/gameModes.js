@@ -11,8 +11,8 @@ const COACH_VIEWS = [
     'analytics', 'inbox', 'settings'
 ];
 const MANAGER_ADDITIONS = [
-    'academy', 'youth-competitions', 'recruitment', 'scouting', 'shortlist',
-    'transfers', 'contracts', 'staff'
+    'registration', 'academy', 'youth-competitions', 'recruitment', 'scouting',
+    'shortlist', 'transfers', 'contracts', 'staff'
 ];
 const DYNASTY_ADDITIONS = ['finances', 'facilities', 'competitions', 'legacy'];
 
