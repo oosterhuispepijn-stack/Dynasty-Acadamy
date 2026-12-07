@@ -3,7 +3,7 @@ import Crest from './Crest';
 import ManagerBuilder from './ManagerAttributes';
 import { clubThemeVars } from '../logic/clubTheme';
 import { COACHING_STYLES, LICENCES, PLAYING_PAST } from '../logic/manager';
-import { DIFFICULTIES, DNA_TYPES, FORMATIONS, PLAYING_STYLES, YOUTH_REGIONS, money } from '../logic/constants';
+import { DIFFICULTIES, DNA_TYPES, FORMATIONS, LEAGUE_TIERS, PLAYING_STYLES, YOUTH_REGIONS, money } from '../logic/constants';
 import { GAME_MODES, hasDynastyScope } from '../logic/gameModes';
 import {
     BUILT_IN_PRESETS,
@@ -13,6 +13,8 @@ import {
     MANAGER_AGE_RANGE,
     MAX_CUSTOM_PRESETS,
     NATIONALITIES,
+    START_LEAGUES,
+    leagueName,
     defaultSetupForm,
     defaultShortName,
     makeCustomPreset,
@@ -57,6 +59,8 @@ export default function NewSaveWizard({ form, onChange, onCreate, onBack }: Prop
     const [presetName, setPresetName] = useState('');
     const [presetMessage, setPresetMessage] = useState('');
     const [activePresetId, setActivePresetId] = useState<string | null>(null);
+    const [leagueFilter, setLeagueFilter] = useState<number | 'all'>('all');
+    const byLeague = (p: SetupPreset) => leagueFilter === 'all' || p.form.startTier === leagueFilter;
     const headingRef = useRef<HTMLHeadingElement>(null);
     const firstRender = useRef(true);
 
@@ -90,7 +94,8 @@ export default function NewSaveWizard({ form, onChange, onCreate, onBack }: Prop
         set({
             gameMode,
             startingBudget: toFounder ? 0 : (form.startingBudget || 1_000_000),
-            academyFocus: toFounder ? 45 : form.academyFocus
+            academyFocus: toFounder ? 45 : form.academyFocus,
+            startTier: toFounder ? 4 : form.startTier
         });
     };
 
@@ -176,9 +181,17 @@ export default function NewSaveWizard({ form, onChange, onCreate, onBack }: Prop
                                     Random club & manager
                                 </button>
                             </div>
-                            <h3 className="wizard-section-title">Presets</h3>
+                            <div className="preset-filter-row">
+                                <h3 className="wizard-section-title">Presets</h3>
+                                <div className="segmented preset-filter" role="group" aria-label="Filter presets by starting league">
+                                    <button type="button" className={leagueFilter === 'all' ? 'selected' : ''} aria-pressed={leagueFilter === 'all'} onClick={() => setLeagueFilter('all')}>All</button>
+                                    {START_LEAGUES.map(l => (
+                                        <button key={l.tier} type="button" className={leagueFilter === l.tier ? 'selected' : ''} aria-pressed={leagueFilter === l.tier} onClick={() => setLeagueFilter(l.tier)}>{l.name}</button>
+                                    ))}
+                                </div>
+                            </div>
                             <div className="preset-grid">
-                                {BUILT_IN_PRESETS.map(preset => (
+                                {BUILT_IN_PRESETS.filter(byLeague).map(preset => (
                                     <PresetCard key={preset.id} preset={preset} active={activePresetId === preset.id} onPick={() => applyPreset(preset)} />
                                 ))}
                             </div>
@@ -187,7 +200,7 @@ export default function NewSaveWizard({ form, onChange, onCreate, onBack }: Prop
                                 <p className="wizard-hint">None yet. You can save any setup as a preset on the Review step.</p>
                             ) : (
                                 <div className="preset-grid">
-                                    {customPresets.map(preset => (
+                                    {customPresets.filter(byLeague).map(preset => (
                                         <PresetCard
                                             key={preset.id}
                                             preset={preset}
@@ -299,6 +312,32 @@ export default function NewSaveWizard({ form, onChange, onCreate, onBack }: Prop
                     )}
 
                     {step === 3 && (
+                        <fieldset className="wizard-fieldset">
+                            <legend>Starting league{founder ? ' (Founder mode always starts in League Two)' : ''}</legend>
+                            <div className="league-grid">
+                                {START_LEAGUES.map(l => {
+                                    const info = (LEAGUE_TIERS as Array<{ tier: number; broadcast: number }>).find(t => t.tier === l.tier);
+                                    const chosen = (founder ? 4 : form.startTier) === l.tier;
+                                    return (
+                                        <button
+                                            key={l.tier}
+                                            type="button"
+                                            className={`league-card${chosen ? ' selected' : ''}`}
+                                            aria-pressed={chosen}
+                                            disabled={founder && l.tier !== 4}
+                                            onClick={() => set({ startTier: l.tier })}
+                                        >
+                                            <span className="league-tier">Tier {l.tier}</span>
+                                            <strong>{l.name}</strong>
+                                            <span>{l.blurb}</span>
+                                            <small>TV money {money(info?.broadcast || 0)}/week</small>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </fieldset>
+                    )}
+                    {step === 3 && (
                         <div className="setup-grid">
                             <label>
                                 Save name
@@ -351,6 +390,7 @@ export default function NewSaveWizard({ form, onChange, onCreate, onBack }: Prop
                                 <div><dt>Manager</dt><dd>{form.managerName}, {form.manager.age}, {form.manager.nationality}</dd></div>
                                 <div><dt>Coaching</dt><dd>{COACHING_STYLES[form.manager.coachingStyle]?.name} · {LICENCES[form.manager.licence]?.name} · {PLAYING_PAST[form.manager.playingPast]?.name} past</dd></div>
                                 <div><dt>Tactics</dt><dd>{form.manager.formation}, {(PLAYING_STYLES as Record<string, { name: string }>)[form.manager.style]?.name}, pressing {form.manager.pressing}, tempo {form.attackingStyle}</dd></div>
+                                <div><dt>League</dt><dd>{leagueName(founder ? 4 : form.startTier)}</dd></div>
                                 <div><dt>Mode</dt><dd>{MODE_OPTIONS.find(m => m.id === form.gameMode)?.name} · {(DIFFICULTIES as Record<string, { name: string }>)[form.difficulty]?.name}</dd></div>
                                 <div><dt>Budget</dt><dd>{money(effectiveBudget)}</dd></div>
                                 {hasDynastyScope(form.gameMode) && (
@@ -392,7 +432,7 @@ function PresetCard({ preset, active, onPick, onDelete }: { preset: SetupPreset;
                 <span className="preset-card-text">
                     <strong>{preset.name}</strong>
                     <span>{preset.tagline}</span>
-                    <small>{preset.form.clubName} · {MODE_OPTIONS.find(m => m.id === preset.form.gameMode)?.name}</small>
+                    <small>{preset.form.clubName} · {leagueName(preset.form.startTier)} · {MODE_OPTIONS.find(m => m.id === preset.form.gameMode)?.name}</small>
                 </span>
             </button>
             {onDelete && (

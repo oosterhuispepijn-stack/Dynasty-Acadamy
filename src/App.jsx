@@ -351,6 +351,7 @@ function App() {
       dnaType,
       identity: newSaveForm.identity,
       manager: newSaveForm.manager,
+      startTier: newSaveForm.startTier,
       seed: ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0) || 1
     });
 

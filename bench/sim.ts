@@ -21,6 +21,7 @@ function parseArgs(argv: string[]) {
     let seeds = [1, 2, 3, 4, 5, 6];
     let mode = 'dynasty';
     let difficulty = 'academy-director';
+    let tier = 2;
 
     for (let i = 0; i < argv.length; i++) {
         const arg = argv[i];
@@ -38,23 +39,26 @@ function parseArgs(argv: string[]) {
         } else if (arg === '--difficulty' && next) {
             difficulty = next;
             i += 1;
+        } else if (arg === '--tier' && next) {
+            tier = Math.min(4, Math.max(1, Math.round(Number(next)) || 2));
+            i += 1;
         }
     }
 
-    return { seasons, seeds, mode, difficulty };
+    return { seasons, seeds, mode, difficulty, tier };
 }
 
 function main(): void {
-    const { seasons, seeds, mode, difficulty } = parseArgs(process.argv.slice(2));
+    const { seasons, seeds, mode, difficulty, tier } = parseArgs(process.argv.slice(2));
     const started = performance.now();
     const runs: Array<{ seed: number; stats: SimRunStats }> = seeds.map((seed) => ({
         seed,
-        stats: runSim({ seed, seasons, mode, difficulty })
+        stats: runSim({ seed, seasons, mode, difficulty, startTier: tier })
     }));
     const secs = (performance.now() - started) / 1000;
 
     console.log(
-        `## Simulation: ${mode}, ${difficulty}, ${runs.length} seeds x ${seasons} seasons (${secs.toFixed(1)}s)\n`
+        `## Simulation: ${mode}, ${difficulty}, tier ${tier}, ${runs.length} seeds x ${seasons} seasons (${secs.toFixed(1)}s)\n`
     );
 
     const errors = runs.filter((r) => r.stats.error !== null);

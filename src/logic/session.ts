@@ -130,6 +130,8 @@ export interface NewSaveForm {
     difficulty?: string;
     dnaType?: string;
     seed?: number;
+    /** Starting league, 1 (top) to 4. Founder mode always starts in tier 4. */
+    startTier?: number;
     /** Club identity (colours, crest, nickname, region); validated on use. */
     identity?: unknown;
     /** Manager profile minus the name (age, nationality, background, philosophy). */
@@ -146,7 +148,19 @@ export function defaultSettings(gameMode: string): GameSettings {
     };
 }
 
-export function defaultNewSaveForm(): Required<Omit<NewSaveForm, 'identity' | 'manager'>> {
+/**
+ * How a club that starts in each league looks on day one. Squad quality is
+ * shifted by the gap between league strength bands, so every league starts
+ * with the same relative challenge as the classic Championship start.
+ */
+export const START_TIER_PROFILE: Record<number, { reputation: number; prestige: number; level: number; squadQuality: number }> = {
+    1: { reputation: 84, prestige: 80, level: 10, squadQuality: 12 },
+    2: { reputation: 72, prestige: 68, level: 8, squadQuality: 0 },
+    3: { reputation: 58, prestige: 52, level: 6, squadQuality: -10 },
+    4: { reputation: 44, prestige: 36, level: 4, squadQuality: -20 }
+};
+
+export function defaultNewSaveForm(): Required<Omit<NewSaveForm, 'identity' | 'manager' | 'startTier'>> {
     return {
         slotName: 'New Dynasty',
         gameMode: 'dynasty',
@@ -168,7 +182,8 @@ export function leagueNameForTier(tier: number): string {
 
 export function startingSquads(
     dnaType = 'technique',
-    founder = false
+    founder = false,
+    squadQuality = 0
 ): { squad: Player[]; academy: Player[]; nextId: number } {
     let id = 1;
     let rawSquad: Player[] = [];
@@ -178,7 +193,7 @@ export function startingSquads(
         id = fs.nextId;
     } else {
         for (let i = 0; i < 20; i++) {
-            rawSquad.push(generateRandomPlayer(id++, 18, 32, false, {}) as Player);
+            rawSquad.push(generateRandomPlayer(id++, 18, 32, false, squadQuality ? { qualityBonus: squadQuality } : {}) as Player);
         }
     }
     const rawAcademy = generateStartingAcademy(id, 8, dnaType) as Player[];
@@ -288,7 +303,10 @@ export class Session {
         const difficulty = form.difficulty || defaults.difficulty;
 
         const founder = gameMode === 'founder';
-        const { squad, academy, nextId } = startingSquads(dnaType, founder);
+        const requestedTier = Math.round(Number(form.startTier));
+        const tier = founder ? 4 : (requestedTier >= 1 && requestedTier <= 4 ? requestedTier : 2);
+        const profile = START_TIER_PROFILE[tier];
+        const { squad, academy, nextId } = startingSquads(dnaType, founder, founder ? 0 : profile.squadQuality);
         const stadiumTrimmed = (form.stadiumName || '').trim();
         const stadiumName = stadiumTrimmed || (founder ? `${clubName} Ground` : defaults.stadiumName);
         const identity = normalizeIdentity(form.identity, clubName);
@@ -300,7 +318,6 @@ export class Session {
         );
         const reputationBonus = form.manager ? startingReputationBonus(manager.licence, manager.playingPast) : 0;
         const budget = founder ? 0 : (form.startingBudget ?? defaults.startingBudget);
-        const tier = founder ? 4 : 2;
 
         const world = (createWorld as unknown as (
             clubName: string,
@@ -337,9 +354,9 @@ export class Session {
             manager,
             identity,
             balance: budget,
-            reputation: founder ? 12 : 72,
-            level: founder ? 1 : 8,
-            prestige: founder ? 0 : 68,
+            reputation: founder ? 12 : profile.reputation,
+            level: founder ? 1 : profile.level,
+            prestige: founder ? 0 : profile.prestige,
             academyLevel: founder ? 1 : 3,
             debt: 0,
             leagueName: leagueNameForTier(tier),

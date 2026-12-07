@@ -17,6 +17,8 @@ export interface SimRunConfig {
     seasons: number;
     mode: string;
     difficulty: string;
+    /** Starting league (1-4); defaults to the Championship. */
+    startTier?: number;
 }
 
 export interface TrackedIntakePlayer {
@@ -281,7 +283,8 @@ export function runSim(cfg: SimRunConfig): SimRunStats {
             gameMode: cfg.mode,
             difficulty: cfg.difficulty,
             seed: cfg.seed,
-            dnaType: 'technique'
+            dnaType: 'technique',
+            startTier: cfg.startTier
         });
 
         const seen = new Set<string>();

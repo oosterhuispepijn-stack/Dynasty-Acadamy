@@ -53,6 +53,8 @@ export interface SetupForm {
     clubName: string;
     stadiumName: string;
     startingBudget: number;
+    /** Starting league: 1 Premier Division ... 4 League Two (Founder is always 4). */
+    startTier: number;
     academyFocus: number;
     attackingStyle: number;
     managerName: string;
@@ -82,6 +84,15 @@ export const CLUB_COLOR_SWATCHES = [
     '#1e88e5', '#003da5', '#0b1f4b', '#6a1b9a', '#7a263a', '#87ceeb',
     '#ffffff', '#111111', '#8a8d8f', '#a67c52'
 ];
+
+export const START_LEAGUES = [
+    { tier: 1, name: 'Premier Division', blurb: 'The top flight. Rich, famous, and no room for error.' },
+    { tier: 2, name: 'Championship', blurb: 'The classic start: a promotion push with a real academy.' },
+    { tier: 3, name: 'League One', blurb: 'Smaller crowds, cheaper players, a long way up.' },
+    { tier: 4, name: 'League Two', blurb: 'The bottom of the pyramid. Every step up is earned.' }
+] as const;
+
+export const leagueName = (tier: number) => START_LEAGUES.find(l => l.tier === tier)?.name || 'Championship';
 
 export const NATIONALITIES = [
     'England', 'Scotland', 'Wales', 'Ireland', 'Netherlands', 'Germany', 'Spain',
@@ -217,7 +228,10 @@ export interface SetupPreset {
     form: SetupForm;
 }
 
-const preset = (id: string, name: string, tagline: string, form: SetupForm): SetupPreset => ({ id, name, tagline, builtIn: true, form });
+const preset = (id: string, name: string, tagline: string, form: Omit<SetupForm, 'startTier'> & { startTier?: number }): SetupPreset => ({
+    id, name, tagline, builtIn: true,
+    form: { ...form, startTier: form.gameMode === 'founder' ? 4 : form.startTier ?? 2 }
+});
 
 export function defaultSetupForm(): SetupForm {
     return {
@@ -228,6 +242,7 @@ export function defaultSetupForm(): SetupForm {
         clubName: 'Dynasty FC',
         stadiumName: 'Dynasty Arena',
         startingBudget: 1_000_000,
+        startTier: 2,
         academyFocus: 80,
         attackingStyle: 65,
         managerName: 'Academy Director',
@@ -244,22 +259,22 @@ export const BUILT_IN_PRESETS: SetupPreset[] = [
         identity: { shortName: 'AST', nickname: 'The Millers', foundedYear: 1889, colors: { primary: '#7a263a', secondary: '#87ceeb' }, crest: { shape: 'shield', emblem: 'tree' }, region: 'North' },
         manager: makeManager({ age: 47, nationality: 'England', licence: 'b', playingPast: 'semi-pro', coachingStyle: 'youth-developer', formation: '4-3-3', style: 'possession', pressing: 55 })
     }),
-    preset('fallen-giant', 'Fallen Giant', 'Former champions, a huge stadium, and a board that remembers better days.', {
-        slotName: 'Fallen Giant', gameMode: 'manager', difficulty: 'dynasty-architect', dnaType: 'mentality',
+    preset('fallen-giant', 'Fallen Giant', 'Former champions down in League One, with a board that remembers better days.', {
+        slotName: 'Fallen Giant', gameMode: 'manager', difficulty: 'dynasty-architect', dnaType: 'mentality', startTier: 3,
         clubName: 'Royal Kingsbridge', stadiumName: 'The Old Crown', startingBudget: 2_500_000, academyFocus: 60, attackingStyle: 55,
         managerName: 'Marco Vettori',
         identity: { shortName: 'RKB', nickname: 'The Royals', foundedYear: 1878, colors: { primary: '#003da5', secondary: '#ffffff' }, crest: { shape: 'classic', emblem: 'crown' }, region: 'South' },
         manager: makeManager({ age: 52, nationality: 'Italy', licence: 'a', playingPast: 'international', coachingStyle: 'motivator', formation: '4-4-2', style: 'counter-attack', pressing: 45 })
     }),
-    preset('moneyed-newcomers', 'Moneyed Newcomers', 'New owners, new badge, and money to make noise.', {
-        slotName: 'New Money', gameMode: 'manager', difficulty: 'academy-director', dnaType: 'athleticism',
+    preset('moneyed-newcomers', 'Moneyed Newcomers', 'New owners, new badge, and money to make noise in League One.', {
+        slotName: 'New Money', gameMode: 'manager', difficulty: 'academy-director', dnaType: 'athleticism', startTier: 3,
         clubName: 'Harbour City', stadiumName: 'Quayside Stadium', startingBudget: 2_500_000, academyFocus: 50, attackingStyle: 75,
         managerName: 'Jordan Hale',
         identity: { shortName: 'HCY', nickname: 'The Mariners', foundedYear: 2011, colors: { primary: '#111111', secondary: '#ffd100' }, crest: { shape: 'diamond', emblem: 'star' }, region: 'East' },
         manager: makeManager({ age: 38, nationality: 'United States', licence: 'a', playingPast: 'sunday', coachingStyle: 'deal-maker', formation: '4-2-3-1', style: 'gegenpressing', pressing: 75 })
     }),
     preset('street-collective', 'Street Football Collective', 'Cages, futsal courts, and kids who can do anything with a ball.', {
-        slotName: 'Street Collective', gameMode: 'dynasty', difficulty: 'academy-director', dnaType: 'creativity',
+        slotName: 'Street Collective', gameMode: 'dynasty', difficulty: 'academy-director', dnaType: 'creativity', startTier: 4,
         clubName: 'Westway Rovers', stadiumName: 'The Cage', startingBudget: 500_000, academyFocus: 90, attackingStyle: 80,
         managerName: 'Rafael Costa',
         identity: { shortName: 'WWR', nickname: 'The Ballers', foundedYear: 1996, colors: { primary: '#2e8b57', secondary: '#ffd100' }, crest: { shape: 'round', emblem: 'ball' }, region: 'West' },
@@ -278,6 +293,62 @@ export const BUILT_IN_PRESETS: SetupPreset[] = [
         managerName: 'Kwame Mensah',
         identity: { shortName: 'FEN', nickname: 'The Marshmen', foundedYear: 2026, colors: { primary: '#e35205', secondary: '#0b1f4b' }, crest: { shape: 'round', emblem: 'lion' }, region: 'East' },
         manager: makeManager({ age: 44, nationality: 'Ghana', licence: 'none', playingPast: 'semi-pro', coachingStyle: 'talent-spotter', formation: '4-3-3', style: 'counter-attack', pressing: 55 })
+    }),
+    preset('title-contenders', 'Title Contenders', 'A Premier Division giant. Anything but the title is failure.', {
+        slotName: 'Title Contenders', gameMode: 'manager', difficulty: 'dynasty-architect', dnaType: 'technique', startTier: 1,
+        clubName: 'Sovereign City', stadiumName: 'The Citadel', startingBudget: 2_500_000, academyFocus: 55, attackingStyle: 75,
+        managerName: 'Andrea Moreau',
+        identity: { shortName: 'SOV', nickname: 'The Sovereigns', foundedYear: 1880, colors: { primary: '#87ceeb', secondary: '#ffffff' }, crest: { shape: 'classic', emblem: 'crown' }, region: 'South' },
+        manager: makeManager({ age: 49, nationality: 'France', licence: 'pro', playingPast: 'international', coachingStyle: 'tactician', formation: '4-3-3', style: 'tiki-taka', pressing: 70 })
+    }),
+    preset('promoted-minnows', 'Promoted Minnows', 'Up to the Premier Division on a shoestring. Survival is the dream.', {
+        slotName: 'Promoted Minnows', gameMode: 'dynasty', difficulty: 'academy-director', dnaType: 'mentality', startTier: 1,
+        clubName: 'Bramley Athletic', stadiumName: 'Brook Road', startingBudget: 500_000, academyFocus: 75, attackingStyle: 45,
+        managerName: 'Charlie Byrne',
+        identity: { shortName: 'BRA', nickname: 'The Larks', foundedYear: 1902, colors: { primary: '#ffd100', secondary: '#0b1f4b' }, crest: { shape: 'shield', emblem: 'star' }, region: 'North' },
+        manager: makeManager({ age: 45, nationality: 'Ireland', licence: 'a', playingPast: 'semi-pro', coachingStyle: 'motivator', formation: '5-3-2', style: 'defensive-block', pressing: 35 })
+    }),
+    preset('yo-yo-club', 'Seaside Yo-Yo Club', 'Up, down, up again. This time the academy breaks the cycle.', {
+        slotName: 'Yo-Yo Club', gameMode: 'dynasty', difficulty: 'academy-director', dnaType: 'pace', startTier: 2,
+        clubName: 'Saltash Albion', stadiumName: 'The Promenade', startingBudget: 1_000_000, academyFocus: 80, attackingStyle: 70,
+        managerName: 'Morgan Okafor',
+        identity: { shortName: 'SAL', nickname: 'The Gulls', foundedYear: 1893, colors: { primary: '#1e88e5', secondary: '#ffffff' }, crest: { shape: 'round', emblem: 'stripes' }, region: 'West' },
+        manager: makeManager({ age: 42, nationality: 'Nigeria', licence: 'b', playingPast: 'professional', coachingStyle: 'youth-developer', formation: '4-2-3-1', style: 'counter-attack', pressing: 60 })
+    }),
+    preset('cathedral-city', 'Cathedral City', 'Old money, patient owners, and a beautiful way of playing.', {
+        slotName: 'Cathedral City', gameMode: 'dynasty', difficulty: 'dynasty-architect', dnaType: 'technique', startTier: 2,
+        clubName: 'Elmstead City', stadiumName: 'Minster Park', startingBudget: 2_500_000, academyFocus: 70, attackingStyle: 60,
+        managerName: 'Luca Novak',
+        identity: { shortName: 'ELM', nickname: 'The Canons', foundedYear: 1874, colors: { primary: '#6a1b9a', secondary: '#f2b544' }, crest: { shape: 'classic', emblem: 'tree' }, region: 'East' },
+        manager: makeManager({ age: 56, nationality: 'Netherlands', licence: 'pro', playingPast: 'professional', coachingStyle: 'all-rounder', formation: '4-3-3', style: 'possession', pressing: 55 })
+    }),
+    preset('works-team', 'The Works Team', 'Founded by the steelworks. Hard running, harder tackling.', {
+        slotName: 'Works Team', gameMode: 'manager', difficulty: 'academy-director', dnaType: 'athleticism', startTier: 3,
+        clubName: 'Calder Ironworks', stadiumName: 'Furnace Lane', startingBudget: 500_000, academyFocus: 60, attackingStyle: 55,
+        managerName: 'Jamie Lindqvist',
+        identity: { shortName: 'CIW', nickname: 'The Iron', foundedYear: 1886, colors: { primary: '#8a8d8f', secondary: '#c8102e' }, crest: { shape: 'shield', emblem: 'lion' }, region: 'North' },
+        manager: makeManager({ age: 51, nationality: 'Sweden', licence: 'b', playingPast: 'professional', coachingStyle: 'motivator', formation: '4-4-2', style: 'direct-play', pressing: 70 })
+    }),
+    preset('keeper-factory', 'Goalkeeper Factory', 'For forty years, every great keeper in the land started here.', {
+        slotName: 'Keeper Factory', gameMode: 'dynasty', difficulty: 'academy-director', dnaType: 'goalkeeping', startTier: 3,
+        clubName: 'Highmoor Town', stadiumName: 'Glove Lane', startingBudget: 1_000_000, academyFocus: 85, attackingStyle: 50,
+        managerName: 'Sasha de Vries',
+        identity: { shortName: 'HMT', nickname: 'The Keepers', foundedYear: 1910, colors: { primary: '#00843d', secondary: '#ffd100' }, crest: { shape: 'diamond', emblem: 'none' }, region: 'South' },
+        manager: makeManager({ age: 47, nationality: 'Denmark', licence: 'a', playingPast: 'semi-pro', coachingStyle: 'talent-spotter', formation: '4-1-2-1-2', style: 'possession', pressing: 45 })
+    }),
+    preset('university-side', 'University Side', 'Students, sports science and a manager with a laptop.', {
+        slotName: 'University Side', gameMode: 'coach', difficulty: 'academy-director', dnaType: 'creativity', startTier: 4,
+        clubName: 'Thornbury University', stadiumName: 'Campus Ground', startingBudget: 500_000, academyFocus: 65, attackingStyle: 75,
+        managerName: 'Yuki Tanaka',
+        identity: { shortName: 'TBU', nickname: 'The Scholars', foundedYear: 1968, colors: { primary: '#0b1f4b', secondary: '#87ceeb' }, crest: { shape: 'round', emblem: 'star' }, region: 'West' },
+        manager: makeManager({ age: 31, nationality: 'Japan', licence: 'a', playingPast: 'sunday', coachingStyle: 'tactician', formation: '3-5-2', style: 'gegenpressing', pressing: 85 })
+    }),
+    preset('mining-town', 'Old Mining Town', 'The pits closed long ago. Football is what the town has left.', {
+        slotName: 'Mining Town', gameMode: 'dynasty', difficulty: 'football-genius', dnaType: 'mentality', startTier: 4,
+        clubName: 'Stonebridge Colliery', stadiumName: 'Pithead Park', startingBudget: 500_000, academyFocus: 80, attackingStyle: 50,
+        managerName: 'Robin Reyes',
+        identity: { shortName: 'STC', nickname: 'The Miners', foundedYear: 1897, colors: { primary: '#111111', secondary: '#f2b544' }, crest: { shape: 'shield', emblem: 'stripes' }, region: 'North' },
+        manager: makeManager({ age: 58, nationality: 'Wales', licence: 'c', playingPast: 'professional', coachingStyle: 'youth-developer', formation: '4-4-2', style: 'defensive-block', pressing: 50 })
     })
 ];
 
@@ -297,6 +368,7 @@ export function normalizeSetupForm(raw: unknown): SetupForm {
         clubName,
         stadiumName: cleanString(src.stadiumName, base.stadiumName, 40),
         startingBudget: gameMode === 'founder' ? 0 : oneOfNumber(src.startingBudget, [500_000, 1_000_000, 2_500_000], base.startingBudget),
+        startTier: gameMode === 'founder' ? 4 : oneOfNumber(src.startTier, [1, 2, 3, 4], base.startTier),
         academyFocus: clampInt(src.academyFocus, 40, 95, base.academyFocus),
         attackingStyle: clampInt(src.attackingStyle, 30, 95, base.attackingStyle),
         managerName: cleanString(src.managerName, base.managerName, 40),

@@ -157,6 +157,9 @@ export function createPyramid(playerClubName, playerTier) {
     const aiClubs = [];
     LEAGUE_TIERS.forEach(({ tier }) => {
         let names = TIER_TEAM_NAMES[tier - 1];
+        // An AI club that happens to share the player's name gets a different suffix.
+        const taken = String(playerClubName || '').trim().toLowerCase();
+        names = names.map(name => (name.toLowerCase() === taken ? `${name.replace(/ (FC|United|Town|City|Athletic|Rovers)$/, '')} Wanderers` : name));
         if (tier === playerTier) names = names.slice(0, 17); // player takes the 18th slot
         names.forEach(name => aiClubs.push(createAiClub(name, tier)));
     });

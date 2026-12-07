@@ -186,3 +186,37 @@ describe('manager attributes', () => {
         expect(old.manager.attributes).toEqual(before);
     });
 });
+
+describe('starting league', () => {
+    it('starts the club in the chosen league with a matching profile', () => {
+        const top = Session.createNew({ clubName: 'Top FC', startTier: 1, seed: 4 });
+        const bottom = Session.createNew({ clubName: 'Bottom FC', startTier: 4, seed: 4 });
+        expect(top.world.playerTier).toBe(1);
+        expect(top.club.leagueName).toBe('Premier Division');
+        expect(bottom.world.playerTier).toBe(4);
+        expect(top.club.reputation).toBeGreaterThan(bottom.club.reputation);
+        const xi = (s: Session) => [...s.club.squad].sort((a, b) => b.skill - a.skill).slice(0, 11).reduce((n, p) => n + p.skill, 0) / 11;
+        expect(xi(top)).toBeGreaterThan(xi(bottom) + 15);
+        // The player's league has exactly 18 clubs, with the player in it.
+        expect(top.world.aiClubs.filter(c => c.tier === 1)).toHaveLength(17);
+    });
+
+    it('Founder mode always starts in League Two; bad values fall back to the Championship', () => {
+        expect(Session.createNew({ clubName: 'F', gameMode: 'founder', startTier: 1, seed: 2 }).world.playerTier).toBe(4);
+        expect(Session.createNew({ clubName: 'G', startTier: 9, seed: 2 }).world.playerTier).toBe(2);
+        expect(Session.createNew({ clubName: 'H', seed: 2 }).world.playerTier).toBe(2);
+    });
+
+    it('presets cover every league, have unique ids and never clash with an AI club name', () => {
+        expect(BUILT_IN_PRESETS.length).toBeGreaterThanOrEqual(14);
+        expect(new Set(BUILT_IN_PRESETS.map(p => p.id)).size).toBe(BUILT_IN_PRESETS.length);
+        expect(new Set(BUILT_IN_PRESETS.map(p => p.form.startTier))).toEqual(new Set([1, 2, 3, 4]));
+        const aiNames = new Set(Session.createNew({ clubName: 'Probe', seed: 1 }).world.aiClubs.map(c => c.name.toLowerCase()));
+        for (const p of BUILT_IN_PRESETS) expect(aiNames.has(p.form.clubName.toLowerCase()), p.form.clubName).toBe(false);
+    });
+
+    it('an AI club with the same name as yours is renamed', () => {
+        const s = Session.createNew({ clubName: 'Apex United', seed: 3 });
+        expect(s.world.aiClubs.filter(c => c.name === 'Apex United')).toHaveLength(0);
+    });
+});

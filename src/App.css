@@ -2581,3 +2581,18 @@ output.band-elite { color: var(--up); } output.band-good { color: #8bd17c; } out
 .map-zoom button { background: rgba(14, 16, 19, 0.85); font-size: var(--t-xs); padding: 5px 10px; }
 .world-map .country { stroke-width: calc(0.5px * var(--k, 1)); }
 .player-origin { color: var(--paper-dim); font-size: var(--t-xs); margin: 6px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.preset-filter-row { align-items: center; display: flex; flex-wrap: wrap; gap: var(--s3); justify-content: space-between; margin: var(--s4) 0 var(--s3); }
+.preset-filter-row .wizard-section-title { margin: 0; }
+.preset-filter button { font-size: var(--t-xs); padding: 5px 10px; }
+.league-grid { display: grid; gap: var(--s2); grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+.league-card {
+  background: var(--ink-750); border: 1px solid var(--rule); border-radius: var(--r-md); color: var(--paper); cursor: pointer;
+  display: grid; font: inherit; gap: 3px; padding: 12px; text-align: left;
+}
+.league-card:hover:not(:disabled) { border-color: var(--rule-strong); }
+.league-card.selected { background: var(--spot-wash); border-color: var(--spot-edge); }
+.league-card:disabled { cursor: not-allowed; opacity: 0.4; }
+.league-card strong { font-family: var(--font-display); font-size: var(--t-base); }
+.league-card span { color: var(--paper-dim); font-size: var(--t-xs); }
+.league-card small { color: var(--paper-faint); font-family: var(--font-mono); font-size: var(--t-micro); margin-top: 4px; }
+.league-tier { color: var(--spot-bright) !important; font-family: var(--font-mono); font-size: var(--t-micro) !important; }
