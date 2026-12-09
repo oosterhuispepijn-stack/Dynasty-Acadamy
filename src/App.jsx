@@ -40,7 +40,7 @@ import { MatchEngine } from './logic/match';
 import { applyInboxAction, difficultyConfig } from './logic/engine';
 import { Session, fixtureMatch } from './logic/session';
 import { LEAGUE_TIERS, ACADEMY_LEVELS, DIFFICULTIES, DNA_TYPES, DEFAULT_TACTICS, defaultYouthTactics, money } from './logic/constants';
-import { canLoanOut, loanDestination } from './logic/transfers';
+import { canLoanOut, LOAN_ROLES } from './logic/transfers';
 import { createRecruitmentTarget, applyRecruitAction, applyProtectionAction, canRecruitExternally, wonderkidSlots, wonderkidCount } from './logic/recruitment';
 import { computeWeeklyFinances, stadiumExpansionCost, stadiumExpansionSeats } from './logic/economy';
 import { scoutRevealLevel, hasStaff } from './logic/staff';
@@ -830,6 +830,13 @@ function App() {
     if (msg) setTransferMessage(msg);
   };
 
+  const counterOffer = (offerId, ask) => {
+    const session = buildSession();
+    const msg = session.counterOffer(offerId, ask);
+    commitSession(session);
+    if (msg) setTransferMessage(msg);
+  };
+
   const toggleTransferList = (playerId) => {
     setClub(prev => {
       const listed = (prev.transferList || []).includes(playerId);
@@ -856,29 +863,42 @@ function App() {
     if (msg) setTransferMessage(msg);
   };
 
-  const loanOutPlayer = (playerId) => {
+  const loanOutPlayer = (playerId, offer) => {
     const player = club.academy.find(p => p.id === playerId);
-    if (!player) return;
+    if (!player || !offer) return;
     const check = canLoanOut(player);
     if (!check.allowed) {
       setTransferMessage(check.reason);
       return;
     }
-    const destination = loanDestination(world);
     setClub(prev => ({
       ...prev,
-      academy: prev.academy.map(p => p.id === playerId ? { ...p, loanedTo: destination, hasBeenLoaned: true } : p)
+      academy: prev.academy.map(p => p.id === playerId
+        ? { ...p, loanedTo: offer.club, loanRole: offer.role, loanBoost: offer.boost, loanWageShare: offer.wageShare, hasBeenLoaned: true }
+        : p)
     }));
-    setTransferMessage(`${player.name} joins ${destination} on loan until the end of the season (+40% development).`);
+    const role = LOAN_ROLES[offer.role]?.label.toLowerCase() || 'squad player';
+    setTransferMessage(`${player.name} joins ${offer.club} on loan until the end of the season as a ${role}. They pay ${offer.wageShare}% of his wage.`);
+  };
+
+  const recallLoan = (playerId) => {
+    const player = club.academy.find(p => p.id === playerId);
+    if (!player?.loanedTo) return;
+    setClub(prev => ({
+      ...prev,
+      academy: prev.academy.map(p => p.id === playerId ? { ...p, loanedTo: null, loanRole: null, loanBoost: null, loanWageShare: null } : p)
+    }));
+    setTransferMessage(`${player.name} is recalled from ${player.loanedTo}.`);
   };
 
   // ---------- Contracts ----------
 
-  const offerContract = (playerId, wage, years, isAcademy) => {
+  const offerContract = (playerId, wage, years, isAcademy, terms) => {
     const session = buildSession();
-    const res = session.offerContract(playerId, wage, years, isAcademy);
+    const res = session.offerContract(playerId, wage, years, isAcademy, terms);
     commitSession(session);
     if (res.message) setContractMessage(res.message);
+    return res;
   };
 
   // ---------- Staff ----------
@@ -1413,6 +1433,7 @@ function App() {
             week={week}
             incomingOffers={world.incomingOffers || []}
             onRespondOffer={respondToOffer}
+            onCounterOffer={counterOffer}
             transferList={club.transferList || []}
             onToggleList={toggleTransferList}
             onSellPlayer={sellPlayer}
@@ -1421,13 +1442,15 @@ function App() {
             agentOffer={world.agentOffer}
             onAgentOfferResponse={respondToAgentOffer}
             onLoanOut={loanOutPlayer}
+            onRecallLoan={recallLoan}
+            season={season}
             onBuyBack={handleActivateBuyBack}
             onSignFreeAgent={handleSignFreeAgent}
             onPlayerClick={setSelectedPlayer}
             message={transferMessage}
           />
         )}
-        {view === 'contracts' && <Contracts club={club} world={world} onOffer={offerContract} onPlayerClick={setSelectedPlayer} message={contractMessage} />}
+        {view === 'contracts' && <Contracts club={club} world={world} season={season} week={week} onOffer={offerContract} onPlayerClick={setSelectedPlayer} message={contractMessage} />}
         {view === 'staff' && <StaffScreen club={club} season={season} staffMarket={world.staffMarket || []} onHire={hireStaff} onFire={fireStaff} onRenew={renewStaff} onCourse={sendStaffOnCourse} message={staffMessage} />}
         {view === 'coaching' && <CoachingScreen club={club} season={season} staffMarket={world.staffMarket || []} onHire={hireStaff} onFire={fireStaff} onRenew={renewStaff} onCourse={sendStaffOnCourse} message={staffMessage} />}
         {view === 'finances' && <Finances club={club} world={world} week={week} season={season} finances={world.weeklyReport?.finance || financesPreview} onAcceptSponsor={acceptSponsor} onExpandStadium={expandStadium} />}

@@ -3,11 +3,18 @@ import { getFormationSlots } from '../logic/formationLayouts';
 import { resolveLineupEntries } from '../logic/lineup';
 import { displayPositionForAge } from '../logic/player';
 
+// Light role fills that stay distinct for colour-blind players and against the
+// pitch: amber keeper, blue defenders, white midfielders, coral forwards.
+// Out of position is shown by a dashed ring and the OOP label, not a colour.
+const GK = '#f2c94c';
+const DEF = '#7fb2ff';
+const MID = '#ededed';
+const ATT = '#ff8a7a';
 const ROLE_COLOR = {
-    GK: '#f59e0b',
-    RB: '#2dd4bf', CB: '#2dd4bf', LB: '#2dd4bf', RWB: '#2dd4bf', LWB: '#2dd4bf',
-    CDM: '#06b6d4', CM: '#06b6d4', CAM: '#06b6d4', RM: '#06b6d4', LM: '#06b6d4',
-    RW: '#ef4444', LW: '#ef4444', CF: '#ef4444', ST: '#ef4444'
+    GK,
+    RB: DEF, CB: DEF, LB: DEF, RWB: DEF, LWB: DEF,
+    CDM: MID, CM: MID, CAM: MID, RM: MID, LM: MID,
+    RW: ATT, LW: ATT, CF: ATT, ST: ATT
 };
 
 const PlayerToken = ({ slot, entry, onAssignClick, onNameClick }) => {
@@ -39,10 +46,11 @@ const PlayerToken = ({ slot, entry, onAssignClick, onNameClick }) => {
                 title={`${player.name} (${displayPositionForAge(player.position, player.age)}) - ${player.skill} OVR${!naturalFit ? ' - out of position' : ''}. Click to change.`}
                 style={{
                     width: '34px', height: '34px', borderRadius: '50%', margin: '0 auto', cursor: 'pointer',
-                    background: naturalFit ? ROLE_COLOR[slot.role] : '#f97316',
+                    background: ROLE_COLOR[slot.role] || MID,
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                     color: '#0a0e17', fontWeight: 900, fontSize: '0.72rem',
-                    border: naturalFit ? '2px solid rgba(255,255,255,0.55)' : '2px solid #fff',
+                    border: naturalFit ? '2px solid rgba(10,14,23,0.45)' : '2px dashed #0a0e17',
+                    outline: naturalFit ? 'none' : '2px solid #fdba74', outlineOffset: '1px',
                     boxShadow: '0 4px 10px rgba(0,0,0,0.35)'
                 }}
             >
@@ -53,7 +61,7 @@ const PlayerToken = ({ slot, entry, onAssignClick, onNameClick }) => {
                 onClick={() => onNameClick?.(player)}
                 title="View profile"
                 style={{
-                    marginTop: '3px', fontSize: '0.62rem', fontWeight: 800, color: 'white', cursor: onNameClick ? 'pointer' : 'default',
+                    marginTop: '3px', fontSize: '0.7rem', fontWeight: 800, color: 'white', cursor: onNameClick ? 'pointer' : 'default',
                     textShadow: '0 1px 3px rgba(0,0,0,0.9)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'
                 }}
             >

@@ -45,6 +45,19 @@ export interface PlayerContract {
     wage: number;
     years: number;
     type?: ContractType | string;
+    /** A fee at which the club must let him talk to the bidding club. */
+    releaseClause?: number;
+    /** The signing-on fee, paid in equal yearly instalments. */
+    signingInstalment?: number;
+    signingInstalmentsLeft?: number;
+}
+
+/** Where renewal talks with a player stand this season. */
+export interface ContractTalks {
+    season: number;
+    failed: number;
+    resumeSeason?: number;
+    resumeWeek?: number;
 }
 
 export interface PendingContract {
@@ -97,6 +110,10 @@ export interface Player {
     hidden?: Record<string, number>;
     contract?: PlayerContract;
     pendingContract?: PendingContract | null;
+    talks?: ContractTalks | null;
+    loanRole?: string | null;
+    loanBoost?: number | null;
+    loanWageShare?: number | null;
     releaseAtSeasonEnd?: boolean;
     releaseReason?: string | null;
     approachedBy?: string | null;

@@ -27,7 +27,6 @@ import {
     CONTINENTAL_WIN_PRIZE_SHARE,
     DYNASTY_WAGE_SHARE,
     FOUNDER_WAGE_SHARE,
-    HARDCORE_WAGE_FACTOR,
     LEAGUE_DAYS,
     MAX_CONTRACT_YEARS_UNDER_18,
     STARTING_CONTRACT_YEARS
@@ -54,7 +53,7 @@ import {
     processFinanceWeek,
     recordAgentFeeState,
     recordTransferFeeState,
-    wageFactor,
+    contractWageFactor,
     wagePressureBlockReason
 } from './finance';
 import { refreshFreeAgentsState, signFreeAgentPlayer } from './freeAgents';
@@ -112,9 +111,13 @@ import {
     computeSaleValuation,
     createSellOnClause,
     evaluateBid,
+    counterIncomingBid,
     evaluateContractOffer,
     playerAcceptsMove,
-    settlingInMorale
+    settlingInMorale,
+    talksOnHold,
+    TALKS_COOLDOWN_WEEKS,
+    TALKS_ROUNDS
 } from './transfers';
 
 export const MAX_TRACKED_SCOUT_REPORTS = 16;
@@ -757,6 +760,7 @@ export class Session {
         this.club = tick.club;
         this.world = tick.world;
         this.settlePendingDepartures();
+        this.settleReleaseClauses();
 
         const yc = processYouthContractWeek(
             this.club,
@@ -1287,8 +1291,10 @@ export class Session {
             from: string;
             amount: number;
             sellOn?: number;
+            releaseClause?: boolean;
         } | undefined;
         if (!offer) return '';
+        if (!accept && offer.releaseClause) return `${offer.playerName}'s release clause has been met: you cannot refuse it.`;
 
         let message = `Offer from ${offer.from} rejected.`;
         if (accept) {
@@ -1471,8 +1477,9 @@ export class Session {
         id: number | string,
         wage: number,
         years: number,
-        isAcademy: boolean
-    ): { signed: boolean; message: string } {
+        isAcademy: boolean,
+        terms: { signingFee?: number; releaseClause?: number } = {}
+    ): { signed: boolean; message: string; verdict?: string; counterWage?: number } {
         const listKey = isAcademy ? 'academy' : 'squad';
         const player = (this.club[listKey] || []).find(p => p.id === id);
         if (!player) return { signed: false, message: '' };
@@ -1480,30 +1487,52 @@ export class Session {
         const refusal = offerRefusal(player.age, 'professional', years);
         if (refusal) return { signed: false, message: refusal };
 
+        const resumeWeek = talksOnHold(player, this.season, this.week) as number | null;
+        if (resumeWeek !== null) {
+            return { signed: false, verdict: 'on-hold', message: `${player.name}'s agent has broken off talks. Try again from week ${resumeWeek}.` };
+        }
+
         const pressureBlock = this.wagePressureBlock(player.contract?.wage ?? 0, wage);
         if (pressureBlock) return { signed: false, message: pressureBlock };
 
-        const hardcore = this.club.hardcoreRules?.reducedSponsorIncome ? HARDCORE_WAGE_FACTOR : 1;
-        const factor = Math.max(0.01, wageFactor(this.world) * hardcore);
-        const rawVerdict = evaluateContractOffer(player, this.club, wage / factor) as {
+        const signingFee = Math.max(0, Math.round(terms.signingFee ?? 0));
+        const releaseClause = Math.max(0, Math.round(terms.releaseClause ?? 0));
+        const firstInstalment = signingFee > 0 ? Math.ceil(signingFee / years) : 0;
+        const factor = contractWageFactor(this.club, this.world);
+        const rawVerdict = evaluateContractOffer(player, this.club, wage / factor, years, {
+            signingFee: signingFee / factor,
+            releaseClause
+        }) as {
             verdict: string;
             message?: string;
             demand?: number;
+            counterWage?: number;
             agentFee?: number;
         };
-        const demand = Math.round((rawVerdict.demand ?? 0) * factor);
         if (rawVerdict.verdict === 'agent-block') {
-            return { signed: false, message: rawVerdict.message || '' };
+            return { signed: false, verdict: 'agent-block', message: rawVerdict.message || '' };
         }
         if (rawVerdict.verdict === 'reject' || rawVerdict.verdict === 'counter') {
-            return {
-                signed: false,
-                message: `${player.name}: ${rawVerdict.message} (demand ~${money(demand)}/w)`
+            const counterWage = Math.max(250, Math.ceil((rawVerdict.counterWage ?? 0) * factor));
+            const prior = player.talks?.season === this.season ? player.talks.failed : 0;
+            const failed = prior + 1;
+            const brokeOff = failed >= TALKS_ROUNDS;
+            const talks = brokeOff
+                ? { season: this.season, failed: 0, resumeSeason: this.season, resumeWeek: this.week + TALKS_COOLDOWN_WEEKS }
+                : { season: this.season, failed };
+            this.club = {
+                ...this.club,
+                [listKey]: (this.club[listKey] || []).map(p => (p.id === id ? { ...p, talks } : p))
             };
+            const answer = rawVerdict.verdict === 'counter'
+                ? `${player.name}'s agent comes back at ${money(counterWage)}/w on these terms.`
+                : `${player.name}'s agent dismisses the offer. He wants about ${money(counterWage)}/w on these terms.`;
+            const tail = brokeOff ? ` Talks have broken down until week ${this.week + TALKS_COOLDOWN_WEEKS}.` : '';
+            return { signed: false, verdict: brokeOff ? 'broken-off' : rawVerdict.verdict, counterWage, message: answer + tail };
         }
         const fee = rawVerdict.agentFee ?? 0;
-        if (this.club.balance < fee) {
-            return { signed: false, message: `Deal agreed but you cannot afford the ${money(fee)} agent fee.` };
+        if (this.club.balance < fee + firstInstalment) {
+            return { signed: false, message: `Deal agreed, but you cannot afford ${money(fee + firstInstalment)} up front for the agent fee and the first signing-on instalment.` };
         }
         this.recordAgentFee(fee);
         const wasPro = player.contract?.type === 'professional';
@@ -1511,20 +1540,69 @@ export class Session {
             if (p.id !== id) return p;
             return {
                 ...p,
-                contract: { ...p.contract, wage, years, type: 'professional' },
+                talks: null,
+                contract: {
+                    ...p.contract,
+                    wage,
+                    years,
+                    type: 'professional',
+                    releaseClause: releaseClause || undefined,
+                    signingInstalment: firstInstalment || undefined,
+                    signingInstalmentsLeft: firstInstalment ? years - 1 : undefined
+                },
                 morale: Math.min(100, (p.morale ?? 75) + 8)
             };
         });
         this.club = {
             ...this.club,
-            balance: this.club.balance - fee,
+            balance: this.club.balance - fee - firstInstalment,
             [listKey]: nextList
         };
         const kindText = wasPro ? 'renewal' : 'professional contract';
-        const feeText = fee !== 0 ? ` (agent fee ${money(fee)})` : '';
+        const extras = [
+            fee ? `agent fee ${money(fee)}` : '',
+            signingFee ? `signing-on fee ${money(signingFee)} over ${years} ${years === 1 ? 'year' : 'years'}` : '',
+            releaseClause ? `release clause ${money(releaseClause)}` : ''
+        ].filter(Boolean);
         return {
             signed: true,
-            message: `${player.name} signed a ${years}-year ${kindText} at ${money(wage)}/week${feeText}.`
+            verdict: 'accept',
+            message: `${player.name} signed a ${years}-year ${kindText} at ${money(wage)}/week${extras.length ? ` (${extras.join(', ')})` : ''}.`
         };
+    }
+
+    /** Your counter-demand to a bid for one of your players. */
+    counterOffer(offerId: number | string, ask: number): string {
+        const offers = this.world.incomingOffers || [];
+        const offer = offers.find(o => o.id === offerId) as { from: string; playerName: string; amount: number; releaseClause?: boolean } | undefined;
+        if (!offer || offer.releaseClause) return '';
+        const res = counterIncomingBid(offer, ask) as { outcome: string; offer: { amount: number } | null };
+        this.world = {
+            ...this.world,
+            incomingOffers: res.offer
+                ? offers.map(o => (o.id === offerId ? res.offer : o)) as typeof offers
+                : offers.filter(o => o.id !== offerId)
+        };
+        if (res.outcome === 'agreed') return `${offer.from} agree to pay ${money(res.offer!.amount)} for ${offer.playerName}. Accept to complete the sale.`;
+        if (res.outcome === 'final') return `${offer.from} will not go that high. Their final offer is ${money(res.offer!.amount)}.`;
+        return `${offer.from} have walked away from the deal for ${offer.playerName}.`;
+    }
+
+    /** Bids that meet a release clause go through: the club cannot block them. */
+    settleReleaseClauses(): void {
+        type ClauseBid = { id: string | number; from: string; playerName: string; amount: number; releaseClause?: boolean };
+        const clauseBids = ((this.world.incomingOffers || []) as unknown as ClauseBid[]).filter(o => o.releaseClause);
+        clauseBids.forEach(bid => {
+            const message = this.respondToOffer(bid.id, true);
+            if (!message) return;
+            this.world = {
+                ...this.world,
+                inbox: [
+                    makeInboxItem(this.week, this.season, 'transfer', `Release clause paid for ${bid.playerName}`,
+                        `${bid.from} paid ${bid.playerName}'s ${money(bid.amount)} release clause. You could not refuse it. ${message}`),
+                    ...(this.world.inbox || [])
+                ].slice(0, 120)
+            };
+        });
     }
 }

@@ -19,7 +19,12 @@ export function computeWeeklyFinances(club, world, options = {}) {
     const sponsorship = Math.round((club.sponsorDeal?.weekly ?? (hardcore?.reducedSponsorIncome ? 4000 : 22000)) * incomeMultiplier);
 
     const squadWages = (club.squad || []).reduce((sum, p) => sum + (p.contract?.wage || 0), 0);
-    const academyWages = (club.academy || []).reduce((sum, p) => sum + (p.contract?.type === 'professional' ? p.contract.wage : 250), 0);
+    // A loan club pays its agreed share of a loaned player's wage.
+    const academyWages = (club.academy || []).reduce((sum, p) => {
+        const wage = p.contract?.type === 'professional' ? p.contract.wage : 250;
+        const share = p.loanedTo ? (p.loanWageShare ?? 0) / 100 : 0;
+        return sum + Math.round(wage * (1 - share));
+    }, 0);
     const staffWages = (club.staffList || []).reduce((sum, s) => sum + (s.wage || 0), 0)
         + Object.values(club.staff || {}).reduce((sum, s) => sum + (s?.wage || 0), 0);
 

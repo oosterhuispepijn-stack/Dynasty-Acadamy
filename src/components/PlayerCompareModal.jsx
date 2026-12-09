@@ -5,10 +5,12 @@ import { displayPositionForAge, isGoalkeeper, marketValue, potentialTier, visibi
 import { GROUP_LABELS, ATTRIBUTE_LABELS, PERSONALITY_LABELS, attrColor } from '../logic/playerDisplay';
 import Face from './Face';
 
-// One color per compared player, reused across the legend, radar chart, and
-// name headers so a player is visually identifiable throughout the screen.
-// Highly contrasting palette: Indigo Blue, Hot Pink, Warm Amber, Emerald Green
-export const PLAYER_COLORS = ['#3b82f6', '#ec4899', '#f59e0b', '#10b981'];
+// One color per compared player, reused across the name headers, the group
+// bars and the stat bars so a player is identifiable throughout the screen.
+// Blue, orange and aqua pass the colour-blind checks against each other on the
+// dark surface; no fourth hue does, so a fourth player gets neutral grey and
+// is told apart by order and by the name and value on every bar.
+export const PLAYER_COLORS = ['#338ced', '#e76624', '#00a888', '#bdbdbd'];
 
 const SectionLabel = ({ children }) => (
     <h3 style={{ fontSize: '0.65rem', fontWeight: 800, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '1px', margin: '18px 0 6px' }}>
@@ -22,67 +24,38 @@ const groupAverage = (player, attrNames) => {
     return scores.reduce((a, b) => a + b, 0) / scores.length;
 };
 
-// ---------- FM-style radar/spider chart of attribute-group averages ----------
+// ---------- Attribute groups: one row per group, one labelled bar per player ----------
+//
+// Replaces the old three-axis radar, whose overlapping triangles were hard to
+// read. Bars share one 0-20 scale, so lengths compare directly.
 
-const RADAR_SIZE = 230;
-const RADAR_CENTER = RADAR_SIZE / 2;
-const RADAR_RADIUS = 84;
-
-const polarPoint = (angleDeg, radius) => {
-    const angleRad = (Math.PI / 180) * (angleDeg - 90);
-    return { x: RADAR_CENTER + radius * Math.cos(angleRad), y: RADAR_CENTER + radius * Math.sin(angleRad) };
-};
-
-const RadarChart = ({ categories, series }) => {
-    const angleStep = 360 / categories.length;
-    const gridLevels = [0.25, 0.5, 0.75, 1];
-
-    return (
-        <svg width={RADAR_SIZE} height={RADAR_SIZE} style={{ overflow: 'visible', flexShrink: 0 }}>
-            {gridLevels.map(level => (
-                <polygon
-                    key={level}
-                    points={categories.map((_, i) => { const { x, y } = polarPoint(i * angleStep, RADAR_RADIUS * level); return `${x},${y}`; }).join(' ')}
-                    fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth={level === 1 ? "1.5" : "1"}
-                />
-            ))}
-            {categories.map((cat, i) => {
-                const outer = polarPoint(i * angleStep, RADAR_RADIUS);
-                const labelPos = polarPoint(i * angleStep, RADAR_RADIUS + 16);
-                return (
-                    <g key={cat}>
-                        <line x1={RADAR_CENTER} y1={RADAR_CENTER} x2={outer.x} y2={outer.y} stroke="rgba(255,255,255,0.08)" strokeWidth="1" />
-                        <text x={labelPos.x} y={labelPos.y} textAnchor="middle" dominantBaseline="middle" fontSize="9" fontWeight="700" fill="var(--text-secondary)">{cat}</text>
-                    </g>
-                );
-            })}
-            <circle cx={RADAR_CENTER} cy={RADAR_CENTER} r="2.5" fill="rgba(255,255,255,0.25)" />
-            {series.map(s => {
-                const points = s.values.map((v, i) => polarPoint(i * angleStep, RADAR_RADIUS * (v / 20)));
-                const pointsStr = points.map(pt => `${pt.x},${pt.y}`).join(' ');
-                return (
-                    <g key={s.name}>
-                        <polygon
-                            points={pointsStr}
-                            fill={s.color} fillOpacity="0.18" stroke={s.color} strokeWidth="2.5"
-                        />
-                        {points.map((pt, i) => (
-                            <circle
-                                key={i}
-                                cx={pt.x}
-                                cy={pt.y}
-                                r="3"
-                                fill={s.color}
-                                stroke="#0f172a"
-                                strokeWidth="1"
-                            />
-                        ))}
-                    </g>
-                );
-            })}
-        </svg>
-    );
-};
+const GroupBars = ({ categories, series }) => (
+    <div className="group-bars" role="table" aria-label="Attribute group averages, 1 to 20">
+        {categories.map((cat, c) => {
+            const best = Math.max(...series.map(s => s.values[c]));
+            return (
+                <div key={cat} className="group-bars-row" role="row">
+                    <span className="group-bars-label" role="rowheader">{cat}</span>
+                    <div className="group-bars-set">
+                        {series.map(s => {
+                            const v = s.values[c];
+                            return (
+                                <div key={s.name} className="group-bars-bar" role="cell" title={`${s.name}: ${cat} ${v.toFixed(1)} / 20`}>
+                                    <span className="group-bars-name">{s.name.split(' ').slice(-1)[0]}</span>
+                                    <span className="group-bars-track">
+                                        <span className="group-bars-fill" style={{ width: `${(v / 20) * 100}%`, background: s.color }} />
+                                    </span>
+                                    <span className={`group-bars-value${v === best && series.length > 1 ? ' best' : ''}`}>{v.toFixed(1)}</span>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+            );
+        })}
+        <p className="group-bars-scale">Average of each group's attributes, scale 1–20</p>
+    </div>
+);
 
 // ---------- Stat rows ----------
 
@@ -111,7 +84,7 @@ const CompareRow = ({ label, players, getScore, getDisplay, higherIsBetter = tru
                 const score = scores[i];
                 const isBest = !tie && score !== null && score !== undefined && score === best;
                 const display = getDisplay ? getDisplay(p) : score ?? '—';
-                const diff = (i > 0 && typeof score === 'number' && typeof baseScore === 'number') ? score - baseScore : 0;
+                const diff = (i > 0 && typeof score === 'number' && typeof baseScore === 'number') ? Math.round((score - baseScore) * 10) / 10 : 0;
                 return (
                     <div key={p.id} style={{
                         display: 'flex',
@@ -236,9 +209,9 @@ const PlayerCompareModal = ({ players, onClose, onRemove }) => {
                     ))}
                 </div>
 
-                {/* Attribute profile radar - the classic FM at-a-glance playstyle comparison */}
-                <div style={{ display: 'flex', justifyContent: 'center', margin: '4px 0 8px' }}>
-                    <RadarChart categories={radarCategories} series={radarSeries} />
+                {/* Attribute groups at a glance */}
+                <div style={{ margin: '4px 0 12px' }}>
+                    <GroupBars categories={radarCategories} series={radarSeries} />
                 </div>
 
                 <CompareRow label="Overall" players={players} getScore={p => visibilityForAge(p.age).showRating ? p.skill : null} getDisplay={p => visibilityForAge(p.age).showRating ? p.skill : '?'} />

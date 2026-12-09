@@ -14,6 +14,7 @@ import { makeInboxItem } from './events.js';
 import { sortTable } from './league.js';
 import { generateRandomPlayer, wageDemand } from './player.js';
 import { randInt } from './rng.js';
+import { contractAskRaw, preferredContractYears, signingFeeWeekly } from './transfers.js';
 import {
     ADMINISTRATION_DEBT_SEASONS,
     ADMINISTRATION_EXIT_SHARE,
@@ -47,6 +48,30 @@ export function marketWage(player: Player, club: Partial<Club>, world: Partial<W
     const demand = wageDemand(player, club.prestige ?? 50);
     const hardcore = club.hardcoreRules?.reducedSponsorIncome ? HARDCORE_WAGE_FACTOR : 1;
     return Math.max(250, Math.round(demand * wageFactor(world) * hardcore));
+}
+
+/**
+ * The lowest weekly wage the player signs for in a contract negotiation: the
+ * same threshold `Session.offerContract` checks, so an offer of at least this
+ * much is accepted unless an agent blocks the deal.
+ */
+export function settlingWage(
+    player: Player,
+    club: Partial<Club>,
+    world: Partial<World>,
+    terms: { years?: number; signingFee?: number; releaseClause?: number } = {}
+): number {
+    const factor = contractWageFactor(club, world);
+    const years = terms.years ?? (preferredContractYears(player) as number);
+    const raw = (contractAskRaw(player, club as Club, { years, releaseClause: terms.releaseClause }) as number)
+        - (signingFeeWeekly((terms.signingFee ?? 0) / factor, years) as number);
+    return Math.max(250, Math.ceil(raw * factor));
+}
+
+/** League and hardcore scaling between a player's raw wage demand and money. */
+export function contractWageFactor(club: Partial<Club>, world: Partial<World>): number {
+    const hardcore = club.hardcoreRules?.reducedSponsorIncome ? HARDCORE_WAGE_FACTOR : 1;
+    return Math.max(0.01, wageFactor(world) * hardcore);
 }
 
 /** The squad cost ratio limit for the club now. */

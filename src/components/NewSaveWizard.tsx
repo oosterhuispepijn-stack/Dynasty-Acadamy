@@ -449,7 +449,7 @@ function ColorField({ label, value, onPick }: { label: string; value: string; on
                     <button
                         key={hex}
                         type="button"
-                        className={`swatch${hex === value ? ' selected' : ''}`}
+                        className={`color-swatch${hex === value ? ' selected' : ''}`}
                         style={{ background: hex }}
                         aria-label={`${label} ${hex}`}
                         aria-pressed={hex === value}

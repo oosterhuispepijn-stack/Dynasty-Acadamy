@@ -411,7 +411,7 @@ export function processWeeklyTick({ club, world, week, season, playerIdCounter, 
         if (!p.injury && p.injuryRiskWeeks > 0 && chance(0.18 * medicalInjuryMultiplier(nextClub) * fitnessCoachInjuryMultiplier(coaching))) {
             return { ...p, injury: { type: 'Training strain', weeksOut: 2 }, fitness: clamp((p.fitness ?? 100) - 12, 20, 100) };
         }
-        const loanBoost = p.loanedTo ? 1.4 : 1;
+        const loanBoost = p.loanedTo ? (p.loanBoost ?? 1.4) : 1;
         const mentorMultiplier = mentorDevelopmentMultiplier(nextClub, p);
         return evolvePotential(developPlayerAttributes(p, academyGrowth + specialistGrowthBonus(coaching, p, 'academy'), {
             multiplier: loanBoost * mentorMultiplier,
@@ -779,7 +779,10 @@ export function processSeasonEnd({ club, world, season, schedule, playerIdCounte
                 cleanSheets: (p.careerStats?.cleanSheets || 0) + (p.stats?.cleanSheets || 0)
             },
             youthStats: null,
-            loanedTo: null // loans end at season end
+            loanedTo: null, // loans end at season end
+            loanRole: null,
+            loanBoost: null,
+            loanWageShare: null
         };
     };
     nextClub.squad = nextClub.squad.map(ageAndContract);
@@ -797,6 +800,20 @@ export function processSeasonEnd({ club, world, season, schedule, playerIdCounte
         summary.events.push(`${p.name} left on a free transfer (contract expired).`);
         return false;
     });
+    // Signing-on fees are paid in equal yearly instalments while he stays.
+    let instalments = 0;
+    const payInstalment = (p) => {
+        const left = p.contract?.signingInstalmentsLeft ?? 0;
+        if (left <= 0 || !p.contract?.signingInstalment) return p;
+        instalments += p.contract.signingInstalment;
+        return { ...p, contract: { ...p.contract, signingInstalmentsLeft: left - 1 } };
+    };
+    nextClub.squad = nextClub.squad.map(payInstalment);
+    nextClub.academy = nextClub.academy.map(payInstalment);
+    if (instalments > 0) {
+        nextClub.balance -= instalments;
+        summary.events.push(`Signing-on fee instalments paid: ${instalments.toLocaleString()}.`);
+    }
     // U21 academy players over age move up or leave; expiring academy contracts retain 1y at 70+ or release.
     nextClub.academy = nextClub.academy.reduce((acc, p) => {
         const decided = Boolean(p.pendingContract) || p.contract?.type === 'registration';
