@@ -62,49 +62,6 @@ export default function MapScreen(props: Props) {
 
 // ---------------------------------------------------------------- local
 
-const LABEL_FONT = 2.3; // map units, matches .town-label
-
-interface LabelSpot { x: number; y: number; anchor: 'middle' | 'start' | 'end' }
-
-/**
- * Places each town name below, above, right or left of its dot: the first
- * spot that clears every dot, count badge and label placed so far. Towns are
- * placed biggest first, so cities keep the natural spot under their dot.
- */
-export function placeTownLabels(towns: LocalMap['towns']): Map<string, LabelSpot> {
-    const radius = (t: LocalMap['towns'][number]) => (t.isHome ? 3.6 : t.population === 'city' ? 2.2 : t.population === 'town' ? 1.7 : 1.3);
-    type Box = { x0: number; y0: number; x1: number; y1: number };
-    const overlaps = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
-    const marks: Box[] = towns.map(t => {
-        const r = radius(t) + (t.talent >= 4 && !t.isHome ? 1.2 : 0.4);
-        const y = t.y - 4;
-        return { x0: t.x - r, y0: y - r - 2.2, x1: t.x + r + 2.6, y1: y + r };
-    });
-    const placed: Box[] = [];
-    const out = new Map<string, LabelSpot>();
-    const order = [...towns].sort((a, b) => Number(b.isHome) - Number(a.isHome) || radius(b) - radius(a));
-    for (const t of order) {
-        const r = radius(t);
-        const y = t.y - 4;
-        const w = t.name.length * LABEL_FONT * 0.56;
-        const h = LABEL_FONT;
-        const below = t.isHome ? 6.4 : r + 3;
-        const candidates: Array<LabelSpot & { box: Box }> = [
-            { x: t.x, y: y + below, anchor: 'middle', box: { x0: t.x - w / 2, y0: y + below - h, x1: t.x + w / 2, y1: y + below + 0.4 } },
-            { x: t.x, y: y - r - 1.6, anchor: 'middle', box: { x0: t.x - w / 2, y0: y - r - 1.6 - h, x1: t.x + w / 2, y1: y - r - 1.2 } },
-            { x: t.x + r + 1.2, y: y + h / 3, anchor: 'start', box: { x0: t.x + r + 1.2, y0: y - h / 2, x1: t.x + r + 1.2 + w, y1: y + h / 2 } },
-            { x: t.x - r - 1.2, y: y + h / 3, anchor: 'end', box: { x0: t.x - r - 1.2 - w, y0: y - h / 2, x1: t.x - r - 1.2, y1: y + h / 2 } }
-        ];
-        const own = towns.indexOf(t);
-        const clear = (c: { box: Box }) =>
-            !placed.some(p => overlaps(p, c.box)) && !marks.some((m, i) => i !== own && overlaps(m, c.box));
-        const pick = candidates.find(clear) ?? candidates[0];
-        placed.push(pick.box);
-        out.set(t.id, { x: pick.x, y: pick.y, anchor: pick.anchor });
-    }
-    return out;
-}
-
 function LocalView({ club, world, onPlayerClick, onNavigate, map }: Props & { map: LocalMap }) {
     const towns = useMemo(() => summarizeTowns(map, club.academy || [], club.squad || []), [map, club.academy, club.squad]);
     const targetsByTown = useMemo(() => {
@@ -117,7 +74,6 @@ function LocalView({ club, world, onPlayerClick, onNavigate, map }: Props & { ma
             });
         return out;
     }, [world.recruitmentTargets, map]);
-    const labelSpots = useMemo(() => placeTownLabels(map.towns), [map]);
     const [selectedId, setSelectedId] = useState<string>(map.home.id);
     const selected = towns.get(selectedId) || towns.get(map.home.id)!;
     const hotspots = [...towns.values()]
@@ -167,7 +123,7 @@ function LocalView({ club, world, onPlayerClick, onNavigate, map }: Props & { ma
                                     </>
                                 )}
                                 {isSelected && <circle cx={t.x} cy={y} r={t.isHome ? 5 : r + 1.2} className="town-ring" />}
-                                <text x={labelSpots.get(t.id)!.x} y={labelSpots.get(t.id)!.y} textAnchor={labelSpots.get(t.id)!.anchor} className="town-label">{t.name}</text>
+                                <text x={t.x} y={y + (t.isHome ? 6.4 : r + 3)} className="town-label">{t.name}</text>
                                 {count > 0 && !t.isHome && (
                                     <g className="town-count">
                                         <circle cx={t.x + r + 0.9} cy={y - r - 0.6} r={1.5} />

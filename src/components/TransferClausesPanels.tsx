@@ -35,7 +35,7 @@ export const FreeAgentsCard: React.FC<FreeAgentsCardProps> = ({
                         <tr key={String(p.id)}>
                             <td>
                                 <div className="contract-player">
-                                    <Face seed={`${p.id}-${p.name}`} age={p.age} size={34} title={p.name} />
+                                    <Face seed={`${p.id}-${p.name}`} age={p.age} size={34} title={p.name} style={undefined} className={undefined} />
                                     <div>
                                         <span role="button" className="player-link" {...activateProps(() => onPlayerClick?.(p))}>{p.name}</span>
                                         <span className="contract-sub">{p.position} · {p.age} yrs</span>
