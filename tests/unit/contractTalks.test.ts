@@ -50,13 +50,13 @@ describe('countering a bid', () => {
     it('agrees up to the buyer limit', () => {
         const res = counterIncomingBid(offer, 115000);
         expect(res.outcome).toBe('agreed');
-        expect(res.offer.amount).toBe(115000);
+        expect(res.offer?.amount).toBe(115000);
     });
     it('makes one final offer, then walks away', () => {
         const first = counterIncomingBid(offer, 150000);
         expect(first.outcome).toBe('final');
-        expect(first.offer.amount).toBe(120000);
-        expect(counterIncomingBid(first.offer, 150000).outcome).toBe('withdrawn');
+        expect(first.offer?.amount).toBe(120000);
+        expect(counterIncomingBid(first.offer!, 150000).outcome).toBe('withdrawn');
     });
 });
 

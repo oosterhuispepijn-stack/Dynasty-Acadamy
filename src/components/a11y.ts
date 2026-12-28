@@ -39,8 +39,8 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
 export function useDialog(
     onClose: (() => void) | undefined,
     open = true
-): React.RefObject<HTMLDivElement | null> {
-    const dialogRef = useRef<HTMLDivElement | null>(null);
+): React.RefObject<HTMLDivElement> {
+    const dialogRef = useRef<HTMLDivElement>(null);
     const onCloseRef = useRef(onClose);
     onCloseRef.current = onClose;
 

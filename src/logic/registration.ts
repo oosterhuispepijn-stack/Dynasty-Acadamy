@@ -14,10 +14,10 @@
 //   XI, the AI and live substitutions all respect it. Below 14 eligible seniors, academy players
 //   aged 16+ may play as emergency cover.
 
-import { TRANSFER_WINDOWS } from './constants.js';
-import { makeInboxItem } from './events.js';
-import { topUpAiSquad } from './league.js';
-import { chance } from './rng.js';
+import { TRANSFER_WINDOWS } from './constants';
+import { makeInboxItem } from './events';
+import { topUpAiSquad } from './league';
+import { chance } from './rng';
 import {
     AI_CLUB_TRAINED_SHARE,
     AI_SQUAD_SIZE_RANGE,

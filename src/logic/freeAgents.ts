@@ -2,12 +2,12 @@
 // A fresh pool appears when each transfer window opens (weeks 1 and 17), priced just below
 // the club's league level. Signing requires an open window and respects administration wage limits.
 
-import { TRANSFER_WINDOWS, isTransferWindowOpen, money } from './constants.js';
+import { TRANSFER_WINDOWS, isTransferWindowOpen, money } from './constants';
 import { marketWage } from './finance.ts';
-import { generateRandomPlayer } from './player.js';
+import { generateRandomPlayer } from './player';
 import { FREE_AGENT_AGE, FREE_AGENT_COUNT, FREE_AGENT_QUALITY_GAP, FREE_AGENT_YEARS } from './rules.ts';
 import { registerPlayerIfFree, syncClubRegistration, isExempt } from './registration.ts';
-import { settlingInMorale } from './transfers.js';
+import { settlingInMorale } from './transfers';
 import type { Club, Player, World } from '../types/game.ts';
 
 /** Refreshes the free agent pool when a transfer window opens or when missing during a window. */

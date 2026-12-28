@@ -4,12 +4,12 @@
 // difficulties are listed in `BOARD_DISMISSAL_DIFFICULTIES`); everywhere else low confidence
 // limits transfer and upgrade spending until it recovers.
 
-import { CUPS, money } from './constants.js';
-import { makeInboxItem } from './events.js';
+import { CUPS, money } from './constants';
+import { makeInboxItem } from './events';
 import { applyDeduction } from './finance.ts';
-import { sortTable, tableFromSchedule, teamsForTier } from './league.js';
-import { legacyScore } from './legacy.js';
-import { MatchEngine } from './match.js';
+import { sortTable, tableFromSchedule, teamsForTier } from './league';
+import { legacyScore } from './legacy';
+import { MatchEngine } from './match';
 import {
     BOARD_CUP_LOSS,
     BOARD_CUP_ROUND_BY_TIER,

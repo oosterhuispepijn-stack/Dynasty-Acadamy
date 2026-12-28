@@ -194,7 +194,11 @@ describe('Phase C: competition calendar, continental fixtures, and daily fitness
                                 .reduce((sum, p) => sum + (p.fitness ?? 100), 0) / 11;
                         }
                         const team = { name: s.club.name, squad: s.club.squad, tactics: s.club.tactics };
-                        const result = MatchEngine.simulate(team, opponent, {}) as { injuries: unknown[] };
+                        const result = MatchEngine.simulate(
+                            team,
+                            opponent as unknown as { name: string; squad: Player[] },
+                            {}
+                        );
                         injuries += result.injuries.length;
                         s.club = {
                             ...s.club,

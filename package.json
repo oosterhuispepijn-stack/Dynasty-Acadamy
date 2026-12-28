@@ -11,7 +11,7 @@
     "test": "vitest run tests/unit",
     "test:e2e": "playwright test",
     "sim": "node --import ./bench/ext-hook.mjs bench/sim.ts",
-    "bench": "node --import ./bench/ext-hook.mjs bench/simulate.mjs"
+    "bench": "node --import ./bench/ext-hook.mjs bench/simulate.ts"
   },
   "dependencies": {
     "d3-geo": "^3.1.1",

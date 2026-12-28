@@ -8,13 +8,13 @@
 // - Debt above 1 season's revenue puts the club in administration (-9 pts, frozen spend, wage pressure).
 // - Existing saves get one grace season; points deductions apply to the next season's table.
 
-import { difficultyIncomeMultiplier, getDifficultyConfig } from './difficulty.js';
-import { computeWeeklyFinances } from './economy.js';
-import { makeInboxItem } from './events.js';
-import { sortTable } from './league.js';
-import { generateRandomPlayer, wageDemand } from './player.js';
-import { randInt } from './rng.js';
-import { contractAskRaw, preferredContractYears, signingFeeWeekly } from './transfers.js';
+import { difficultyIncomeMultiplier, getDifficultyConfig } from './difficulty';
+import { computeWeeklyFinances } from './economy';
+import { makeInboxItem } from './events';
+import { sortTable } from './league';
+import { generateRandomPlayer, wageDemand } from './player';
+import { randInt } from './rng';
+import { contractAskRaw, preferredContractYears, signingFeeWeekly } from './transfers';
 import {
     ADMINISTRATION_DEBT_SEASONS,
     ADMINISTRATION_EXIT_SHARE,
@@ -153,7 +153,7 @@ export function fitStartingWages(club: Club, world: World, share: number): Club 
 }
 
 /** Applies any active season points deduction to a league table and re-sorts. */
-export function applyDeduction<T extends { name: string; points: number }>(
+export function applyDeduction<T extends { name: string; points: number; played: number; won: number; drawn: number; lost: number; gf: number; ga: number }>(
     table: T[],
     world: World,
     clubName: string,
@@ -166,7 +166,7 @@ export function applyDeduction<T extends { name: string; points: number }>(
     const adjusted = table.map((row) =>
         row.name === clubName ? { ...row, points: row.points - d.points } : row
     );
-    return sortTable(adjusted) as T[];
+    return sortTable(adjusted) as unknown as T[];
 }
 
 /** Initializes `world.finance` if absent; `grace = true` grants an existing save one exempt season. */

@@ -9,10 +9,10 @@
 //   carries a buy-back (2x fee for 3 seasons).
 // - Illegal approaches are fined and logged in `world.disciplinary`.
 
-import { isTransferWindowOpen, money } from './constants.js';
-import { makeInboxItem } from './events.js';
-import { marketValue } from './player.js';
-import { pick, randInt } from './rng.js';
+import { isTransferWindowOpen, money } from './constants';
+import { makeInboxItem } from './events';
+import { marketValue } from './player';
+import { pick, randInt } from './rng';
 import {
     ADDON_APPEARANCES,
     ADDON_SHARE,

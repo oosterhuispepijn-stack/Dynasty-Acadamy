@@ -8,9 +8,9 @@
 // Potential stays uncertain: every season academy players aged 15-20 may stall (80+) or break
 // through (below 75) on their dynamic potential. Existing players' potential is never rewritten.
 
-import { getAgeGroup } from './constants.js';
-import { generateAcademyIntake } from './player.js';
-import { chance, rand, randInt } from './rng.js';
+import { getAgeGroup } from './constants';
+import { generateAcademyIntake } from './player';
+import { chance, rand, randInt } from './rng';
 import {
     GOLDEN_MIN_AGE_GROUPS,
     INTAKE_CAMPUS_WEIGHT,
@@ -28,7 +28,7 @@ import {
     POTENTIAL_BREAKTHROUGH,
     POTENTIAL_STALL
 } from './rules.ts';
-import { staffSystemAbility } from './staff.js';
+import { staffSystemAbility } from './staff';
 import type { Club, Player, World } from '../types/game.ts';
 
 export type IntakeClass = 'golden' | 'strong' | 'standard';

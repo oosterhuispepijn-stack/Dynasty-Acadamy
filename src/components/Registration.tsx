@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { TRANSFER_WINDOWS } from '../logic/constants.js';
+import { TRANSFER_WINDOWS } from '../logic/constants';
 import { capacity, isClubTrained, isExempt, isHomegrown, windowKey } from '../logic/registration.ts';
 import { LIST_CLUB_TRAINED_MIN, LIST_HOMEGROWN_MIN, SQUAD_LIST_PLACES } from '../logic/rules.ts';
 import type { Club, Player, World } from '../types/game.ts';

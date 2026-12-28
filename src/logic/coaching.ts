@@ -11,16 +11,16 @@
 // facility levels, and hired staff carry contracts: they expire, can be
 // renewed, and good ambitious coaches get poached at season end.
 
-import { chance, randInt } from './rng.js';
-import { money, STAFF_ROLES } from './constants.js';
-import { positionGroup } from './player.js';
+import { chance, randInt } from './rng';
+import { money, STAFF_ROLES } from './constants';
+import { positionGroup } from './player';
 import {
     allClubStaff,
     calculateStaffRating,
     migrateStaffMember,
     ROLE_ATTRIBUTE_WEIGHTS,
     staffSystemAbility
-} from './staff.js';
+} from './staff';
 import type { Club, Player, StaffMember, World } from '../types/game';
 
 export type CoachingAreaId =

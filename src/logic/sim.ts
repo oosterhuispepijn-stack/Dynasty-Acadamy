@@ -2,13 +2,13 @@
 // ordinary manager decisions, producing telemetry for balance and regression verification.
 
 import { absDay, clashes } from './calendar.ts';
-import { isTransferWindowOpen } from './constants.js';
-import { difficultyIncomeMultiplier, getDifficultyConfig } from './difficulty.js';
-import { computeWeeklyFinances } from './economy.js';
+import { isTransferWindowOpen } from './constants';
+import { difficultyIncomeMultiplier, getDifficultyConfig } from './difficulty';
+import { computeWeeklyFinances } from './economy';
 import { marketWage } from './finance.ts';
-import { marketValue } from './player.js';
+import { marketValue } from './player';
 import { RETAIN_DEADLINE_WEEK } from './rules.ts';
-import { isPlayerFixtureTeam } from './saveCompatibility.js';
+import { isPlayerFixtureTeam } from './saveCompatibility';
 import { Session } from './session.ts';
 import type { Club, Player } from '../types/game.ts';
 

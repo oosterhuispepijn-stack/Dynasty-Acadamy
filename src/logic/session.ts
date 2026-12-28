@@ -99,7 +99,7 @@ import { matchInjuryMultiplier, scaleAiSquad, scaleAiStrength } from './difficul
 import { createWorld, difficultyConfig, processSeasonEnd, processWeeklyTick } from './engine';
 import { makeInboxItem } from './events';
 import { teamsForTier } from './league';
-import { MatchEngine } from './match';
+import { MatchEngine, type MatchResult, type MatchTeamInput } from './match';
 import { applyCupResult, applyLeagueResult, applyResultToSquad } from './matchFlow';
 import { evaluateFounderObjective } from './objectives';
 import { generateRandomPlayer, generateStartingAcademy, marketValue } from './player';
@@ -1033,7 +1033,7 @@ export class Session {
         const fixture = prep.fixture!;
         const index = fixture.index ?? 0;
         const home = Boolean(prep.isPlayerHome);
-        const squadUpdate = applyResultToSquad(this.club.squad, result, home) as Player[];
+        const squadUpdate = applyResultToSquad(this.club.squad, result as unknown as MatchResult, home) as Player[];
         this.club = { ...this.club, squad: squadUpdate };
 
         const hg = Number(result.homeGoals ?? 0);
@@ -1163,7 +1163,7 @@ export class Session {
                 world: this.world,
                 week: this.week,
                 season: this.season,
-                result,
+                result: result as unknown as MatchResult,
                 prep
             }) as {
                 ok: boolean;
@@ -1207,7 +1207,7 @@ export class Session {
                 world: this.world,
                 schedule: this.schedule,
                 week: matchWeek,
-                result,
+                result: result as unknown as MatchResult,
                 prep
             }) as { club: Club; world: World; schedule: ScheduleWeek[]; playerMatch: ScheduleMatch };
             this.club = res.club;
@@ -1242,9 +1242,13 @@ export class Session {
         if (!prep.ok) return { ok: false, message: prep.message };
         const options = {
             ...(prep.options || {}),
-            aiSides: [prep.isPlayerHome ? 'away' : 'home']
+            aiSides: [prep.isPlayerHome ? 'away' : 'home'] as Array<'home' | 'away'>
         };
-        const result = MatchEngine.simulate(prep.homeTeam, prep.awayTeam, options) as Record<string, unknown>;
+        const result = MatchEngine.simulate(
+            prep.homeTeam as unknown as MatchTeamInput,
+            prep.awayTeam as unknown as MatchTeamInput,
+            options
+        ) as unknown as Record<string, unknown>;
         return this.completeMatch(result, prep);
     }
 
@@ -1312,7 +1316,7 @@ export class Session {
                 const clause = createSellOnClause({
                     player,
                     buyer: offer.from,
-                    sellOnPct: offer.sellOn,
+                    sellOnPct: offer.sellOn ?? 0,
                     fee: offer.amount,
                     season: this.season
                 });
@@ -1576,7 +1580,7 @@ export class Session {
         const offers = this.world.incomingOffers || [];
         const offer = offers.find(o => o.id === offerId) as { from: string; playerName: string; amount: number; releaseClause?: boolean } | undefined;
         if (!offer || offer.releaseClause) return '';
-        const res = counterIncomingBid(offer, ask) as { outcome: string; offer: { amount: number } | null };
+        const res = counterIncomingBid(offer, ask);
         this.world = {
             ...this.world,
             incomingOffers: res.offer

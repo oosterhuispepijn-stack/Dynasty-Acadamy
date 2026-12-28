@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { money } from '../logic/constants.js';
-import { getRatingBadgeClass } from '../logic/playerDisplay.js';
+import { money } from '../logic/constants';
+import { getRatingBadgeClass } from '../logic/playerDisplay';
 import Face from './Face';
 import { activateProps } from './a11y';
 import type { Player, World } from '../types/game.ts';

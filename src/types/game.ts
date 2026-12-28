@@ -41,10 +41,29 @@ export interface PlayerPersonality {
     [key: string]: number | undefined;
 }
 
+export interface PlayerHidden {
+    workRate?: number;
+    bigMatchMentality?: number;
+    injurySusceptibility?: number;
+    teamChemistry?: number;
+    controversy?: number;
+    [key: string]: number | undefined;
+}
+
+export interface PlayerDevelopment {
+    lastMatchRating?: number | null;
+    tacticalGrade?: string | null;
+    mentalGrade?: string | null;
+    trend?: number[];
+    focus?: string | null;
+    [key: string]: unknown;
+}
+
 export interface PlayerContract {
     wage: number;
     years: number;
     type?: ContractType | string;
+    goal?: string;
     /** A fee at which the club must let him talk to the bidding club. */
     releaseClause?: number;
     /** The signing-on fee, paid in equal yearly instalments. */
@@ -95,6 +114,7 @@ export interface PlayerAgent {
     name: string;
     aggression: number;
     fee: number;
+    relationship?: number;
 }
 
 export interface Player {
@@ -107,7 +127,7 @@ export interface Player {
     dynamicPotential?: number;
     attributes?: PlayerAttributes;
     personality?: PlayerPersonality;
-    hidden?: Record<string, number>;
+    hidden?: PlayerHidden;
     contract?: PlayerContract;
     pendingContract?: PendingContract | null;
     talks?: ContractTalks | null;
@@ -153,11 +173,15 @@ export interface Player {
     familyTrust?: number;
     academics?: number;
     loanedTo?: string | null;
+    hasBeenLoaned?: boolean;
+    bTeam?: boolean;
+    story?: string;
+    storyLog?: Array<string | Record<string, unknown>>;
     mentorId?: number | string | null;
     agent?: PlayerAgent | null;
     careerGoal?: string;
     decisionProfile?: string;
-    archetype?: string;
+    archetype?: string | null;
     intakeClass?: string;
     potentialDrawn?: boolean;
     scoutedLevel?: number;
@@ -167,6 +191,7 @@ export interface Player {
     promises?: Array<Record<string, unknown>>;
     protection?: Record<string, boolean>;
     isExternalRecruit?: boolean;
+    trainingFocus?: string | null;
     preferredFoot?: string;
     nationality?: string;
     traits?: string[];
@@ -176,14 +201,31 @@ export interface Player {
     transferListed?: boolean;
 }
 
+export interface StaffTrait {
+    id: string;
+    name: string;
+    category: string;
+    effect: string;
+    modifier: number;
+    tag: string;
+}
+
 export interface StaffMember {
     id?: number | string;
     name: string;
     role?: string;
+    roleName?: string;
     skill: number;
+    rating?: number;
     wage: number;
+    age?: number;
+    reputation?: number;
+    ambition?: number;
     traits?: string[];
-    personality?: Record<string, number>;
+    positiveTraits?: StaffTrait[];
+    negativeTraits?: StaffTrait[];
+    attributes?: Record<string, number>;
+    personality?: Record<string, unknown>;
     [key: string]: unknown;
 }
 
@@ -521,7 +563,14 @@ export interface World {
     pointsDeduction?: { season: number; points: number } | null;
     prospectsMigrated?: boolean;
     registrationMigrated?: boolean;
-    sponsorOffers?: Array<Record<string, unknown>>;
+    sponsorOffers?: Array<{
+        id: string | number;
+        name: string;
+        weekly: number;
+        seasons: number;
+        description?: string;
+        [key: string]: unknown;
+    }> | null;
     loans?: Array<Record<string, unknown>>;
     academyUpgrade?: { targetLevel: number; weeksLeft: number } | null;
     facilityUpgrade?: { facilityKey: string; targetLevel: number; weeksLeft: number } | null;

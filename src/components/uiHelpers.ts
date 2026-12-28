@@ -1,5 +1,5 @@
-import { toGrade } from '../logic/constants.js';
-import { displayPositionForAge, isGoalkeeper } from '../logic/player.js';
+import { toGrade } from '../logic/constants';
+import { displayPositionForAge, isGoalkeeper } from '../logic/player';
 import type { Player } from '../types/game.ts';
 
 /** Age-appropriate display position for any player/prospect. */

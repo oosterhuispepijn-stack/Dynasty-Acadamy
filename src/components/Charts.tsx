@@ -1,7 +1,7 @@
 import React from 'react';
-import { money, toGrade } from '../logic/constants.js';
-import { visibilityForAge } from '../logic/player.js';
-import { splitAcademyByAgeGroup } from '../logic/youth.js';
+import { money, toGrade } from '../logic/constants';
+import { visibilityForAge } from '../logic/player';
+import { splitAcademyByAgeGroup } from '../logic/youth';
 import type { Player, ScheduleWeek } from '../types/game.ts';
 import { formatPotentialRange, gradeCenter } from './uiHelpers.ts';
 
