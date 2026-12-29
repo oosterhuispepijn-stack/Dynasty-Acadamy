@@ -41,6 +41,15 @@ export interface MatchEvent {
     text: string;
 }
 
+const SCORER_WEIGHTS: Readonly<Record<string, number>> = {
+    ST: 11, CF: 9, RW: 8, LW: 8, CAM: 6, CM: 4, RM: 4, LM: 4,
+    CDM: 2, RB: 2, LB: 2, RWB: 2, LWB: 2, CB: 1, GK: 0
+};
+const ASSISTER_WEIGHTS: Readonly<Record<string, number>> = {
+    CAM: 8, CM: 7, RW: 7, LW: 7, RM: 7, LM: 7, CF: 6, ST: 4,
+    RWB: 5, LWB: 5, RB: 4, LB: 4, CDM: 4, CB: 1, GK: 0
+};
+
 export interface ElevenSlot {
     player: Player;
     naturalFit: boolean;
@@ -48,6 +57,10 @@ export interface ElevenSlot {
     pitch?: FormationSlot | null;
     matchFitness?: number;
     hobbled?: boolean;
+    /** Cached per-slot power excluding live fitness factor (invalidated on sub/hobble/formation). */
+    _basePower?: number;
+    /** Cached per-slot stamina drain multiplier (invalidated on sub/hobble). */
+    _staminaDrain?: number;
 }
 
 export interface TacticalModifiersResult {
@@ -99,6 +112,10 @@ export interface LiveSideState {
     xg: number;
     mods?: TacticalModifiersResult;
     strength?: number;
+    /** Cached per-minute fitness drain intensity (invalidated in refreshLiveStrengths). */
+    _intensity?: number;
+    /** Cached strength multiplier from tactical control and talkModifier. */
+    _strMult?: number;
 }
 
 export interface LiveMatchState {
@@ -240,23 +257,43 @@ export const MatchEngine = {
             return null;
         });
 
-        eleven.forEach((entry, index) => {
-            if (entry) return;
-            const slot = slots[index];
-            const best = pool
-                .filter(p => !used.has(p.id))
-                .map(player => ({ player, score: positionFitScore(player.position, slot.role) }))
-                .sort((a, b) => b.score - a.score || b.player.skill - a.player.skill)[0];
-            if (best) {
-                used.add(best.player.id);
-                eleven[index] = { player: best.player, naturalFit: best.player.position === slot.role };
+        for (let index = 0; index < eleven.length; index++) {
+            if (eleven[index]) continue;
+            const role = slots[index].role;
+            let bestPlayer: Player | null = null;
+            let bestScore = -1;
+            let bestSkill = -Infinity;
+            for (let pi = 0; pi < pool.length; pi++) {
+                const player = pool[pi];
+                if (used.has(player.id)) continue;
+                const score = positionFitScore(player.position, role);
+                if (score > bestScore || (score === bestScore && player.skill > bestSkill)) {
+                    bestScore = score;
+                    bestSkill = player.skill;
+                    bestPlayer = player;
+                }
             }
-        });
+            if (bestPlayer) {
+                used.add(bestPlayer.id);
+                eleven[index] = { player: bestPlayer, naturalFit: bestPlayer.position === role };
+            }
+        }
 
-        const filled: ElevenSlot[] = eleven.filter((e): e is ElevenSlot => e !== null);
-        const remaining = pool.filter(p => !used.has(p.id)).sort((a, b) => b.skill - a.skill);
-        while (filled.length < 11 && remaining.length > 0) {
-            filled.push({ player: remaining.shift()!, naturalFit: false });
+        const filled: ElevenSlot[] = [];
+        for (let i = 0; i < eleven.length; i++) {
+            const entry = eleven[i];
+            if (entry) filled.push(entry);
+        }
+        if (filled.length < 11) {
+            const remaining: Player[] = [];
+            for (let pi = 0; pi < pool.length; pi++) {
+                const player = pool[pi];
+                if (!used.has(player.id)) remaining.push(player);
+            }
+            remaining.sort((a, b) => b.skill - a.skill);
+            for (let i = 0; i < remaining.length && filled.length < 11; i++) {
+                filled.push({ player: remaining[i], naturalFit: false });
+            }
         }
         return filled;
     },
@@ -266,17 +303,21 @@ export const MatchEngine = {
     // match fitness (`slot.matchFitness`) when present, and applies a heavy
     // penalty to a player forced to play on injured (`slot.hobbled`).
     calculateStrength(elevenSlots: ElevenSlot[]): number {
-        if (elevenSlots.length === 0) return 10;
-        const total = elevenSlots.reduce((sum, slot) => {
-            const versatility = slot.player.personality?.versatility ?? 10;
+        const len = elevenSlots.length;
+        if (len === 0) return 10;
+        let total = 0;
+        for (let i = 0; i < len; i++) {
+            const slot = elevenSlots[i];
+            const p = slot.player;
+            const versatility = p.personality?.versatility ?? 10;
             const fitPenalty = slot.naturalFit ? 1 : Math.min(0.97, 0.88 + Math.max(0, versatility - 10) * 0.008);
-            const formFactor = 0.92 + ((slot.player.form ?? 50) / 100) * 0.16;
-            const fitnessValue = slot.matchFitness ?? slot.player.fitness ?? 100;
+            const formFactor = 0.92 + ((p.form ?? 50) / 100) * 0.16;
+            const fitnessValue = slot.matchFitness ?? p.fitness ?? 100;
             const fitnessFactor = 0.85 + (fitnessValue / 100) * 0.15;
             const hobbleFactor = slot.hobbled ? HOBBLED_STRENGTH_FACTOR : 1;
-            return sum + slot.player.skill * fitPenalty * formFactor * fitnessFactor * hobbleFactor;
-        }, 0);
-        return total / Math.max(11, elevenSlots.length);
+            total += p.skill * fitPenalty * formFactor * fitnessFactor * hobbleFactor;
+        }
+        return total / (len > 11 ? len : 11);
     },
 
     /** @param manager the side's manager profile (managerMatchProfile) */
@@ -329,43 +370,63 @@ export const MatchEngine = {
     },
 
     pickScorer(elevenSlots: ElevenSlot[]): Player | null {
-        const weights: Record<string, number> = {
-            ST: 11, CF: 9, RW: 8, LW: 8, CAM: 6, CM: 4, RM: 4, LM: 4,
-            CDM: 2, RB: 2, LB: 2, RWB: 2, LWB: 2, CB: 1, GK: 0
-        };
-        // Position sets the base likelihood; the player's own finishing ability
-        // (shooting attribute, falling back to overall) then separates a clinical
-        // striker from a limited one in the same slot.
-        const weighted: Player[] = [];
-        elevenSlots.forEach(slot => {
-            const p = slot.player;
-            const base = weights[p.position] ?? 1;
-            if (base === 0) return;
-            const ability = (p.attributes?.shooting ?? p.skill ?? 50) / 50; // ~0.5..2
-            const weight = Math.max(1, Math.round(base * ability));
-            for (let i = 0; i < weight; i++) weighted.push(p);
-        });
-        return weighted.length ? pick(weighted) : null;
+        let total = 0;
+        const n = elevenSlots.length;
+        for (let i = 0; i < n; i++) {
+            const p = elevenSlots[i].player;
+            const base = SCORER_WEIGHTS[p.position] ?? 1;
+            if (base === 0) continue;
+            const ability = (p.attributes?.shooting ?? p.skill ?? 50) / 50;
+            const w = Math.round(base * ability);
+            total += w > 1 ? w : 1;
+        }
+        if (total === 0) return null;
+        let roll = Math.floor(rand() * total);
+        for (let i = 0; i < n; i++) {
+            const p = elevenSlots[i].player;
+            const base = SCORER_WEIGHTS[p.position] ?? 1;
+            if (base === 0) continue;
+            const ability = (p.attributes?.shooting ?? p.skill ?? 50) / 50;
+            const w = Math.round(base * ability);
+            roll -= w > 1 ? w : 1;
+            if (roll < 0) return p;
+        }
+        return elevenSlots[n - 1].player;
     },
 
     pickAssister(elevenSlots: ElevenSlot[], scorerId: number | string): Player | null {
-        const candidates = elevenSlots.filter(s => s.player.id !== scorerId);
-        if (candidates.length === 0 || chance(0.2)) return null; // some goals are unassisted
-        const weights: Record<string, number> = {
-            CAM: 8, CM: 7, RW: 7, LW: 7, RM: 7, LM: 7, CF: 6, ST: 4,
-            RWB: 5, LWB: 5, RB: 4, LB: 4, CDM: 4, CB: 1, GK: 0
-        };
-        // Creators are separated by passing/crossing ability the same way.
-        const weighted: Player[] = [];
-        candidates.forEach(slot => {
-            const p = slot.player;
-            const base = weights[p.position] ?? 1;
-            if (base === 0) return;
-            const ability = ((p.attributes?.passing ?? p.skill ?? 50) + (p.attributes?.crossing ?? p.skill ?? 50)) / 100; // ~0.5..2
-            const weight = Math.max(1, Math.round(base * ability));
-            for (let i = 0; i < weight; i++) weighted.push(p);
-        });
-        return weighted.length ? pick(weighted) : null;
+        const n = elevenSlots.length;
+        let hasCandidate = false;
+        for (let i = 0; i < n; i++) {
+            if (elevenSlots[i].player.id !== scorerId) {
+                hasCandidate = true;
+                break;
+            }
+        }
+        if (!hasCandidate || chance(0.2)) return null; // some goals are unassisted
+        let total = 0;
+        for (let i = 0; i < n; i++) {
+            const p = elevenSlots[i].player;
+            if (p.id === scorerId) continue;
+            const base = ASSISTER_WEIGHTS[p.position] ?? 1;
+            if (base === 0) continue;
+            const ability = ((p.attributes?.passing ?? p.skill ?? 50) + (p.attributes?.crossing ?? p.skill ?? 50)) / 100;
+            const w = Math.round(base * ability);
+            total += w > 1 ? w : 1;
+        }
+        if (total === 0) return null;
+        let roll = Math.floor(rand() * total);
+        for (let i = 0; i < n; i++) {
+            const p = elevenSlots[i].player;
+            if (p.id === scorerId) continue;
+            const base = ASSISTER_WEIGHTS[p.position] ?? 1;
+            if (base === 0) continue;
+            const ability = ((p.attributes?.passing ?? p.skill ?? 50) + (p.attributes?.crossing ?? p.skill ?? 50)) / 100;
+            const w = Math.round(base * ability);
+            roll -= w > 1 ? w : 1;
+            if (roll < 0) return p;
+        }
+        return null;
     },
 
     // ---------- Live match engine ----------
@@ -383,13 +444,31 @@ export const MatchEngine = {
         const buildSide = (team: MatchTeamInput, tactics: Partial<TacticsConfig>): LiveSideState => {
             const formation = tactics.formation || DEFAULT_TACTICS.formation;
             const layout = getFormationSlots(formation);
-            const eleven: ElevenSlot[] = this.getBestEleven(team.squad, formation, tactics.lineup)
-                .map((slot, i) => ({ ...slot, enteredMinute: 0, pitch: layout[i] || null, matchFitness: slot.player.fitness ?? 100, hobbled: false }));
-            const onPitch = new Set(eleven.map(s => s.player.id));
-            const bench = (team.squad || [])
-                .filter(p => !onPitch.has(p.id) && !(p.injury && p.injury.weeksOut > 0) && !((p.suspension ?? 0) > 0) && !p.loanedTo)
-                .sort((a, b) => b.skill - a.skill)
-                .slice(0, 9);
+            const rawEleven = this.getBestEleven(team.squad, formation, tactics.lineup);
+            const eleven = new Array<ElevenSlot>(rawEleven.length);
+            const onPitch = new Set<number | string>();
+            for (let i = 0; i < rawEleven.length; i++) {
+                const slot = rawEleven[i];
+                onPitch.add(slot.player.id);
+                eleven[i] = {
+                    player: slot.player,
+                    naturalFit: slot.naturalFit,
+                    enteredMinute: 0,
+                    pitch: layout[i] || null,
+                    matchFitness: slot.player.fitness ?? 100,
+                    hobbled: false
+                };
+            }
+            const squad = team.squad || [];
+            const bench: Player[] = [];
+            for (let i = 0; i < squad.length; i++) {
+                const p = squad[i];
+                if (!onPitch.has(p.id) && !(p.injury && p.injury.weeksOut > 0) && !((p.suspension ?? 0) > 0) && !p.loanedTo) {
+                    bench.push(p);
+                }
+            }
+            if (bench.length > 1) bench.sort((a, b) => b.skill - a.skill);
+            if (bench.length > 9) bench.length = 9;
             const merged: TacticsConfig = { ...DEFAULT_TACTICS, ...tactics };
             return {
                 name: team.name,
@@ -444,26 +523,130 @@ export const MatchEngine = {
         const effective = (t: TacticsConfig): TacticsConfig => (state.minute > 0 ? { ...t, teamTalk: 'calm' } : t);
         state.home.mods = this.tacticalModifiers(effective(state.home.tactics), state.away.tactics, state.home.dna, state.home.academyLevel, state.home.manager);
         state.away.mods = this.tacticalModifiers(effective(state.away.tactics), state.home.tactics, state.away.dna, state.away.academyLevel, state.away.manager);
-        state.home.strength = this.calculateStrength(state.home.eleven) * (1 + state.home.mods.control * 0.3) * (1 + (state.home.talkModifier || 0)) + 2; // home advantage
-        state.away.strength = this.calculateStrength(state.away.eleven) * (1 + state.away.mods.control * 0.3) * (1 + (state.away.talkModifier || 0));
+        const cacheSide = (side: LiveSideState) => {
+            const t = side.tactics;
+            const style = PLAYING_STYLES[t.style];
+            const tempoFactor = 1 + ((t.tempo ?? 50) - 50) / 100 * 0.6;
+            const pressFactor = 1 + ((t.pressingHeight ?? 50) - 50) / 100 * 0.6;
+            const styleFactor = style?.fatigue ?? 1;
+            side._intensity = BASE_FITNESS_DRAIN * (tempoFactor > 0.3 ? tempoFactor : 0.3) * (pressFactor > 0.3 ? pressFactor : 0.3) * styleFactor;
+            side._strMult = (1 + side.mods!.control * 0.3) * (1 + (side.talkModifier || 0));
+            const eleven = side.eleven;
+            for (let i = 0; i < eleven.length; i++) {
+                const slot = eleven[i];
+                const p = slot.player;
+                const versatility = p.personality?.versatility ?? 10;
+                const fitPenalty = slot.naturalFit ? 1 : Math.min(0.97, 0.88 + Math.max(0, versatility - 10) * 0.008);
+                const formFactor = 0.92 + ((p.form ?? 50) / 100) * 0.16;
+                const hobbleFactor = slot.hobbled ? HOBBLED_STRENGTH_FACTOR : 1;
+                slot._basePower = p.skill * fitPenalty * formFactor * hobbleFactor;
+                const stamina = p.attributes?.stamina ?? 50;
+                const staminaFactor = 1 - ((stamina - 50) / 50) * 0.4;
+                slot._staminaDrain = (staminaFactor > 0.4 ? staminaFactor : 0.4) * (slot.hobbled ? 1.8 : 1);
+            }
+        };
+        cacheSide(state.home);
+        cacheSide(state.away);
+        state.home.strength = this.calculateStrength(state.home.eleven) * state.home._strMult! + 2; // home advantage
+        state.away.strength = this.calculateStrength(state.away.eleven) * state.away._strMult!;
+    },
+
+    _refreshStrengthsFromCache(state: LiveMatchState): void {
+        const homeEleven = state.home.eleven;
+        const homeLen = homeEleven.length;
+        const homeMult = state.home._strMult ?? ((1 + state.home.mods!.control * 0.3) * (1 + (state.home.talkModifier || 0)));
+        if (homeLen === 0) {
+            state.home.strength = 10 * homeMult + 2;
+        } else {
+            let total = 0;
+            for (let i = 0; i < homeLen; i++) {
+                const slot = homeEleven[i];
+                const f = slot.matchFitness ?? slot.player.fitness ?? 100;
+                total += slot._basePower! * (0.85 + f * 0.0015);
+            }
+            state.home.strength = (total / (homeLen > 11 ? homeLen : 11)) * homeMult + 2;
+        }
+        const awayEleven = state.away.eleven;
+        const awayLen = awayEleven.length;
+        const awayMult = state.away._strMult ?? ((1 + state.away.mods!.control * 0.3) * (1 + (state.away.talkModifier || 0)));
+        if (awayLen === 0) {
+            state.away.strength = 10 * awayMult;
+        } else {
+            let total = 0;
+            for (let i = 0; i < awayLen; i++) {
+                const slot = awayEleven[i];
+                const f = slot.matchFitness ?? slot.player.fitness ?? 100;
+                total += slot._basePower! * (0.85 + f * 0.0015);
+            }
+            state.away.strength = (total / (awayLen > 11 ? awayLen : 11)) * awayMult;
+        }
     },
 
     stepLive(state: LiveMatchState, minutes = 1): LiveMatchState {
+        const aiSides = state.aiSides;
+        const hasAi = aiSides.length > 0;
+        const home = state.home;
+        const away = state.away;
         for (let i = 0; i < minutes && !state.finished; i++) {
             state.minute++;
-            state.aiSides.forEach(sideKey => this.aiManage(state, sideKey));
+            if (hasAi) {
+                for (let ai = 0; ai < aiSides.length; ai++) this.aiManage(state, aiSides[ai]);
+            }
             this.simulateLiveMinute(state);
-            this.drainFitness(state);
-            // Fatigue accrued this minute must feed back into team strength, or
-            // tired legs would only ever matter on the minutes a sub/card/tactic
-            // change happened to trigger a recompute. The recompute is
-            // deterministic (mid-match team talk is forced calm) and cheap.
-            this.refreshLiveStrengths(state);
+            if (state.minute === 1 || home._intensity === undefined || away._intensity === undefined) {
+                this.drainFitness(state);
+                this.refreshLiveStrengths(state);
+            } else {
+                // Fused drainFitness + strength recompute in one pass per side.
+                const hEleven = home.eleven;
+                const hLen = hEleven.length;
+                const hInt = home._intensity;
+                if (hLen === 0) {
+                    home.strength = 10 * home._strMult! + 2;
+                } else {
+                    let total = 0;
+                    for (let j = 0; j < hLen; j++) {
+                        const slot = hEleven[j];
+                        const next = (slot.matchFitness ?? 100) - hInt * slot._staminaDrain!;
+                        const f = next > 0 ? next : 0;
+                        slot.matchFitness = f;
+                        total += slot._basePower! * (0.85 + f * 0.0015);
+                    }
+                    home.strength = (total / (hLen > 11 ? hLen : 11)) * home._strMult! + 2;
+                }
+                const aEleven = away.eleven;
+                const aLen = aEleven.length;
+                const aInt = away._intensity;
+                if (aLen === 0) {
+                    away.strength = 10 * away._strMult!;
+                } else {
+                    let total = 0;
+                    for (let j = 0; j < aLen; j++) {
+                        const slot = aEleven[j];
+                        const next = (slot.matchFitness ?? 100) - aInt * slot._staminaDrain!;
+                        const f = next > 0 ? next : 0;
+                        slot.matchFitness = f;
+                        total += slot._basePower! * (0.85 + f * 0.0015);
+                    }
+                    away.strength = (total / (aLen > 11 ? aLen : 11)) * away._strMult!;
+                }
+            }
             if (state.minute % 15 === 0) {
                 state.momentum.push(Math.max(-1, Math.min(1, state.segmentSwing)));
                 state.segmentSwing = 0;
             }
             if (state.minute >= 90) state.finished = true;
+        }
+        // Sync fitnessById for on-pitch players once per stepLive call
+        // (subbed/sent-off players are already synced via recordMinutes).
+        const fitnessById = state.fitnessById;
+        for (let j = 0; j < home.eleven.length; j++) {
+            const slot = home.eleven[j];
+            if (slot.matchFitness !== undefined) fitnessById[slot.player.id] = slot.matchFitness;
+        }
+        for (let j = 0; j < away.eleven.length; j++) {
+            const slot = away.eleven[j];
+            if (slot.matchFitness !== undefined) fitnessById[slot.player.id] = slot.matchFitness;
         }
         return state;
     },
@@ -473,23 +656,29 @@ export const MatchEngine = {
     // (e.g. gegenpressing), whether the player is hobbled by injury, and his own
     // stamina. Higher stamina players tire more slowly. Deterministic (no RNG).
     drainFitness(state: LiveMatchState): void {
-        (['home', 'away'] as const).forEach(sideKey => {
-            const side = state[sideKey];
+        const fitnessById = state.fitnessById;
+        for (let si = 0; si < 2; si++) {
+            const side = si === 0 ? state.home : state.away;
             const t = side.tactics;
             const style = PLAYING_STYLES[t.style];
             const tempoFactor = 1 + ((t.tempo ?? 50) - 50) / 100 * 0.6;
             const pressFactor = 1 + ((t.pressingHeight ?? 50) - 50) / 100 * 0.6;
             const styleFactor = style?.fatigue ?? 1;
-            const intensity = BASE_FITNESS_DRAIN * Math.max(0.3, tempoFactor) * Math.max(0.3, pressFactor) * styleFactor;
-            side.eleven.forEach(slot => {
-                const stamina = slot.player.attributes?.stamina ?? 50;
-                const staminaFactor = 1 - ((stamina - 50) / 50) * 0.4; // ~0.6 (fit) .. ~1.4 (unfit)
-                const hobbledFactor = slot.hobbled ? 1.8 : 1;
-                const loss = intensity * Math.max(0.4, staminaFactor) * hobbledFactor;
-                slot.matchFitness = Math.max(0, (slot.matchFitness ?? 100) - loss);
-                state.fitnessById[slot.player.id] = slot.matchFitness;
-            });
-        });
+            const intensity = BASE_FITNESS_DRAIN * (tempoFactor > 0.3 ? tempoFactor : 0.3) * (pressFactor > 0.3 ? pressFactor : 0.3) * styleFactor;
+            const eleven = side.eleven;
+            for (let i = 0; i < eleven.length; i++) {
+                const slot = eleven[i];
+                let drain = slot._staminaDrain;
+                if (drain === undefined) {
+                    const stamina = slot.player.attributes?.stamina ?? 50;
+                    const staminaFactor = 1 - ((stamina - 50) / 50) * 0.4;
+                    drain = (staminaFactor > 0.4 ? staminaFactor : 0.4) * (slot.hobbled ? 1.8 : 1);
+                }
+                const next = (slot.matchFitness ?? 100) - intensity * drain;
+                slot.matchFitness = next > 0 ? next : 0;
+                fitnessById[slot.player.id] = slot.matchFitness;
+            }
+        }
     },
 
     simulateLiveMinute(state: LiveMatchState): void {
@@ -508,10 +697,9 @@ export const MatchEngine = {
         const atkStrength = atk.strength ?? 10;
 
         // Ball drifts into the attacking half (home attacks right, x > 50).
-        state.ball = {
-            x: isHomeAttack ? randInt(52, 90) : randInt(10, 48),
-            y: randInt(12, 88)
-        };
+        const ball = state.ball;
+        ball.x = isHomeAttack ? randInt(52, 90) : randInt(10, 48);
+        ball.y = randInt(12, 88);
 
         // Chance creation
         if (chance(0.055 * (1 + atkMods.attack) * (1 - defMods.defense * 0.5))) {
@@ -519,7 +707,8 @@ export const MatchEngine = {
             atk.shots++;
             atk.xg += shotXg;
             state.segmentSwing += isHomeAttack ? 0.2 : -0.2;
-            state.ball = { x: isHomeAttack ? randInt(78, 95) : randInt(5, 22), y: randInt(30, 70) };
+            ball.x = isHomeAttack ? randInt(78, 95) : randInt(5, 22);
+            ball.y = randInt(30, 70);
 
             const conversion = (atkStrength / 100) * (0.28 + atkMods.attack * 0.25);
             if (chance(conversion)) {
@@ -536,7 +725,8 @@ export const MatchEngine = {
                     text: `GOAL! ${scorer ? scorer.name : 'Unknown'} scores${assister ? ` (assist: ${assister.name})` : ''}`
                 });
                 state.segmentSwing += isHomeAttack ? 0.6 : -0.6;
-                state.ball = { x: isHomeAttack ? 97 : 3, y: 50 };
+                ball.x = isHomeAttack ? 97 : 3;
+                ball.y = 50;
             } else if (chance(0.45)) {
                 atk.onTarget++;
                 if (shotXg > 0.3) {
@@ -811,30 +1001,50 @@ export const MatchEngine = {
 
     // Simple opponent brain: react to the scoreline and freshen tired legs.
     aiManage(state: LiveMatchState, sideKey: 'home' | 'away'): void {
+        const min = state.minute;
+        if (min !== 60 && min !== 68 && min !== 75 && min !== 76 && min !== 78 && min !== 84) return;
         const side = state[sideKey];
         const other = state[sideKey === 'home' ? 'away' : 'home'];
         const diff = side.goals - other.goals;
 
-        if (state.minute === 60 && diff < 0 && side.preset !== 'chase-goal') this.applyPresetLive(state, sideKey, 'chase-goal');
-        if (state.minute === 78 && diff < 0 && side.preset !== 'all-out-attack') this.applyPresetLive(state, sideKey, 'all-out-attack');
-        if (state.minute === 75 && diff > 0 && side.preset !== 'protect-lead') this.applyPresetLive(state, sideKey, 'protect-lead');
+        if (min === 60 && diff < 0 && side.preset !== 'chase-goal') this.applyPresetLive(state, sideKey, 'chase-goal');
+        if (min === 78 && diff < 0 && side.preset !== 'all-out-attack') this.applyPresetLive(state, sideKey, 'all-out-attack');
+        if (min === 75 && diff > 0 && side.preset !== 'protect-lead') this.applyPresetLive(state, sideKey, 'protect-lead');
 
-        if ([60, 68, 76, 84].includes(state.minute) && side.subsUsed < MAX_SUBS && side.bench.length > 0) {
-            const outfield = side.eleven.filter(s => s.player.position !== 'GK' && s.enteredMinute === 0);
-            if (outfield.length === 0) return;
-            // Prefer freshening the most-tired starter; otherwise upgrade the
-            // weakest link. A gassed player is worth replacing even with a
-            // slightly lesser (but fresh) option, so the tolerance is looser.
-            const tired = outfield
-                .filter(s => (s.matchFitness ?? 100) < 60)
-                .sort((a, b) => (a.matchFitness ?? 100) - (b.matchFitness ?? 100))[0];
-            const target = tired || [...outfield].sort((a, b) => a.player.skill - b.player.skill)[0];
-            const best = side.bench
-                .map(p => ({ player: p, score: positionFitScore(p.position, target.player.position) }))
-                .sort((a, b) => b.score - a.score || b.player.skill - a.player.skill)[0];
+        if ((min === 60 || min === 68 || min === 76 || min === 84) && side.subsUsed < MAX_SUBS && side.bench.length > 0) {
+            const eleven = side.eleven;
+            let tired: ElevenSlot | null = null;
+            let tiredFit = 60;
+            let weakest: ElevenSlot | null = null;
+            for (let i = 0; i < eleven.length; i++) {
+                const s = eleven[i];
+                if (s.player.position === 'GK' || s.enteredMinute !== 0) continue;
+                const fit = s.matchFitness ?? 100;
+                if (fit < tiredFit) {
+                    tiredFit = fit;
+                    tired = s;
+                }
+                if (!weakest || s.player.skill < weakest.player.skill) {
+                    weakest = s;
+                }
+            }
+            if (!weakest) return;
+            const target = tired || weakest;
+            const bench = side.bench;
+            let bestPlayer: Player | null = null;
+            let bestScore = -Infinity;
+            const targetPos = target.player.position;
+            for (let i = 0; i < bench.length; i++) {
+                const p = bench[i];
+                const score = positionFitScore(p.position, targetPos);
+                if (!bestPlayer || score > bestScore || (score === bestScore && p.skill > bestPlayer.skill)) {
+                    bestPlayer = p;
+                    bestScore = score;
+                }
+            }
             const tolerance = tired ? 10 : 4;
-            if (best && best.player.skill >= target.player.skill - tolerance) {
-                this.substituteLive(state, sideKey, target.player.id, best.player.id);
+            if (bestPlayer && bestPlayer.skill >= target.player.skill - tolerance) {
+                this.substituteLive(state, sideKey, target.player.id, bestPlayer.id);
             }
         }
     },
@@ -845,20 +1055,36 @@ export const MatchEngine = {
         const awayWin = away.goals > home.goals;
 
         // Per-player match ratings (6.0 base, goals/assists/results move it).
+        const scorerCounts = new Map<number | string, number>();
+        for (let i = 0; i < state.scorers.length; i++) {
+            const id = state.scorers[i];
+            scorerCounts.set(id, (scorerCounts.get(id) || 0) + 1);
+        }
+        const assistCounts = new Map<number | string, number>();
+        for (let i = 0; i < state.assists.length; i++) {
+            const id = state.assists[i];
+            assistCounts.set(id, (assistCounts.get(id) || 0) + 1);
+        }
+        const redCards = new Set<number | string>();
+        for (let i = 0; i < state.cards.length; i++) {
+            if (state.cards[i].card === 'red') redCards.add(state.cards[i].playerId);
+        }
         const ratings: Record<string | number, number> = {};
-        state.participants.forEach(({ player: p, side }) => {
+        const bigMatch = Boolean(state.options.bigMatch);
+        const participants = state.participants;
+        for (let i = 0; i < participants.length; i++) {
+            const { player: p, side } = participants[i];
             const isHome = side === 'home';
             const consistency = p.personality?.consistency ?? 10;
             const varianceFactor = 1 - Math.max(-0.4, Math.min(0.4, (consistency - 10) / 25));
             let rating = 6 + (rand() - 0.4) * varianceFactor;
-            rating += state.scorers.filter(id => id === p.id).length * 0.9;
-            rating += state.assists.filter(id => id === p.id).length * 0.5;
+            rating += (scorerCounts.get(p.id) || 0) * 0.9;
+            rating += (assistCounts.get(p.id) || 0) * 0.5;
             if ((isHome && homeWin) || (!isHome && awayWin)) rating += 0.4;
-            if (state.cards.some(c => c.playerId === p.id && c.card === 'red')) rating -= 1.5;
-            const bigMatch = p.hidden?.bigMatchMentality ?? 50;
-            if (state.options.bigMatch) rating += (bigMatch - 50) / 60;
+            if (redCards.has(p.id)) rating -= 1.5;
+            if (bigMatch) rating += ((p.hidden?.bigMatchMentality ?? 50) - 50) / 60;
             ratings[p.id] = Math.max(3, Math.min(10, Math.round(rating * 10) / 10));
-        });
+        }
 
         const homeStrength = home.strength ?? 10;
         const awayStrength = away.strength ?? 10;

@@ -161,14 +161,35 @@ interface StaffRatingInput {
     personality?: Record<string, unknown>;
 }
 
+const ROLE_WEIGHT_ENTRIES: Record<string, ReadonlyArray<readonly [string, number]>> = {};
+for (const role in ROLE_ATTRIBUTE_WEIGHTS) {
+    ROLE_WEIGHT_ENTRIES[role] = Object.entries(ROLE_ATTRIBUTE_WEIGHTS[role]);
+}
+const DEFAULT_WEIGHT_ENTRIES: ReadonlyArray<readonly [string, number]> = Object.entries(defaultWeights);
+
 export function calculateStaffRating(staff: StaffRatingInput): number {
-    const attrs = staff.attributes || {};
-    const weights = (staff.role && ROLE_ATTRIBUTE_WEIGHTS[staff.role]) || defaultWeights;
-    const weighted = Object.entries(weights).reduce((sum, [key, weight]) => sum + ((attrs[key] || staff.skill || 40) * weight), 0);
-    const positive = (staff.positiveTraits || []).reduce((sum, trait) => sum + (trait.modifier || 0), 0);
-    const negative = (staff.negativeTraits || []).reduce((sum, trait) => sum + (trait.modifier || 0), 0);
-    const personality = staff.personality || {};
-    const mentalityBonus = ((Number(personality.professionalism) || 50) - 50) * 0.04 + ((Number(personality.ambition) || 50) - 50) * 0.02;
+    const attrs = staff.attributes;
+    const entries = (staff.role && ROLE_WEIGHT_ENTRIES[staff.role]) || DEFAULT_WEIGHT_ENTRIES;
+    const fallback = staff.skill || 40;
+    let weighted = 0;
+    for (let i = 0; i < entries.length; i++) {
+        const entry = entries[i];
+        weighted += ((attrs ? attrs[entry[0]] : 0) || fallback) * entry[1];
+    }
+    let positive = 0;
+    const posTraits = staff.positiveTraits;
+    if (posTraits) {
+        for (let i = 0; i < posTraits.length; i++) positive += posTraits[i].modifier || 0;
+    }
+    let negative = 0;
+    const negTraits = staff.negativeTraits;
+    if (negTraits) {
+        for (let i = 0; i < negTraits.length; i++) negative += negTraits[i].modifier || 0;
+    }
+    const personality = staff.personality;
+    const prof = personality ? (Number(personality.professionalism) || 50) : 50;
+    const amb = personality ? (Number(personality.ambition) || 50) : 50;
+    const mentalityBonus = (prof - 50) * 0.04 + (amb - 50) * 0.02;
     return clamp(weighted + positive + negative + mentalityBonus);
 }
 
@@ -259,25 +280,59 @@ export function generateStaffMarket(extra = 6): StaffMember[] {
     ];
 }
 
-export const allClubStaff = (club: Partial<Pick<Club, 'staffList' | 'staff'>>): StaffMember[] => [
-    ...(club.staffList || []).map(migrateStaffMember),
-    ...Object.entries(club.staff || {})
-        .filter(([, s]) => Boolean(s && s.name))
-        .map(([role, s]) => migrateStaffMember({ ...s, role }))
-];
+export const allClubStaff = (club: Partial<Pick<Club, 'staffList' | 'staff'>>): StaffMember[] => {
+    const out: StaffMember[] = [];
+    const list = club.staffList;
+    if (list) {
+        for (let i = 0; i < list.length; i++) out.push(migrateStaffMember(list[i]));
+    }
+    const legacy = club.staff;
+    if (legacy) {
+        for (const role in legacy) {
+            const s = legacy[role];
+            if (s && s.name) {
+                out.push(s.role === role ? migrateStaffMember(s) : migrateStaffMember({ ...s, role }));
+            }
+        }
+    }
+    return out;
+};
 
 // Combines the displayed overall rating with the attributes that matter to a
 // specific system. The best person in that role is used, matching staffSkill.
 export function staffSystemAbility(club: Partial<Pick<Club, 'staffList' | 'staff'>>, role: string, attributes: string[] = []): number {
-    const candidates = allClubStaff(club).filter(staff => staff.role === role);
-    if (candidates.length === 0) return 0;
-    return Math.max(...candidates.map(staff => {
+    let best = 0;
+    const score = (raw: StaffMember, resolvedRole: string) => {
+        if (resolvedRole !== role) return;
+        const staff = migrateStaffMember(raw);
         const rating = (staff.rating as number | undefined) ?? calculateStaffRating(staff);
-        if (attributes.length === 0) return rating;
-        const attrs = (staff.attributes || {}) as Record<string, number>;
-        const attributeAverage = attributes.reduce((sum, key) => sum + (attrs[key] ?? rating), 0) / attributes.length;
-        return clamp(rating * 0.45 + attributeAverage * 0.55, 0, 99);
-    }));
+        if (attributes.length === 0) {
+            if (rating > best) best = rating;
+            return;
+        }
+        const attrs = staff.attributes as Record<string, number> | undefined;
+        let sum = 0;
+        for (let i = 0; i < attributes.length; i++) {
+            sum += (attrs ? attrs[attributes[i]] : undefined) ?? rating;
+        }
+        const val = clamp(rating * 0.45 + (sum / attributes.length) * 0.55, 0, 99);
+        if (val > best) best = val;
+    };
+    const list = club.staffList;
+    if (list) {
+        for (let i = 0; i < list.length; i++) {
+            const s = list[i];
+            if (s && s.role === role) score(s, role);
+        }
+    }
+    const legacy = club.staff;
+    if (legacy) {
+        const s = legacy[role];
+        if (s && s.name) {
+            score(s.role === role ? s : { ...s, role }, role);
+        }
+    }
+    return best;
 }
 
 // Sums the modifier of every trait tagged `tag` held by staff in the given
@@ -287,12 +342,33 @@ export function staffSystemAbility(club: Partial<Pick<Club, 'staffList' | 'staff
 // number in calculateStaffRating.
 export function staffTraitBonus(club: Partial<Pick<Club, 'staffList' | 'staff'>>, roles: string | string[], tag: string): number {
     const roleList = Array.isArray(roles) ? roles : [roles];
-    return allClubStaff(club)
-        .filter(staff => staff.role !== undefined && roleList.includes(staff.role))
-        .reduce((sum, staff) => {
-            const traits = [...((staff.positiveTraits || []) as StaffTrait[]), ...((staff.negativeTraits || []) as StaffTrait[])];
-            return sum + traits.filter(t => t.tag === tag).reduce((traitSum, t) => traitSum + (t.modifier || 0), 0);
-        }, 0);
+    let total = 0;
+    const addTraits = (traits: StaffTrait[] | undefined) => {
+        if (!traits) return;
+        for (let i = 0; i < traits.length; i++) {
+            const t = traits[i];
+            if (t.tag === tag) total += t.modifier || 0;
+        }
+    };
+    const list = club.staffList;
+    if (list) {
+        for (let i = 0; i < list.length; i++) {
+            const s = list[i];
+            if (!s || s.role === undefined || !roleList.includes(s.role)) continue;
+            addTraits(s.positiveTraits);
+            addTraits(s.negativeTraits);
+        }
+    }
+    const legacy = club.staff;
+    if (legacy) {
+        for (let i = 0; i < roleList.length; i++) {
+            const s = legacy[roleList[i]];
+            if (!s || !s.name) continue;
+            addTraits(s.positiveTraits);
+            addTraits(s.negativeTraits);
+        }
+    }
+    return total;
 }
 
 export function staffSkill(club: Partial<Pick<Club, 'staffList' | 'staff'>>, role: string): number {
@@ -328,6 +404,18 @@ export function developStaff(staffList: StaffMember[] | undefined): StaffMember[
 
 export function migrateStaffMember(staff: StaffMember): StaffMember {
     if (!staff) return staff;
+    if (
+        staff.roleName &&
+        staff.attributes &&
+        staff.personality &&
+        Array.isArray(staff.positiveTraits) &&
+        Array.isArray(staff.negativeTraits) &&
+        typeof staff.rating === 'number' &&
+        staff.skill === staff.rating &&
+        staff.reputation
+    ) {
+        return staff;
+    }
     const base = staff.skill || (staff.rating as number | undefined) || 50;
     const attributes = (staff.attributes as Record<string, number> | undefined) || deriveAttributes(base);
     const personality = (staff.personality as Record<string, unknown> | undefined) || {

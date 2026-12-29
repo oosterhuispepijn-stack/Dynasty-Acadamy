@@ -538,8 +538,41 @@ export class Session {
         this.schedule = synced.schedule;
     }
 
+    private _fixturesCacheClubId: string | undefined = undefined;
+    private _fixturesCacheClubName: string | undefined = undefined;
+    private _fixturesCacheLeagueName: string | undefined = undefined;
+    private _fixturesCacheCups: World['cups'] | undefined = undefined;
+    private _fixturesCacheCupDays: World['cupDays'] | undefined = undefined;
+    private _fixturesCacheContinental: World['continental'] | undefined = undefined;
+    private _fixturesCacheSchedule: ScheduleWeek[] | null = null;
+    private _fixturesCacheValue: CalendarFixture[] | null = null;
+
     playerFixtures(): CalendarFixture[] {
-        return getPlayerFixtures(this.club, this.world, this.schedule);
+        const club = this.club;
+        const world = this.world;
+        const schedule = this.schedule;
+        if (
+            this._fixturesCacheValue &&
+            this._fixturesCacheSchedule === schedule &&
+            this._fixturesCacheClubId === club.id &&
+            this._fixturesCacheClubName === club.name &&
+            this._fixturesCacheLeagueName === club.leagueName &&
+            this._fixturesCacheCups === world.cups &&
+            this._fixturesCacheCupDays === world.cupDays &&
+            this._fixturesCacheContinental === world.continental
+        ) {
+            return this._fixturesCacheValue;
+        }
+        const value = getPlayerFixtures(club, world, schedule);
+        this._fixturesCacheClubId = club.id;
+        this._fixturesCacheClubName = club.name;
+        this._fixturesCacheLeagueName = club.leagueName;
+        this._fixturesCacheCups = world.cups;
+        this._fixturesCacheCupDays = world.cupDays;
+        this._fixturesCacheContinental = world.continental;
+        this._fixturesCacheSchedule = schedule;
+        this._fixturesCacheValue = value;
+        return value;
     }
 
     dueFixture(): CalendarFixture | null {

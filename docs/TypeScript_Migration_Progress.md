@@ -27,3 +27,51 @@ Goal: Port all features from `origin/main` (security/a11y/bugfix hardening, Prio
   - `npm run bench -- 20 100`: `seasons 20: 2546 ms | matches 100: 285 ms (122 goals) | balance 83408528` (Colab 2-vCPU container).
   - `npm run sim -- --seasons 20 --seeds 1-6 --mode dynasty --difficulty football-genius`: `120` seasons in `31.5s`, `0` errors, `0` sackings, `0` unplayed of `4,080` league fixtures, `396` cup ties, `0` rest-day clashes, `0` overdue, `0` administration seasons.
   - `CI=1 npm run test:e2e`: `23/24` passed on Colab Chromium; the 1 failure (`priority1.spec.ts:58`, expecting heading `'Loans (17+ academy players)'`) is a pre-existing mismatch from upstream `chart-readability` (`f2a0f7b`), where `Transfers` was redesigned into tabs (`Loans` tab).
+
+## Performance Optimization (`perf-10x`, branched off `main` `558490e`)
+
+Pure TypeScript / V8 optimizations + `worker_threads` persistent worker pool (zero WASM/native modules, zero save-schema changes, `"allowJs": false`, `"strict": true`, `"erasableSyntaxOnly": true`).
+
+### Test Environment (Colab High-RAM VM `dynasty-perf`, terminated after run)
+
+- CPU: `Intel(R) Xeon(R) CPU @ 2.20GHz` (4 physical cores / 8 logical vCPUs)
+- RAM: `50 GiB`
+- Runtime: `Node v22.23.5`, `npm 11.21.3`
+
+### Before (`558490e`) vs After (Pass 2, `perf-10x`)
+
+| Benchmark | Before (`558490e`) | Pass 1 | Pass 2 (Final) | Speedup vs Before |
+|---|---:|---:|---:|---:|
+| `bench 20 100` — seasons | `1233 ms` | `699 ms` | **`614 ms`** | **2.01×** |
+| `bench 20 100` — matches | `156 ms` | `77 ms` | **`52 ms`** | **3.00×** |
+| `bench 20 400` — seasons | `1154 ms` | `684 ms` | **`614 ms`** | **1.88×** |
+| `bench 20 400` — matches | `587 ms` | `221 ms` | **`148 ms`** | **3.97×** |
+| `sim` 6 seeds × 20s (single-thread) | `22.9s` | `7.69s` | **`6.79s`** | **3.37×** |
+| `sim` 6 seeds × 20s (parallel, 6 workers) | `22.9s` | `3.57s` | **`3.22s`** | **7.11×** |
+| `sim` 12 seeds × 20s (single-thread / 4 workers / 6 workers) | — | — | `12.61s` / **`5.40s`** / `5.54s` | **2.34×** parallel over ST (~8.5× est. vs Before) |
+| `npm test` (20 files / 261 tests) | `47.06s` (1 timeout) | `15.79s` | **`14.14s`** (261/261) | **3.33×** |
+| `phaseC.test.ts:27` (50×2s run) | `31.65s` (TIMEOUT) | `10.88s` | **`9.84s`** | **3.22×** |
+
+Worker-count sweep on `sim` 6 seeds × 20s (`dynasty`, `football-genius`):
+- Single-thread: `6.79s` | 2 workers: `3.95s` (5.80×) | 3 workers: `3.24s` (7.07×) | 4 workers: `3.76s` (6.09×) | 6 workers: **`3.22s`** (7.11×).
+
+### Determinism Verification
+
+- `bench 20 100`: `122 goals | balance 83408528` (exact match).
+- `bench 20 400`: `451 goals | balance 83408528` (exact match).
+- `sim` 6 seeds × 20s (`--single-thread` and 2/3/4/6 workers): `120` seasons, `0` errors/sackings/unplayed/clashes/overdue/admin, `4080` league fixtures, `396` cup ties, `1` `<11` day, `600` intake `76.0% / 47.0% / 7.3% / 1.0%`, and all 4 tier summary rows match Before verbatim.
+- `sim` 12 seeds × 20s (single-thread, 4 workers, 6 workers): identical `240` seasons, `8160` fixtures, `825` cup ties, `9` `<11` days, `1200` intake `78.3% / 48.1% / 6.2% / 0.7%`, and identical T1–T4 rows.
+- Local & Colab `npm run typecheck` (exit `0`), `npm run build` (exit `0`), Colab `npm test` (`20/20` files, `261/261` passed).
+
+### Key Optimizations
+
+- `src/logic/player.ts`: Precomputed position weight objects/entries/top-5 attributes & sets, memoized DNA attributes, zero-spread fast path in `withExtendedAttributes`, direct loops in `generateAttributes` & `calculatePlayerRating`, preserved exact `rand()` short-circuit order in `developPlayerAttributes`.
+- `src/logic/staff.ts`: Precomputed role weight entries, zero-allocation loops in `calculateStaffRating`/`staffSystemAbility`/`staffTraitBonus`/`allClubStaff`, fast-path check in `migrateStaffMember`.
+- `src/logic/calendar.ts`: Inlined player-team checks in `rawFixtures`, indexed loops in `rests`/`resolveRest`, hoisted medical recovery and lazy `out` array allocation in `recoverClubDaily`.
+- `src/logic/session.ts`: Keyed `playerFixtures()` memoization cache on `club.id`, `club.name`, `club.leagueName`, `world.cups`, `world.cupDays`, `world.continental`, and `schedule` so daily fitness updates no longer invalidate it.
+- `src/logic/match.ts`: Module-level scorer/assister weights, zero-allocation picks and single-pass `getBestEleven`, cached `_basePower`/`_staminaDrain`/`_intensity`/`_strMult`, fused `drainFitness` + strength recompute inside `stepLive` (syncing `fitnessById` once per `stepLive`; `recordMinutes` still syncs on sub/sendOff), in-place ball updates, zero-chain `buildSide`, zero-allocation `aiManage`, single-pass counts in `finalizeLive`.
+- `src/logic/league.ts`: Cached formation/style keys, `Float64Array(11)` top-11 scan in `aiSquadStrength`, `Map`-based aggregation in `simulateOtherTiers`/`tableFromSchedule`.
+- `src/logic/engine.ts`: Hoisted recovery/injury multipliers and removed `beforeSkills` `Map`/spreads in `processWeeklyTick`; collapsed `tickPlayerCondition` to a single object spread.
+- `src/logic/youth.ts`: Module-level `ATTACKER_POS_SET`, single-allocation `trend`, folded goals/assists into `applyMatchDevelopment`, cached `playerStrength` & `teamIdxMap` in `playYouthRound`.
+- `src/logic/matchFlow.ts`: Single pre-pass `Set`/`Map` lookups in `applyResultToSquad` eliminating `O(N²)` inner scans.
+- `bench/sim.ts` & `bench/sim-worker.ts`: Persistent `worker_threads` pool using `import.meta.url`-resolved module and loader hook URLs, returning results in exact seed order (`--single-thread` and `--workers N` flags supported).

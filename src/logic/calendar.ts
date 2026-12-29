@@ -47,73 +47,94 @@ function candidateDays(f: CalendarFixture): number[] {
 export function rawFixtures(club: Club, world: World, schedule: ScheduleWeek[]): CalendarFixture[] {
     const out: CalendarFixture[] = [];
     const clubId = club.id || 'player-club';
+    const clubName = club.name;
+    const defaultLeagueName = club.leagueName || 'League';
 
-    for (const week of schedule || []) {
-        const w = week.week;
-        for (const m of week.matches || []) {
-            const home = isPlayerFixtureTeam(m, 'home', club);
-            const away = isPlayerFixtureTeam(m, 'away', club);
-            if (!home && !away) continue;
+    if (schedule) {
+        for (let wi = 0; wi < schedule.length; wi++) {
+            const week = schedule[wi];
+            const matches = week.matches;
+            if (!matches) continue;
+            const w = week.week;
+            const leagueName = week.leagueName || defaultLeagueName;
+            for (let mi = 0; mi < matches.length; mi++) {
+                const m = matches[mi];
+                const hId = m.homeClubId;
+                const home = hId === clubId || (!hId && m.home === clubName);
+                const aId = m.awayClubId;
+                const away = !home && (aId === clubId || (!aId && m.away === clubName));
+                if (!home && !away) continue;
+                out.push({
+                    key: `league-${w}`,
+                    competition: 'league',
+                    name: leagueName,
+                    week: w,
+                    day: m.matchDay ?? LEAGUE_DAYS[0],
+                    opponent: home ? m.away : m.home,
+                    home,
+                    played: Boolean(m.played),
+                    homeGoals: m.homeGoals,
+                    awayGoals: m.awayGoals
+                });
+            }
+        }
+    }
+
+    const cups = world.cups;
+    if (cups) {
+        for (const cupId in cups) {
+            const cup = cups[cupId];
+            if (!cup || cup.winner || !cup.playerAlive) continue;
+            const round = Number(cup.roundIndex ?? 0);
+            const weeks = (CUPS as Record<string, { weeks?: number[] }>)[cupId]?.weeks || [];
+            const week = weeks[round];
+            if (week === undefined) continue;
+            const tie = playerCupTie(cup, clubName, clubId);
+            if (!tie) continue;
+            const key = `${cupId}-${round}`;
+            const dayOverride = world.cupDays?.[key];
             out.push({
-                key: `league-${w}`,
-                competition: 'league',
-                name: week.leagueName || club.leagueName || 'League',
-                week: w,
-                day: m.matchDay ?? LEAGUE_DAYS[0],
-                opponent: home ? m.away : m.home,
-                home,
-                played: Boolean(m.played),
-                homeGoals: m.homeGoals,
-                awayGoals: m.awayGoals
+                key,
+                competition: cupId,
+                cupId,
+                name: String(cup.name || cupId),
+                roundIndex: round,
+                roundName: String(tie.roundName || ''),
+                week,
+                day: typeof dayOverride === 'number' && dayOverride > 0 ? dayOverride : CUP_DAY,
+                opponent: String(tie.opponent || ''),
+                home: Boolean(tie.home),
+                played: false
             });
         }
     }
 
-    const cups = world.cups || {};
-    for (const [cupId, cup] of Object.entries(cups)) {
-        if (!cup || cup.winner || !cup.playerAlive) continue;
-        const round = Number(cup.roundIndex ?? 0);
-        const weeks = (CUPS as Record<string, { weeks?: number[] }>)[cupId]?.weeks || [];
-        const week = weeks[round];
-        if (week === undefined) continue;
-        const tie = playerCupTie(cup, club.name, clubId);
-        if (!tie) continue;
-        const key = `${cupId}-${round}`;
-        const dayOverride = world.cupDays?.[key];
-        out.push({
-            key,
-            competition: cupId,
-            cupId,
-            name: String(cup.name || cupId),
-            roundIndex: round,
-            roundName: String(tie.roundName || ''),
-            week,
-            day: typeof dayOverride === 'number' && dayOverride > 0 ? dayOverride : CUP_DAY,
-            opponent: String(tie.opponent || ''),
-            home: Boolean(tie.home),
-            played: false
-        });
-    }
-
     const campaign = world.continental;
     if (campaign && Array.isArray(campaign.fixtures)) {
-        campaign.fixtures.forEach((f, i) => {
+        const fixtures = campaign.fixtures;
+        for (let i = 0; i < fixtures.length; i++) {
             out.push({
-                ...f,
+                ...fixtures[i],
                 key: `continental-${i}`,
                 competition: 'continental',
                 name: campaign.name,
                 index: i,
                 day: CONTINENTAL_DAY
             });
-        });
+        }
     }
 
     return out;
 }
 
 function rests(list: CalendarFixture[], skipIdx: number, absTargetDay: number): boolean {
-    return list.every((f, i) => i === skipIdx || Math.abs(dayOf(f) - absTargetDay) > MIN_REST_DAYS);
+    for (let i = 0; i < list.length; i++) {
+        if (i === skipIdx) continue;
+        const d = (list[i].week - 1) * 7 + (list[i].day - 1);
+        const diff = d - absTargetDay;
+        if (diff >= -MIN_REST_DAYS && diff <= MIN_REST_DAYS) return false;
+    }
+    return true;
 }
 
 /**
@@ -121,18 +142,34 @@ function rests(list: CalendarFixture[], skipIdx: number, absTargetDay: number): 
  * the later fixture first (league Sat <-> Sun, cup tie to fallback days), else the earlier one.
  */
 export function resolveRest(list: CalendarFixture[]): void {
+    const n = list.length;
+    if (n < 2) return;
+    const order = new Array<number>(n);
     for (let pass = 0; pass < 3; pass++) {
         let changed = false;
-        const order = list.map((_, i) => i).sort((a, b) => dayOf(list[a]) - dayOf(list[b]));
-        for (let idx = 0; idx + 1 < order.length; idx++) {
+        for (let i = 0; i < n; i++) order[i] = i;
+        order.sort((a, b) => dayOf(list[a]) - dayOf(list[b]));
+        for (let idx = 0; idx + 1 < n; idx++) {
             const a = order[idx];
             const b = order[idx + 1];
             if (dayOf(list[b]) - dayOf(list[a]) > MIN_REST_DAYS) continue;
-            for (const moving of [b, a]) {
-                const week = list[moving].week;
-                const free = candidateDays(list[moving]).find(d => rests(list, moving, absDay(week, d)));
-                if (free !== undefined) {
-                    list[moving] = { ...list[moving], day: free };
+            for (let m = 0; m < 2; m++) {
+                const moving = m === 0 ? b : a;
+                const item = list[moving];
+                if (item.played || item.competition === 'continental') continue;
+                const week = item.week;
+                const baseDay = (week - 1) * 7 - 1;
+                const cands = item.competition === 'league' ? LEAGUE_DAYS : [CUP_DAY, ...CUP_FALLBACK_DAYS];
+                let free = -1;
+                for (let ci = 0; ci < cands.length; ci++) {
+                    const d = cands[ci];
+                    if (rests(list, moving, baseDay + d)) {
+                        free = d;
+                        break;
+                    }
+                }
+                if (free !== -1) {
+                    list[moving] = { ...item, day: free };
                     changed = true;
                     break;
                 }
@@ -256,20 +293,34 @@ export function syncCalendarState(
 }
 
 export function recoverClubDaily(club: Club): Club {
-    const recoverList = (list: Club['squad']) =>
-        (list || []).map(p => {
+    const healthyMedical = weeklyFitnessRecovery(club, false) / MEDICAL_RECOVERY_DAYS;
+    const injuredMedical = weeklyFitnessRecovery(club, true) / MEDICAL_RECOVERY_DAYS;
+    const recoverList = (list: Club['squad']) => {
+        if (!list || list.length === 0) return list || [];
+        let out: Club['squad'] | null = null;
+        for (let i = 0; i < list.length; i++) {
+            const p = list[i];
             const injured = Boolean(p.injury && p.injury.weeksOut > 0);
-            const medical = weeklyFitnessRecovery(club, injured) / MEDICAL_RECOVERY_DAYS;
+            const medical = injured ? injuredMedical : healthyMedical;
             const base = injured ? DAILY_FITNESS_RECOVERY_INJURED : DAILY_FITNESS_RECOVERY;
             const fitness = p.fitness ?? 100;
-            const next = Math.max(20, Math.min(100, fitness + base + medical));
-            return { ...p, fitness: Math.round(next * 10) / 10 };
-        });
+            const raw = fitness + base + medical;
+            const next = raw <= 20 ? 20 : raw >= 100 ? 100 : Math.round(raw * 10) / 10;
+            if (next !== p.fitness) {
+                if (!out) out = list.slice();
+                out[i] = { ...p, fitness: next };
+            }
+        }
+        return out || list;
+    };
 
+    const nextSquad = recoverList(club.squad);
+    const nextAcademy = recoverList(club.academy);
+    if (nextSquad === club.squad && nextAcademy === club.academy) return club;
     return {
         ...club,
-        squad: recoverList(club.squad),
-        academy: recoverList(club.academy)
+        squad: nextSquad,
+        academy: nextAcademy
     };
 }
 

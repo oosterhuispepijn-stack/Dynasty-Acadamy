@@ -56,7 +56,7 @@ export const positions: string[] = ['GK', 'RB', 'CB', 'LB', 'RWB', 'LWB', 'CDM',
 
 export const positionGroup = (position: string): string => POSITION_GROUPS[position] || position || 'MID';
 export const isGoalkeeper = (position: string): boolean => normalizeDetailedPosition(position) === 'GK';
-export const isDefender = (position: string): boolean => ['RB', 'CB', 'LB', 'RWB', 'LWB'].includes(normalizeDetailedPosition(position));
+export const isDefender = (position: string): boolean => DEFENDER_SET.has(normalizeDetailedPosition(position));
 
 const POSITION_COMPATIBILITY: Record<string, string[]> = {
     GK: ['GK'],
@@ -90,7 +90,7 @@ export const positionFitScore = (playerPosition: string, slotPosition: string): 
 export const displayPositionForAge = (position: string, age: number): string => age <= 13 ? positionGroup(position) : position;
 
 export const normalizeDetailedPosition = (position: string | undefined): string => {
-    if (position && positions.includes(position)) return position;
+    if (position && POSITION_SET.has(position)) return position;
     if (position === 'DEF') return 'CB';
     if (position === 'MID') return 'CM';
     if (position === 'FWD') return 'ST';
@@ -146,14 +146,96 @@ const detailedRatingAdjustments: Record<string, Record<string, number>> = {
     ST: { shooting: 0.06, physical: 0.03, ballControl: 0.02, passing: -0.03 }
 };
 
-const weightsForPosition = (position: string): Record<string, number> => {
+const WEIGHTS_OBJ_BY_POSITION: Record<string, Record<string, number>> = {};
+const WEIGHTS_ENTRIES_BY_POSITION: Record<string, ReadonlyArray<readonly [string, number]>> = {};
+const TOP5_ATTRS_BY_POSITION: Record<string, readonly string[]> = {};
+const POSITION_SET = new Set(positions);
+const DEFENDER_SET = new Set(['RB', 'CB', 'LB', 'RWB', 'LWB']);
+const ALL_ATTRIBUTE_NAMES: readonly string[] = [...attributeNames, ...extendedAttributeNames];
+const DNA_ATTRS_CACHE = new Map<string, readonly string[]>();
+
+const computeWeightsForPosition = (position: string): Record<string, number> => {
     const group = positionGroup(position);
     const base: Record<string, number> = { ...(ratingWeights[group] || ratingWeights.MID) };
-    Object.entries(detailedRatingAdjustments[position] || {}).forEach(([attribute, adjustment]) => {
-        base[attribute] = Math.max(0.01, (base[attribute] || 0.03) + adjustment);
-    });
-    const total = Object.values(base).reduce((sum, value) => sum + value, 0);
-    return Object.fromEntries(Object.entries(base).map(([attribute, value]) => [attribute, value / total]));
+    const adj = detailedRatingAdjustments[position];
+    if (adj) {
+        for (const attribute in adj) {
+            base[attribute] = Math.max(0.01, (base[attribute] || 0.03) + adj[attribute]);
+        }
+    }
+    let total = 0;
+    for (const attribute in base) total += base[attribute];
+    const normalized: Record<string, number> = {};
+    for (const attribute in base) normalized[attribute] = base[attribute] / total;
+    return normalized;
+};
+
+for (const pos of Object.keys(POSITION_GROUPS)) {
+    const w = computeWeightsForPosition(pos);
+    WEIGHTS_OBJ_BY_POSITION[pos] = w;
+    const entries = Object.entries(w) as Array<readonly [string, number]>;
+    WEIGHTS_ENTRIES_BY_POSITION[pos] = entries;
+    TOP5_ATTRS_BY_POSITION[pos] = [...entries]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 5)
+        .map(([attr]) => attr);
+}
+
+const weightsForPosition = (position: string): Record<string, number> => {
+    let w = WEIGHTS_OBJ_BY_POSITION[position];
+    if (!w) {
+        w = computeWeightsForPosition(position);
+        WEIGHTS_OBJ_BY_POSITION[position] = w;
+        const entries = Object.entries(w) as Array<readonly [string, number]>;
+        WEIGHTS_ENTRIES_BY_POSITION[position] = entries;
+        TOP5_ATTRS_BY_POSITION[position] = [...entries]
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 5)
+            .map(([attr]) => attr);
+    }
+    return w;
+};
+
+const weightEntriesForPosition = (position: string): ReadonlyArray<readonly [string, number]> => {
+    let entries = WEIGHTS_ENTRIES_BY_POSITION[position];
+    if (!entries) {
+        weightsForPosition(position);
+        entries = WEIGHTS_ENTRIES_BY_POSITION[position];
+    }
+    return entries;
+};
+
+const top5AttrsForPosition = (position: string): readonly string[] => {
+    let top5 = TOP5_ATTRS_BY_POSITION[position];
+    if (!top5) {
+        weightsForPosition(position);
+        top5 = TOP5_ATTRS_BY_POSITION[position];
+    }
+    return top5;
+};
+
+const getDnaAttributes = (dnaTypes: string[]): readonly string[] => {
+    if (dnaTypes.length === 0) return [];
+    const key = dnaTypes.length === 1 ? dnaTypes[0] : dnaTypes.join('|');
+    let cached = DNA_ATTRS_CACHE.get(key);
+    if (!cached) {
+        const seen = new Set<string>();
+        const list: string[] = [];
+        for (let i = 0; i < dnaTypes.length; i++) {
+            const attrs = DNA_TYPES[dnaTypes[i]]?.attributes;
+            if (!attrs) continue;
+            for (let j = 0; j < attrs.length; j++) {
+                const a = attrs[j];
+                if (!seen.has(a)) {
+                    seen.add(a);
+                    list.push(a);
+                }
+            }
+        }
+        cached = list;
+        DNA_ATTRS_CACHE.set(key, cached);
+    }
+    return cached;
 };
 
 // Extended attributes are derived from a related core attribute so the
@@ -182,33 +264,45 @@ export function randomName(): string {
 }
 
 export function calculatePlayerRating(position: string, attributes: Record<string, number>): number {
-    const weights = weightsForPosition(position);
-    const weightedRating = Object.entries(weights).reduce((sum, [attribute, weight]) => {
-        return sum + (attributes[attribute] || 1) * weight;
-    }, 0);
+    const entries = weightEntriesForPosition(position);
+    let weightedRating = 0;
+    for (let i = 0; i < entries.length; i++) {
+        const entry = entries[i];
+        weightedRating += (attributes[entry[0]] || 1) * entry[1];
+    }
     return clampRating(weightedRating);
 }
 
 export function generateAttributes(position: string, baseRating: number): PlayerAttributes {
     const weights = weightsForPosition(position);
-    const attributes = [...attributeNames, ...extendedAttributeNames].reduce<Record<string, number>>((acc, attribute) => {
+    const acc: Record<string, number> = {};
+    for (let i = 0; i < ALL_ATTRIBUTE_NAMES.length; i++) {
+        const attribute = ALL_ATTRIBUTE_NAMES[i];
         const positionalWeight = weights[attribute] || 0.05;
         const bonus = Math.round(positionalWeight * 30);
         const spread = randInt(-12, 12);
         acc[attribute] = clampRating(baseRating + bonus + spread);
-        return acc;
-    }, {});
-    return withExtendedAttributes(attributes) as PlayerAttributes;
+    }
+    return acc as PlayerAttributes;
 }
 
 export function withExtendedAttributes(attributes: Record<string, number>): PlayerAttributes {
+    let missing = false;
+    for (let i = 0; i < extendedAttributeNames.length; i++) {
+        if (attributes[extendedAttributeNames[i]] === undefined) {
+            missing = true;
+            break;
+        }
+    }
+    if (!missing) return attributes as PlayerAttributes;
     const complete: Record<string, number> = { ...attributes };
-    extendedAttributeNames.forEach(name => {
+    for (let i = 0; i < extendedAttributeNames.length; i++) {
+        const name = extendedAttributeNames[i];
         if (complete[name] === undefined) {
             const source = complete[extendedAttributeSources[name]] || 50;
             complete[name] = clampRating(source + randInt(-8, 8));
         }
-    });
+    }
     return complete as PlayerAttributes;
 }
 
@@ -451,30 +545,35 @@ export function developPlayerAttributes<T extends {
     injury?: PlayerInjury | null;
     contract?: PlayerContract;
 }>(player: T, growthChance: number, options: DevelopPlayerOptions = {}): T {
+    const dynamicPotential = player.dynamicPotential ?? player.potential;
+    const injured = Boolean(player.injury && player.injury.weeksOut > 0);
+    if (player.skill >= dynamicPotential) {
+        return player;
+    }
+    if (injured) {
+        rand();
+        return player;
+    }
+
     const focusBonus = player.trainingFocus ? 0.04 : 0;
     const mentorBonus = options.mentorBonus ?? 0;
     const dnaTypes = Array.isArray(options.dnaTypes) ? options.dnaTypes : [];
-    const dnaAttributes = [...new Set(dnaTypes.flatMap(type => DNA_TYPES[type]?.attributes || []))];
+    const dnaAttributes = dnaTypes.length > 0 ? getDnaAttributes(dnaTypes) : [];
 
     const professionalismBonus = ((player.personality?.professionalism ?? 10) - 10) * 0.004;
     const workRateBonus = (((player.hidden?.workRate ?? 50) - 50) / 50) * 0.03;
-    const injured = player.injury && player.injury.weeksOut > 0;
-    const totalChance = injured
-        ? 0
-        : Math.max(0, growthChance + focusBonus + mentorBonus + (dnaAttributes.length ? (options.dnaGrowthBonus ?? 0.012) : 0)
-            + professionalismBonus + workRateBonus) * (options.multiplier ?? 1);
+    const totalChance = Math.max(0, growthChance + focusBonus + mentorBonus + (dnaAttributes.length ? (options.dnaGrowthBonus ?? 0.012) : 0)
+        + professionalismBonus + workRateBonus) * (options.multiplier ?? 1);
 
-    const dynamicPotential = player.dynamicPotential ?? player.potential;
-    if (player.skill >= dynamicPotential || rand() >= totalChance) {
+    if (rand() >= totalChance) {
         return player;
     }
 
     const currentAttributes = withExtendedAttributes(player.attributes || generateAttributes(player.position, player.skill || 50));
-    const weightedAttributes = Object.entries(weightsForPosition(player.position))
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 5)
-        .map(([attribute]) => attribute);
-    const preferredDnaAttributes = dnaAttributes.filter(attribute => currentAttributes[attribute] !== undefined);
+    const weightedAttributes = top5AttrsForPosition(player.position);
+    const preferredDnaAttributes = dnaAttributes.length > 0
+        ? dnaAttributes.filter(attribute => currentAttributes[attribute] !== undefined)
+        : [];
     const attributeToImprove = player.trainingFocus && currentAttributes[player.trainingFocus] !== undefined
         ? player.trainingFocus
         : preferredDnaAttributes.length > 0 && chance(options.dnaAttributeChance ?? 0.7)

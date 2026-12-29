@@ -149,18 +149,38 @@ function youthMatchTactics(tactics: { formation?: string; lineup?: Array<number 
     return { formation, lineup: tactics?.lineup };
 }
 
+const ATTACKER_POS_SET = new Set(['ST', 'CF', 'RW', 'LW', 'CAM', 'CM', 'RM', 'LM']);
+
 function availableYouthPlayers(players: Player[]): Player[] {
-    return players.filter(p => !p.loanedTo && !((p.suspension ?? 0) > 0) && !((p.injury?.weeksOut ?? 0) > 0));
+    const out: Player[] = [];
+    for (let i = 0; i < players.length; i++) {
+        const p = players[i];
+        if (!p.loanedTo && !((p.suspension ?? 0) > 0) && !((p.injury?.weeksOut ?? 0) > 0)) {
+            out.push(p);
+        }
+    }
+    return out;
 }
 
 // GDD #4: per-match development ratings and growth grades. `rating` may be a
 // real match rating (watched fixtures) or a synthesised one (auto-resolved).
-function applyMatchDevelopment(player: Player, rating: number, teamWon: boolean, teamDrew: boolean): Player {
+function applyMatchDevelopment(player: Player, rating: number, teamWon: boolean, teamDrew: boolean, goals = 0, assists = 0): Player {
     const tacticalScore = randInt(30, 95) + ((player.personality?.professionalism ?? 10) - 10);
     const mentalScore = randInt(30, 95) + ((player.personality?.composure ?? 10) - 10);
-    const trend = [...(player.development?.trend || []), rating].slice(-10);
-    const matches = (player.youthStats?.matches || 0) + 1;
-    const ratingSum = (player.youthStats?.ratingSum || 0) + rating;
+    const prevTrend = player.development?.trend;
+    let trend: number[];
+    if (!prevTrend || prevTrend.length === 0) {
+        trend = [rating];
+    } else if (prevTrend.length < 10) {
+        trend = prevTrend.slice();
+        trend.push(rating);
+    } else {
+        trend = prevTrend.slice(prevTrend.length - 9);
+        trend.push(rating);
+    }
+    const prevStats = player.youthStats;
+    const matches = (prevStats?.matches || 0) + 1;
+    const ratingSum = (prevStats?.ratingSum || 0) + rating;
     const developed: Player = {
         ...player,
         development: {
@@ -172,8 +192,8 @@ function applyMatchDevelopment(player: Player, rating: number, teamWon: boolean,
         },
         youthStats: {
             matches,
-            goals: player.youthStats?.goals || 0,
-            assists: player.youthStats?.assists || 0,
+            goals: (prevStats?.goals || 0) + goals,
+            assists: (prevStats?.assists || 0) + assists,
             avgRating: Math.round((ratingSum / matches) * 10) / 10,
             ratingSum
         }
@@ -205,18 +225,7 @@ function creditParticipant(
         assists?: number;
     }
 ): void {
-    let updated = applyMatchDevelopment(map.get(player.id) || player, rating, teamWon, teamDrew);
-    if ((goals || assists) && updated.youthStats) {
-        updated = {
-            ...updated,
-            youthStats: {
-                ...updated.youthStats,
-                goals: (updated.youthStats.goals || 0) + goals,
-                assists: (updated.youthStats.assists || 0) + assists
-            }
-        };
-    }
-    map.set(player.id, updated);
+    map.set(player.id, applyMatchDevelopment(map.get(player.id) || player, rating, teamWon, teamDrew, goals, assists));
 }
 
 // Simulates one round of youth fixtures for every age group. Only the players
@@ -251,14 +260,19 @@ export function playYouthRound(
 
         const { formation, lineup } = youthMatchTactics(youthTactics[comp.id]);
         const eleven = MatchEngine.getBestEleven(available, formation, lineup);
-        pairings.forEach(({ home, away }) => {
+        const playerStrength = MatchEngine.calculateStrength(eleven);
+        const teamIdxMap = new Map<string, number>();
+        for (let ti = 0; ti < league.teams.length; ti++) teamIdxMap.set(league.teams[ti], ti);
+        const strengthOf = (team: string) => {
+            if (team === league.playerTeam) return playerStrength;
+            const idx = teamIdxMap.get(team) ?? -1;
+            const raw = (league.strengths[idx] || 45) + aiStrengthModifier;
+            return raw < 1 ? 1 : raw > 99 ? 99 : raw;
+        };
+        for (let pi = 0; pi < pairings.length; pi++) {
+            const { home, away } = pairings[pi];
             const playerInvolved = home === league.playerTeam || away === league.playerTeam;
-            if (playerInvolved && !cached && eleven.length < 5) return;
-            const strengthOf = (team: string) => {
-                if (team === league.playerTeam) return MatchEngine.calculateStrength(eleven);
-                const idx = league.teams.indexOf(team);
-                return Math.max(1, Math.min(99, (league.strengths[idx] || 45) + aiStrengthModifier));
-            };
+            if (playerInvolved && !cached && eleven.length < 5) continue;
             // Preserve a watched result exactly; only auto-resolve unwatched ties.
             const result = (playerInvolved && cached)
                 ? { homeGoals: cached.report.homeGoals, awayGoals: cached.report.awayGoals }
@@ -302,21 +316,21 @@ export function playYouthRound(
                     delete pendingResults[comp.id];
                 } else {
                     // Auto-resolved: only the fielded XI participates.
-                    const participants = eleven.map(slot => slot.player);
-                    participants.forEach(p => {
+                    const participants = new Array<Player>(eleven.length);
+                    const attackers: Player[] = [];
+                    for (let ei = 0; ei < eleven.length; ei++) {
+                        const p = eleven[ei].player;
+                        participants[ei] = p;
                         creditParticipant(updatedById, p, { rating: syntheticRating(won, drew), teamWon: won, teamDrew: drew });
-                    });
+                        if (ATTACKER_POS_SET.has(p.position)) attackers.push(p);
+                    }
                     // Attribute goals to fielded attacking players.
-                    const attackers = participants.filter(p => ['ST', 'CF', 'RW', 'LW', 'CAM', 'CM', 'RM', 'LM'].includes(p.position));
                     const scorerPool = attackers.length ? attackers : participants;
                     for (let g = 0; g < ourGoals && scorerPool.length > 0; g++) {
                         const scorer = pick(scorerPool);
                         const current = updatedById.get(scorer.id);
                         if (current?.youthStats) {
-                            updatedById.set(scorer.id, {
-                                ...current,
-                                youthStats: { ...current.youthStats, goals: current.youthStats.goals + 1 }
-                            });
+                            current.youthStats.goals += 1;
                         }
                     }
                 }
@@ -327,7 +341,7 @@ export function playYouthRound(
                     won, drew
                 });
             }
-        });
+        }
 
         tables[comp.id] = { ...league, table };
     });

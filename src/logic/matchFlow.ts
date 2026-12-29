@@ -56,18 +56,49 @@ export function applyResultToSquad<T extends SquadPlayerLike>(
     const isWinner = (isPlayerHome && result.result === 'H') || (!isPlayerHome && result.result === 'A');
     const isDraw = result.result === 'D';
     const ourCleanSheet = isPlayerHome ? result.homeCleanSheet : result.awayCleanSheet;
-    return squad.map(p => {
-        if (!result.playedPlayers.includes(p.id)) return p;
-        const goalsInMatch = result.scorers.filter(id => id === p.id).length;
-        const assistsInMatch = result.assists.filter(id => id === p.id).length;
-        const cardsForPlayer = result.cards.filter(c => c.playerId === p.id);
-        const injuryForPlayer = result.injuries.find(i => i.playerId === p.id);
+
+    const playedSet = new Set<number | string>(result.playedPlayers);
+    const goalCounts = new Map<number | string, number>();
+    for (let i = 0; i < result.scorers.length; i++) {
+        const id = result.scorers[i];
+        goalCounts.set(id, (goalCounts.get(id) || 0) + 1);
+    }
+    const assistCounts = new Map<number | string, number>();
+    for (let i = 0; i < result.assists.length; i++) {
+        const id = result.assists[i];
+        assistCounts.set(id, (assistCounts.get(id) || 0) + 1);
+    }
+    const yellowCounts = new Map<number | string, number>();
+    const redCounts = new Map<number | string, number>();
+    for (let i = 0; i < result.cards.length; i++) {
+        const c = result.cards[i];
+        if (c.card === 'yellow') yellowCounts.set(c.playerId, (yellowCounts.get(c.playerId) || 0) + 1);
+        else if (c.card === 'red') redCounts.set(c.playerId, (redCounts.get(c.playerId) || 0) + 1);
+    }
+    const injuryMap = new Map<number | string, { type: string; weeksOut: number }>();
+    for (let i = 0; i < result.injuries.length; i++) {
+        const inj = result.injuries[i];
+        if (!injuryMap.has(inj.playerId)) injuryMap.set(inj.playerId, inj);
+    }
+
+    const formDelta = isWinner ? 5 : isDraw ? 1 : -3;
+    const moraleDelta = isWinner ? 3 : isDraw ? 0 : -3;
+    const out = new Array<T>(squad.length);
+    for (let i = 0; i < squad.length; i++) {
+        const p = squad[i];
+        if (!playedSet.has(p.id)) {
+            out[i] = p;
+            continue;
+        }
+        const goalsInMatch = goalCounts.get(p.id) || 0;
+        const assistsInMatch = assistCounts.get(p.id) || 0;
+        const yellowsThisMatch = yellowCounts.get(p.id) || 0;
+        const redsThisMatch = redCounts.get(p.id) || 0;
+        const injuryForPlayer = injuryMap.get(p.id);
         const rating = result.ratings[p.id] || 6;
         const apps = p.stats.appearances;
         const ratingSum = (p.stats.ratingSum ?? (p.stats.avgRating || 0) * apps) + rating;
         const newAvg = Math.round(ratingSum / (apps + 1) * 10) / 10;
-        const yellowsThisMatch = cardsForPlayer.filter(c => c.card === 'yellow').length;
-        const redsThisMatch = cardsForPlayer.filter(c => c.card === 'red').length;
         const redCard = redsThisMatch > 0;
         // Prefer the live engine's minutes-based end-of-match fitness; fall back
         // to a flat drain for results without per-player fitness (legacy paths).
@@ -81,10 +112,10 @@ export function applyResultToSquad<T extends SquadPlayerLike>(
             yellowCards: yellowsThisMatch,
             priorSeasonYellows: p.stats.yellowCards || 0
         });
-        return {
+        out[i] = {
             ...p,
-            form: clamp(p.form + (isWinner ? 5 : isDraw ? 1 : -3), 1, 100),
-            morale: clamp((p.morale ?? 75) + (isWinner ? 3 : isDraw ? 0 : -3), 5, 100),
+            form: clamp(p.form + formDelta, 1, 100),
+            morale: clamp((p.morale ?? 75) + moraleDelta, 5, 100),
             fitness,
             suspension: ban > 0 ? ban : p.suspension,
             injury: injuryForPlayer ? { type: injuryForPlayer.type, weeksOut: injuryForPlayer.weeksOut } : p.injury,
@@ -100,7 +131,8 @@ export function applyResultToSquad<T extends SquadPlayerLike>(
                 avgRating: newAvg
             }
         };
-    });
+    }
+    return out;
 }
 
 // Applies a finished league result and simulates the rest of that round using
