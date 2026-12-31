@@ -43,6 +43,7 @@ test.describe('Dynasty Academy Manager smoke', () => {
 
         const playMatchIfReady = async () => {
             await matchdayNav.click();
+            await expect(page.getByRole('heading', { name: 'Matchday' })).toBeVisible();
             const matchButton = page.locator('.hero-card button');
             if ((await matchButton.innerText()) === 'Play Match') {
                 await matchButton.click();
