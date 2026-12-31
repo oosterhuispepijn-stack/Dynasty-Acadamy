@@ -2,6 +2,7 @@ import React from 'react';
 import { splitAcademyByAgeGroup, promotionCheck } from '../logic/youth';
 import { toGrade } from '../logic/constants';
 import { visibilityForAge } from '../logic/player';
+import { canShowEliteBadge } from '../logic/playerVisibility';
 import Face from './Face';
 import Icon from './Icon';
 import { activateProps } from './a11y';
@@ -117,7 +118,7 @@ const Academy = ({ academy, week, onPlayerClick, onPromote, onDecideYouth, compa
                                                         {p.loanedTo && <span className="stat-badge" style={{ marginLeft: '8px', fontSize: '0.6rem' }}>ON LOAN</span>}
                                                         {p.injury && p.injury.weeksOut > 0 && <Icon name="injury" size={14} title="Injured" style={{ marginLeft: '8px', color: 'var(--down)', verticalAlign: 'middle' }} />}
                                                         {p.protection?.wonderkidStatus && <Icon name="shield" size={14} title="Wonderkid Protection" style={{ marginLeft: '6px', color: 'var(--up)', verticalAlign: 'middle' }} />}
-                                                        {p.potential >= 88 && <Icon name="star" size={14} title="Elite potential" style={{ marginLeft: '6px', color: 'var(--tier-good)', verticalAlign: 'middle' }} />}
+                                                        {canShowEliteBadge(p) && p.potential >= 88 && <Icon name="star" size={14} title="Elite potential" style={{ marginLeft: '6px', color: 'var(--tier-good)', verticalAlign: 'middle' }} />}
                                                     </div>
                                                     <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
                                                         {p.contract?.type === 'professional' ? 'Pro contract' : 'Scholarship'}

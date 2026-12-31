@@ -9,6 +9,15 @@ import {
     normalizeSaveRecord,
     renamePlayerClub
 } from '../../src/logic/saveCompatibility';
+import {
+    canShowEliteBadge,
+    canShowWorkRate,
+    formatPlayerPotential,
+    formatPlayerRating,
+    isExternallyMasked,
+    maskScoutedTarget,
+    scoutLevelFromAccuracy
+} from '../../src/logic/playerVisibility';
 import type { Player, World } from '../../src/types/game';
 
 function newSave(seed: number): Session {
@@ -263,5 +272,54 @@ describe('wave 2 summary, MatchPrep union, and advisory checklist regressions', 
         s.settings = { ...s.settings, advisoryTasks: true };
         const roundTripped = Session.fromSave(JSON.parse(JSON.stringify(s.toSave())) as Record<string, unknown>);
         expect(roundTripped.settings.advisoryTasks).toBe(true);
+    });
+});
+
+describe('player visibility and fog-of-war helper', () => {
+    it('maps scouting accuracy thresholds to scout levels', () => {
+        expect(scoutLevelFromAccuracy(0)).toBe(0);
+        expect(scoutLevelFromAccuracy(29)).toBe(0);
+        expect(scoutLevelFromAccuracy(30)).toBe(1);
+        expect(scoutLevelFromAccuracy(64)).toBe(1);
+        expect(scoutLevelFromAccuracy(65)).toBe(2);
+        expect(scoutLevelFromAccuracy(94)).toBe(2);
+        expect(scoutLevelFromAccuracy(95)).toBe(3);
+    });
+
+    it('masks rough scouted targets and reveals fully scouted ones', () => {
+        const base = newSave(63).club.squad[0];
+        const rough = maskScoutedTarget({ ...base, watched: 1, isExternalRecruit: false, scoutedLevel: 0 }, 0);
+        expect(isExternallyMasked(rough)).toBe(true);
+        expect(rough.scoutedLevel).toBe(1);
+        expect(formatPlayerRating(rough).numeric).toBeNull();
+        expect(formatPlayerPotential(rough).numeric).toBeNull();
+        expect(canShowEliteBadge(rough)).toBe(false);
+        expect(canShowWorkRate(rough)).toBe(false);
+
+        const complete = maskScoutedTarget({ ...base, watched: 10, scoutedLevel: 0 }, 0);
+        expect(isExternallyMasked(complete)).toBe(false);
+        expect(complete.scoutedLevel).toBe(3);
+        expect(formatPlayerRating(complete).numeric).toBe(base.skill);
+    });
+
+    it('gates age-band ratings, potentials, elite badges, and work rate for U13/U15', () => {
+        const base = newSave(64).club.squad[0];
+        const u13: Player = { ...base, age: 13, skill: 55, potential: 90, dynamicPotential: 90, isExternalRecruit: false };
+        const u15: Player = { ...base, age: 15, skill: 60, potential: 88, dynamicPotential: 88, isExternalRecruit: false };
+        const u17: Player = { ...base, age: 17, skill: 65, potential: 90, dynamicPotential: 90, isExternalRecruit: false };
+
+        expect(formatPlayerRating(u13).label).toMatch(/^[A-F]$/);
+        expect(formatPlayerPotential(u13).label).toMatch(/^[A-F]$/);
+        expect(canShowEliteBadge(u13)).toBe(false);
+        expect(canShowWorkRate(u13)).toBe(false);
+
+        expect(formatPlayerPotential(u15).label).toContain('–');
+        expect(canShowEliteBadge(u15)).toBe(false);
+        expect(canShowWorkRate(u15)).toBe(false);
+
+        expect(formatPlayerRating(u17).numeric).toBe(65);
+        expect(formatPlayerPotential(u17).numeric).toBe(90);
+        expect(canShowEliteBadge(u17)).toBe(true);
+        expect(canShowWorkRate(u17)).toBe(true);
     });
 });

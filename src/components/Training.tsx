@@ -1,5 +1,6 @@
 import React from 'react';
 import { displayPositionForAge, isGoalkeeper } from '../logic/player';
+import { canShowWorkRate, formatPlayerPotential, formatPlayerRating } from '../logic/playerVisibility';
 import Face from './Face';
 import { activateProps } from './a11y';
 import type { Club, Player } from '../types/game';
@@ -62,14 +63,14 @@ const Training = ({ club, onSetFocus, onSetMentor, onPlayerClick, mentors }: Tra
                                     <div>
                                         <div role="button" style={{ fontWeight: 700, cursor: 'pointer' }} {...activateProps(() => onPlayerClick?.(p))}>{p.name}</div>
                                         <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-                                            {displayPositionForAge(p.position, p.age)} • Work rate: {(p.hidden?.workRate ?? 0) >= 70 ? 'High' : (p.hidden?.workRate ?? 0) >= 40 ? 'Average' : 'Low'}
+                                            {displayPositionForAge(p.position, p.age)} • Work rate: {canShowWorkRate(p) ? ((p.hidden?.workRate ?? 0) >= 70 ? 'High' : (p.hidden?.workRate ?? 0) >= 40 ? 'Average' : 'Low') : 'Assessing'}
                                             {p.development?.lastMatchRating ? ` • Last youth rating: ${p.development.lastMatchRating}` : ''}
                                         </div>
                                     </div>
                                 </div>
                             </td>
                             <td>{p.age}</td>
-                            <td className="mono" style={{ fontWeight: 700 }}>{p.skill} <span style={{ color: 'var(--paper-dim)' }}>→ {p.dynamicPotential ?? p.potential}</span></td>
+                            <td className="mono" style={{ fontWeight: 700 }}>{formatPlayerRating(p).label} <span style={{ color: 'var(--paper-dim)' }}>→ {formatPlayerPotential(p).label}</span></td>
                             <td>
                                 {p.injury && p.injury.weeksOut > 0
                                     ? <span className="status-pill status-warn">{p.injury.type} ({p.injury.weeksOut}w)</span>

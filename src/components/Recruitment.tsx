@@ -3,6 +3,7 @@ import { RECRUIT_ACTIONS, PROTECTION_ACTIONS, canRecruitExternally, eliteStatus,
 import { money } from '../logic/constants';
 import { displayPositionForAge } from '../logic/player';
 import { recruitmentEstimate } from '../logic/scouting';
+import { formatPlayerPotential } from '../logic/playerVisibility';
 import Face from './Face';
 import Icon from './Icon';
 import { activateProps } from './a11y';
@@ -147,7 +148,7 @@ const Recruitment = ({ club, targets, onFindTargets, onRecruitAction, onProtecti
                         <tr key={p.id} {...activateProps(() => onPlayerClick?.(p))} style={{ cursor: 'pointer' }}>
                             <td><div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}><Face seed={`${p.id}-${p.name}`} age={p.age} size={28} title={p.name} /><strong>{p.name}</strong></div></td>
                             <td>{p.age}</td>
-                            <td>{p.potential}</td>
+                            <td>{formatPlayerPotential(p).label}</td>
                             <td>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                                     <span style={{ fontWeight: 800, color: (p.homegrownAttachment || 50) >= 70 ? 'var(--success-color)' : (p.homegrownAttachment || 50) < 45 ? 'var(--danger-color)' : 'var(--text-color)' }}>{p.homegrownAttachment || 50}</span>

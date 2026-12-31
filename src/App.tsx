@@ -38,6 +38,7 @@ const Competitions = lazy(() => import('./components/Competitions'));
 const Legacy = lazy(() => import('./components/Legacy'));
 const Registration = lazy(() => import('./components/Registration'));
 const CalendarModal = lazy(() => import('./components/CalendarModal'));
+const QuickSearchModal = lazy(() => import('./components/QuickSearchModal'));
 const NewSaveWizard = lazy(() => import('./components/NewSaveWizard'));
 const ManagerScreen = lazy(() => import('./components/ManagerScreen'));
 const MapScreen = lazy(() => import('./components/MapScreen'));
@@ -268,6 +269,7 @@ function App() {
   const [showCompareModal, setShowCompareModal] = useState(false);
   const [playerIdCounter, setPlayerIdCounter] = useState(initialSession.playerIdCounter);
   const [showCalendarModal, setShowCalendarModal] = useState(false);
+  const [showQuickSearch, setShowQuickSearch] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [scoutReports, setScoutReports] = useState<Player[]>(initialSession.scoutReports);
   const [transferTargets, setTransferTargets] = useState<Player[]>(initialSession.transferTargets);
@@ -293,6 +295,18 @@ function App() {
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
   }, []);
+
+  useEffect(() => {
+    if (!gameStarted || world.gameOver) return undefined;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setShowQuickSearch(prev => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [gameStarted, world.gameOver]);
 
   // A live match belongs to the save that started it; leaving that save must
   // drop it, or its result would later be applied to a different club.
@@ -1387,6 +1401,7 @@ function App() {
         unreadCount={unreadInbox}
         onNavigate={navigateToView}
         onOpenCalendar={() => setShowCalendarModal(true)}
+        onOpenSearch={() => setShowQuickSearch(true)}
         onReturnHome={returnHome}
         onSaveGame={() => saveGame()}
         mobileOpen={mobileSidebarOpen}
@@ -1605,11 +1620,34 @@ function App() {
             onClose={() => setShowCalendarModal(false)}
             schedule={schedule}
             fixtures={allPlayerFixtures}
+            deadlines={[
+              ...(world.academyUpgrade ? [{ week: week + world.academyUpgrade.weeksLeft, day: 7, label: `Academy Lv ${world.academyUpgrade.targetLevel}`, kind: 'upgrade' as const }] : []),
+              ...(world.facilityUpgrade ? [{ week: week + world.facilityUpgrade.weeksLeft, day: 7, label: `Facility upgrade done`, kind: 'upgrade' as const }] : []),
+              ...(world.stadiumUpgrade ? [{ week: week + world.stadiumUpgrade.weeksLeft, day: 7, label: `Stadium +${world.stadiumUpgrade.seats}`, kind: 'upgrade' as const }] : []),
+              ...((world.scoutMissions || []) as Array<{ country?: string; weeksRemaining?: number }>).map(m => ({
+                week: week + (m.weeksRemaining ?? 1),
+                day: 7,
+                label: `Scout report: ${m.country ? scoutCountryName(m.country) : 'Abroad'}`,
+                kind: 'scouting' as const
+              }))
+            ]}
             clubName={club.name}
             clubId={club.id}
             currentWeek={week}
             currentDay={day}
             season={season}
+          />
+        )}
+        {showQuickSearch && (
+          <QuickSearchModal
+            club={club}
+            availableViews={getAvailableViews(club.gameMode)}
+            scoutReports={scoutReports}
+            transferTargets={transferTargets}
+            staffRevealLevel={scoutRevealLevel(club)}
+            onNavigate={navigateToView}
+            onSelectPlayer={setSelectedPlayer}
+            onClose={() => setShowQuickSearch(false)}
           />
         )}
       </Suspense>

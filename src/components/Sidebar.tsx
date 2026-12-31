@@ -71,13 +71,14 @@ export interface SidebarProps {
     unreadCount: number;
     onNavigate: (view: string) => void;
     onOpenCalendar: () => void;
+    onOpenSearch?: () => void;
     onReturnHome: () => void;
     onSaveGame: () => void;
     mobileOpen: boolean;
     onCloseMobile?: () => void;
 }
 
-const Sidebar = ({ activeView, clubName, clubIdentity, gameMode, availableViews, unreadCount, onNavigate, onOpenCalendar, onReturnHome, onSaveGame, mobileOpen, onCloseMobile }: SidebarProps) => {
+const Sidebar = ({ activeView, clubName, clubIdentity, gameMode, availableViews, unreadCount, onNavigate, onOpenCalendar, onOpenSearch, onReturnHome, onSaveGame, mobileOpen, onCloseMobile }: SidebarProps) => {
     const drawerRef = useDialog<HTMLElement>(onCloseMobile, mobileOpen);
     const modeLabels: Record<string, string> = {
         coach: 'Coach Mode',
@@ -161,6 +162,16 @@ const Sidebar = ({ activeView, clubName, clubIdentity, gameMode, availableViews,
                     })}
                 </nav>
                 <div className="sidebar-actions">
+                    {onOpenSearch && (
+                        <button
+                            type="button"
+                            className="sidebar-control-button"
+                            style={{ width: '100%', marginBottom: '6px' }}
+                            onClick={() => { onOpenSearch(); if (onCloseMobile) onCloseMobile(); }}
+                        >
+                            Search (Ctrl+K)
+                        </button>
+                    )}
                     <div className="sidebar-action-row">
                         <button className="sidebar-control-button" onClick={() => { onReturnHome(); if (onCloseMobile) onCloseMobile(); }}>Home</button>
                         <button className="sidebar-control-button" onClick={() => { onSaveGame(); if (onCloseMobile) onCloseMobile(); }}>Save</button>

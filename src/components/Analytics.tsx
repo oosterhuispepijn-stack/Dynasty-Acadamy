@@ -1,5 +1,6 @@
 import React from 'react';
 import { money } from '../logic/constants';
+import { formatPlayerPotential } from '../logic/playerVisibility';
 import Face from './Face';
 import { activateProps } from './a11y';
 import { ResultsBars } from './Charts';
@@ -109,12 +110,16 @@ const Analytics = ({ club, schedule, weeklyWageBill, report, onPlayerClick }: An
             <div className="two-col-grid">
                 <div className="card">
                     <h3>Top Potential Prospects</h3>
-                    {[...club.academy].sort((a, b) => (b.dynamicPotential || b.potential) - (a.dynamicPotential || a.potential)).slice(0, 5).map(player => (
-                        <div role="button" key={player.id} className="progress-item" style={{ cursor: 'pointer' }} {...activateProps(() => onPlayerClick?.(player))}>
-                            <div className="progress-label"><span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><Face seed={`${player.id}-${player.name}`} age={player.age} size={22} title={player.name} />{player.name}</span><span>{player.dynamicPotential || player.potential}</span></div>
-                            <div className="progress-bar"><div className="progress-fill" style={{ width: `${player.dynamicPotential || player.potential}%` }}></div></div>
-                        </div>
-                    ))}
+                    {[...club.academy]
+                        .map(player => ({ player, pot: formatPlayerPotential(player) }))
+                        .sort((a, b) => b.pot.barPct - a.pot.barPct)
+                        .slice(0, 5)
+                        .map(({ player, pot }) => (
+                            <div role="button" key={player.id} className="progress-item" style={{ cursor: 'pointer' }} {...activateProps(() => onPlayerClick?.(player))}>
+                                <div className="progress-label"><span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><Face seed={`${player.id}-${player.name}`} age={player.age} size={22} title={player.name} />{player.name}</span><span>{pot.label}</span></div>
+                                <div className="progress-bar"><div className="progress-fill" style={{ width: `${pot.barPct}%` }}></div></div>
+                            </div>
+                        ))}
                 </div>
                 <div className="card">
                     <h3>Development Trends (last youth ratings)</h3>

@@ -1,5 +1,6 @@
 import React from 'react';
 import { getDateForWeekAndDay } from '../logic/dateUtils';
+import { formatPlayerRating } from '../logic/playerVisibility';
 import Face from './Face';
 import { activateProps } from './a11y';
 import { AcademyPipeline, ResultsBars } from './Charts';
@@ -237,17 +238,20 @@ const Dashboard = ({
                             <h3>Player Development</h3>
                             <span className="kicker">Academy</span>
                         </div>
-                        {prospects.length > 0 ? prospects.map(p => (
-                            <div role="button" key={p.id} className="progress-item" style={{ cursor: 'pointer' }} {...activateProps(() => onPlayerClick?.(p))}>
-                                <div className="progress-label">
-                                    <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><Face seed={`${p.id}-${p.name}`} age={p.age} size={22} title={p.name} />{p.name}</span>
-                                    <span className="mono" style={{ color: 'var(--paper)', fontWeight: 700 }}>{Math.min(99, Math.floor(p.skill * 1.2))}%</span>
+                        {prospects.length > 0 ? prospects.map(p => {
+                            const rating = formatPlayerRating(p);
+                            return (
+                                <div role="button" key={p.id} className="progress-item" style={{ cursor: 'pointer' }} {...activateProps(() => onPlayerClick?.(p))}>
+                                    <div className="progress-label">
+                                        <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><Face seed={`${p.id}-${p.name}`} age={p.age} size={22} title={p.name} />{p.name}</span>
+                                        <span className="mono" style={{ color: 'var(--paper)', fontWeight: 700 }}>{rating.label}</span>
+                                    </div>
+                                    <div className="progress-bar">
+                                        <div className="progress-fill" style={{ width: `${rating.barPct}%` }}></div>
+                                    </div>
                                 </div>
-                                <div className="progress-bar">
-                                    <div className="progress-fill" style={{ width: `${Math.min(99, p.skill * 1.2)}%` }}></div>
-                                </div>
-                            </div>
-                        )) : (
+                            );
+                        }) : (
                             <p style={{ color: 'var(--text-secondary)', fontStyle: 'italic' }}>No prospects in academy</p>
                         )}
                     </div>

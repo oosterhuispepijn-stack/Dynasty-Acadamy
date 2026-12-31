@@ -256,4 +256,60 @@ test.describe('hardening regressions', () => {
         await expect(page.locator('.player-modal-content')).toBeVisible();
         await checkNoOverflow('PlayerModal');
     });
+
+    test('quick search (Ctrl+K) navigates to screens and opens players', async ({ page }) => {
+        await freshStart(page);
+        await startNewSave(page);
+
+        await page.keyboard.press('Control+k');
+        const dialog = page.getByRole('dialog', { name: 'Quick Search' });
+        await expect(dialog).toBeVisible();
+        const input = dialog.getByLabel('Quick search screens and players');
+        await input.fill('Finances');
+        await page.keyboard.press('Enter');
+        await expect(dialog).toHaveCount(0);
+        await expect(page.getByRole('heading', { name: 'Finances' })).toBeVisible();
+
+        // Grab a squad player name, then open via Ctrl+K
+        await page.locator('#sidebar').getByRole('button', { name: 'Squad', exact: true }).click();
+        await expect(page.getByRole('heading', { name: 'First Team Squad' })).toBeVisible();
+        const firstPlayerName = (await page.locator('table tbody tr').first().locator('td').nth(1).locator('span').first().innerText()).trim();
+        await page.keyboard.press('Control+k');
+        await expect(dialog).toBeVisible();
+        await input.fill(firstPlayerName);
+        await dialog.getByRole('option', { name: new RegExp(firstPlayerName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }).first().click();
+        await expect(page.getByRole('dialog').filter({ hasText: firstPlayerName })).toBeVisible();
+        await page.keyboard.press('Escape');
+    });
+
+    test('scouting respects fog-of-war when opening rough scout reports', async ({ page }) => {
+        await freshStart(page);
+        await startNewSave(page);
+
+        await page.locator('#sidebar').getByRole('button', { name: 'Scouting', exact: true }).click();
+        await expect(page.getByRole('heading', { name: 'Scouting', exact: true })).toBeVisible();
+        await page.getByRole('button', { name: 'Send Scouts Out' }).click();
+        await expect(page.locator('table tbody tr').first()).toBeVisible();
+        await page.locator('table tbody tr').first().click();
+
+        const modal = page.locator('.player-modal-content');
+        await expect(modal).toBeVisible();
+        await expect(modal.getByText(/SCOUTING \d\/3/)).toBeVisible();
+        await expect(modal.getByText('Unknown').first()).toBeVisible();
+    });
+
+    test('calendar displays transfer window milestone deadlines', async ({ page }) => {
+        await freshStart(page);
+        await startNewSave(page);
+
+        await page.getByRole('button', { name: /View Calendar/ }).click();
+        const calendar = page.getByRole('dialog', { name: /\d{4}/ });
+        await expect(calendar).toBeVisible();
+        // Week 1 opens on Monday 31 August 2026; Week 5 closes on Sunday 4 October 2026.
+        await expect(calendar.getByText('Summer opens')).toBeVisible();
+        await calendar.getByRole('button', { name: 'Next month' }).click();
+        await calendar.getByRole('button', { name: 'Next month' }).click();
+        await expect(calendar.getByText('Summer closes')).toBeVisible();
+        await expect(calendar.getByText(/Windows & Club Deadlines/)).toBeVisible();
+    });
 });

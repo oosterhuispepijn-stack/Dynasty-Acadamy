@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ACADEMY_RETAIN_POTENTIAL, RETAIN_DEADLINE_WEEK } from '../logic/rules.ts';
 import { needsDecision } from '../logic/youthContracts.ts';
+import { formatPlayerPotential } from '../logic/playerVisibility.ts';
 import type { Player } from '../types/game.ts';
 
 interface RetainReleasePanelProps {
@@ -51,7 +52,7 @@ const RetainReleasePanel: React.FC<RetainReleasePanelProps> = ({ academy, week, 
                                 </td>
                                 <td>{p.age}</td>
                                 <td>{p.contract?.type || 'registration'}</td>
-                                <td>{p.potential}</td>
+                                <td>{formatPlayerPotential(p).label}</td>
                                 <td>
                                     {leaving ? (
                                         <span style={{ color: 'var(--down)' }}>

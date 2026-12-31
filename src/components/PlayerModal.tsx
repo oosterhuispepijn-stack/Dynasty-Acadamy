@@ -1,6 +1,6 @@
 import React from 'react';
 import { useDialog } from './a11y';
-import { ATTRIBUTE_GROUPS, toTwentyScale, money, STORY_ARCHETYPES, ownLookup } from '../logic/constants';
+import { ATTRIBUTE_GROUPS, toGrade, toTwentyScale, money, STORY_ARCHETYPES, ownLookup } from '../logic/constants';
 import { displayPositionForAge, isGoalkeeper, marketValue, potentialTier, visibilityForAge } from '../logic/player';
 import { GROUP_LABELS, ATTRIBUTE_LABELS, PERSONALITY_LABELS, attrColor, deriveProsAndCons } from '../logic/playerDisplay';
 import { recruitmentEstimate } from '../logic/scouting';
@@ -178,7 +178,7 @@ const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare, origin }: 
                             <div style={{ display: 'flex', gap: '6px', marginTop: '6px', flexWrap: 'nowrap', alignItems: 'center' }}>
                                 <span className={posBadgeClass(player)} style={{ padding: '2px 8px', fontSize: '0.65rem' }}>{displayPosition}</span>
                                 <span className="stat-badge" style={{ padding: '2px 8px', fontSize: '0.65rem' }}>{player.age} YRS</span>
-                                <span className="stat-badge" style={{ padding: '2px 8px', fontSize: '0.65rem', background: 'rgba(6,182,212,0.12)' }}>{externalMasked ? `SCOUTING ${scoutLevel}/3` : potentialTier(player).toUpperCase()}</span>
+                                <span className="stat-badge" style={{ padding: '2px 8px', fontSize: '0.65rem', background: 'rgba(6,182,212,0.12)' }}>{externalMasked ? `SCOUTING ${scoutLevel}/3` : visibility.showPotential === true ? potentialTier(player).toUpperCase() : visibility.grades ? `GRADE ${toGrade(player.potential)}` : 'ASSESSING'}</span>
                                 {!externalMasked && player.archetype && ownLookup(STORY_ARCHETYPES, player.archetype) && <span className="stat-badge" style={{ padding: '2px 8px', fontSize: '0.65rem', background: 'rgba(255,255,255,0.05)', color: 'var(--accent-color)' }}>{ownLookup(STORY_ARCHETYPES, player.archetype)!.name.toUpperCase()}</span>}
                                 {registrationBadge && <span className="stat-badge" style={{ padding: '2px 8px', fontSize: '0.65rem', background: 'rgba(79,209,123,0.12)', color: 'var(--up)' }}>{registrationBadge}</span>}
                             </div>
