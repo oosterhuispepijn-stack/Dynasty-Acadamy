@@ -271,6 +271,8 @@ export class Session {
     scoutReports: Player[];
     transferTargets: Player[];
 
+    private _fastMutable = false;
+
     constructor(init: {
         week: number;
         season: number;
@@ -282,6 +284,7 @@ export class Session {
         settings: GameSettings;
         scoutReports?: Player[];
         transferTargets?: Player[];
+        fastMutable?: boolean;
     }) {
         this.week = init.week;
         this.season = init.season;
@@ -293,9 +296,10 @@ export class Session {
         this.settings = init.settings;
         this.scoutReports = init.scoutReports ?? [];
         this.transferTargets = init.transferTargets ?? [];
+        this._fastMutable = Boolean(init.fastMutable);
     }
 
-    static createNew(form: NewSaveForm = {}): Session {
+    static createNew(form: NewSaveForm & { fastMutable?: boolean } = {}): Session {
         const defaults = defaultNewSaveForm();
         const seed = Number.isFinite(form.seed) && form.seed !== 0 ? Number(form.seed) : 1;
         setSeed(seed);
@@ -406,7 +410,8 @@ export class Session {
             schedule: [],
             settings: defaultSettings(gameMode),
             scoutReports: [],
-            transferTargets: []
+            transferTargets: [],
+            fastMutable: form.fastMutable
         });
         session.syncRegistration();
         session.generateSchedule(1);
@@ -532,10 +537,39 @@ export class Session {
         return squadWages + staffWages;
     }
 
+    private _lastSyncClubId: string | undefined = undefined;
+    private _lastSyncClubName: string | undefined = undefined;
+    private _lastSyncLeagueName: string | undefined = undefined;
+    private _lastSyncCups: World['cups'] | undefined = undefined;
+    private _lastSyncCupDays: World['cupDays'] | undefined = undefined;
+    private _lastSyncContinental: World['continental'] | undefined = undefined;
+    private _lastSyncSchedule: ScheduleWeek[] | null = null;
+
     syncCalendar(): void {
-        const synced = syncCalendarState(this.club, this.world, this.schedule);
+        const club = this.club;
+        const world = this.world;
+        const schedule = this.schedule;
+        if (
+            this._lastSyncSchedule === schedule &&
+            this._lastSyncClubId === club.id &&
+            this._lastSyncClubName === club.name &&
+            this._lastSyncLeagueName === club.leagueName &&
+            this._lastSyncCups === world.cups &&
+            this._lastSyncCupDays === world.cupDays &&
+            this._lastSyncContinental === world.continental
+        ) {
+            return;
+        }
+        const synced = syncCalendarState(club, world, schedule);
         this.world = synced.world;
         this.schedule = synced.schedule;
+        this._lastSyncClubId = this.club.id;
+        this._lastSyncClubName = this.club.name;
+        this._lastSyncLeagueName = this.club.leagueName;
+        this._lastSyncCups = this.world.cups;
+        this._lastSyncCupDays = this.world.cupDays;
+        this._lastSyncContinental = this.world.continental;
+        this._lastSyncSchedule = this.schedule;
     }
 
     private _fixturesCacheClubId: string | undefined = undefined;
@@ -577,7 +611,13 @@ export class Session {
 
     dueFixture(): CalendarFixture | null {
         const now = absDay(this.week, this.day);
-        return this.playerFixtures().find(f => !f.played && absDay(f.week, f.day) <= now) || null;
+        const list = this.playerFixtures();
+        for (let i = 0; i < list.length; i++) {
+            const f = list[i];
+            if ((f.week - 1) * 7 + (f.day - 1) > now) break;
+            if (!f.played) return f;
+        }
+        return null;
     }
 
     nextFixture(): CalendarFixture | null {
@@ -597,7 +637,7 @@ export class Session {
     }
 
     dailyRecovery(): void {
-        this.club = recoverClubDaily(this.club);
+        this.club = recoverClubDaily(this.club, this._fastMutable);
     }
 
     pendingYouthDecisions(): Player[] {
@@ -787,7 +827,8 @@ export class Session {
             week,
             season,
             playerIdCounter: this.playerIdCounter,
-            settings: this.settings
+            settings: this.settings,
+            inPlace: this._fastMutable
         }) as { club: Club; world: World; playerIdCounter: number; scoutMissionReports?: Player[] };
 
         this.club = tick.club;
@@ -1034,12 +1075,13 @@ export class Session {
     }
 
     static bestPlayer(squad: Player[], ratings: Record<string, number> | undefined): { name: string; rating: number } | null {
-        if (!ratings) return null;
+        if (!ratings || !squad) return null;
         let best: { name: string; rating: number } | null = null;
-        for (const [id, rawRating] of Object.entries(ratings)) {
-            const player = (squad || []).find(p => String(p.id) === id);
-            if (!player) continue;
-            const rating = Number(rawRating);
+        for (let i = 0; i < squad.length; i++) {
+            const player = squad[i];
+            const raw = ratings[player.id as unknown as string];
+            if (raw === undefined) continue;
+            const rating = Number(raw);
             if (!Number.isFinite(rating)) continue;
             if (!best || rating > best.rating) {
                 best = { name: player.name, rating };
@@ -1049,25 +1091,43 @@ export class Session {
     }
 
     private serveSuspensions(result: Record<string, unknown>): void {
+        const squad = this.club.squad || [];
+        let hasSuspended = false;
+        for (let i = 0; i < squad.length; i++) {
+            if ((squad[i].suspension ?? 0) > 0) { hasSuspended = true; break; }
+        }
+        if (!hasSuspended) return;
         const played = new Set(((result.playedPlayers as Array<number | string>) || []).map(String));
-        this.club = {
-            ...this.club,
-            squad: (this.club.squad || []).map(p => {
+        if (this._fastMutable) {
+            for (let i = 0; i < squad.length; i++) {
+                const p = squad[i];
                 const ban = p.suspension ?? 0;
-                if (ban > 0 && !played.has(String(p.id))) {
-                    return { ...p, suspension: ban - 1 };
-                }
-                return p;
-            })
-        };
+                if (ban > 0 && !played.has(String(p.id))) p.suspension = ban - 1;
+            }
+            return;
+        }
+        let nextSquad: Player[] | null = null;
+        for (let i = 0; i < squad.length; i++) {
+            const p = squad[i];
+            const ban = p.suspension ?? 0;
+            if (ban > 0 && !played.has(String(p.id))) {
+                if (!nextSquad) nextSquad = squad.slice();
+                nextSquad[i] = { ...p, suspension: ban - 1 };
+            }
+        }
+        if (nextSquad) this.club = { ...this.club, squad: nextSquad };
     }
 
     completeContinental(result: Record<string, unknown>, prep: MatchPrep): { ok: boolean; message?: string; report?: Record<string, unknown> } {
         const fixture = prep.fixture!;
         const index = fixture.index ?? 0;
         const home = Boolean(prep.isPlayerHome);
-        const squadUpdate = applyResultToSquad(this.club.squad, result as unknown as MatchResult, home) as Player[];
-        this.club = { ...this.club, squad: squadUpdate };
+        const squadUpdate = applyResultToSquad(this.club.squad, result as unknown as MatchResult, home, this._fastMutable) as Player[];
+        if (this._fastMutable) {
+            this.club.squad = squadUpdate;
+        } else {
+            this.club = { ...this.club, squad: squadUpdate };
+        }
 
         const hg = Number(result.homeGoals ?? 0);
         const ag = Number(result.awayGoals ?? 0);
@@ -1164,6 +1224,7 @@ export class Session {
             ...this.world,
             inbox: [...newInbox, ...(this.world.inbox || [])].slice(0, 120)
         };
+        this._fixturesCacheValue = null;
         this.syncCalendar();
 
         const left = home ? this.club.name : fixture.opponent;
@@ -1197,7 +1258,8 @@ export class Session {
                 week: this.week,
                 season: this.season,
                 result: result as unknown as MatchResult,
-                prep
+                prep,
+                inPlace: this._fastMutable
             }) as {
                 ok: boolean;
                 message?: string;
@@ -1241,7 +1303,8 @@ export class Session {
                 schedule: this.schedule,
                 week: matchWeek,
                 result: result as unknown as MatchResult,
-                prep
+                prep,
+                inPlace: this._fastMutable
             }) as { club: Club; world: World; schedule: ScheduleWeek[]; playerMatch: ScheduleMatch };
             this.club = res.club;
             this.world = res.world;
@@ -1266,6 +1329,7 @@ export class Session {
         if (applied.ok) {
             this.serveSuspensions(result);
         }
+        this._fixturesCacheValue = null;
         this.syncCalendar();
         return applied;
     }

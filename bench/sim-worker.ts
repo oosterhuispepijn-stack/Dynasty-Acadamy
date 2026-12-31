@@ -1,7 +1,21 @@
-import { parentPort } from 'node:worker_threads';
-import { runSim, type SimRunConfig } from '../src/logic/sim.ts';
+import { parentPort, workerData } from 'node:worker_threads';
+import { runSim, type SimRunConfig, type SimRunStats } from '../src/logic/sim.ts';
 
-parentPort?.on('message', (msg: { idx: number; cfg: SimRunConfig }) => {
-    const stats = runSim(msg.cfg);
-    parentPort?.postMessage({ idx: msg.idx, seed: msg.cfg.seed, stats });
-});
+interface WorkerPayload {
+    configs: SimRunConfig[];
+    sab: SharedArrayBuffer;
+}
+
+const { configs, sab } = workerData as WorkerPayload;
+const nextIdx = new Int32Array(sab);
+const total = configs.length;
+const batch: Array<{ idx: number; seed: number; stats: SimRunStats }> = [];
+
+while (true) {
+    const idx = Atomics.add(nextIdx, 0, 1);
+    if (idx >= total) break;
+    const cfg = configs[idx];
+    batch.push({ idx, seed: cfg.seed, stats: runSim(cfg) });
+}
+
+parentPort?.postMessage(batch);

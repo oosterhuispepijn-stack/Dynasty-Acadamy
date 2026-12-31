@@ -354,7 +354,7 @@ export function migrateGameState(
 
 const clamp = (value: number, min: number, max: number): number => Math.max(min, Math.min(max, value));
 
-function tickPlayerCondition(player: Player, moraleBonus = 0, fitnessRecovery = 0): Player {
+function tickPlayerCondition(player: Player, moraleBonus = 0, fitnessRecovery = 0, inPlace = false): Player {
     // Fitness recovers day by day in Session (Phase C); suspensions are served per match played.
     void fitnessRecovery;
     const prevMorale = player.morale ?? 75;
@@ -362,6 +362,17 @@ function tickPlayerCondition(player: Player, moraleBonus = 0, fitnessRecovery = 
     const morale = clamp(prevMorale + moraleDrift + moraleBonus, 5, 100);
     const hasInjury = Boolean(player.injury && player.injury.weeksOut > 0);
     const hasRisk = (player.injuryRiskWeeks ?? 0) > 0;
+    if (inPlace) {
+        player.morale = morale;
+        player.happiness = morale;
+        if (hasInjury) {
+            const weeksOut = player.injury!.weeksOut - 1;
+            if (weeksOut <= 0) player.injury = null;
+            else player.injury!.weeksOut = weeksOut;
+        }
+        if (hasRisk) player.injuryRiskWeeks = (player.injuryRiskWeeks ?? 0) - 1;
+        return player;
+    }
     if (!hasInjury && !hasRisk) {
         return { ...player, morale, happiness: morale };
     }
@@ -424,13 +435,14 @@ export interface WeeklyReport {
 }
 
 // The full end-of-week tick. Pure-ish: takes state, returns new state + report.
-export function processWeeklyTick({ club, world, week, season, playerIdCounter }: {
+export function processWeeklyTick({ club, world, week, season, playerIdCounter, inPlace = false }: {
     club: Club;
     world: World;
     week: number;
     season: number;
     playerIdCounter: number;
     settings?: Partial<GameSettings>;
+    inPlace?: boolean;
 }): {
     club: Club;
     world: World;
@@ -439,8 +451,8 @@ export function processWeeklyTick({ club, world, week, season, playerIdCounter }
 } {
     const config = difficultyConfig(world);
     const inbox: InboxItem[] = [];
-    let nextClub: Club = { ...club };
-    let nextWorld: World = { ...world };
+    let nextClub: Club = inPlace ? club : { ...club };
+    let nextWorld: World = inPlace ? world : { ...world };
     let idCounter = playerIdCounter;
     let extraIncome = 0;
     const report: WeeklyReport = {
@@ -459,17 +471,34 @@ export function processWeeklyTick({ club, world, week, season, playerIdCounter }
     const injuredRecovery = weeklyFitnessRecovery(nextClub, true) + fitnessCoachBonus;
     const clubMedicalInjuryMult = medicalInjuryMultiplier(nextClub);
     const clubFitnessInjuryMult = fitnessCoachInjuryMultiplier(coaching);
-    nextClub.squad = nextClub.squad.map(p => {
-        let ticked = tickPlayerCondition(p, moraleTraitBonus, p.injury ? injuredRecovery : healthyRecovery);
-        if (medicalBonus && ticked.injury && ticked.injury.weeksOut > 1 && chance(recoveryChance)) {
-            ticked = { ...ticked, injury: { ...ticked.injury, weeksOut: ticked.injury.weeksOut - 1 } };
+    if (inPlace) {
+        const sq = nextClub.squad;
+        for (let i = 0; i < sq.length; i++) {
+            const p = sq[i];
+            const ticked = tickPlayerCondition(p, moraleTraitBonus, p.injury ? injuredRecovery : healthyRecovery, true);
+            if (medicalBonus && ticked.injury && ticked.injury.weeksOut > 1 && chance(recoveryChance)) {
+                ticked.injury.weeksOut -= 1;
+            }
+            if (ticked.injury) report.injuries.push(`${ticked.name}: ${ticked.injury.type} (${ticked.injury.weeksOut}w left)`);
         }
-        return ticked;
-    });
-    nextClub.academy = nextClub.academy.map(p => tickPlayerCondition(p, moraleTraitBonus, p.injury ? injuredRecovery : healthyRecovery));
-    for (let i = 0; i < nextClub.squad.length; i++) {
-        const p = nextClub.squad[i];
-        if (p.injury) report.injuries.push(`${p.name}: ${p.injury.type} (${p.injury.weeksOut}w left)`);
+        const ac = nextClub.academy;
+        for (let i = 0; i < ac.length; i++) {
+            const p = ac[i];
+            tickPlayerCondition(p, moraleTraitBonus, p.injury ? injuredRecovery : healthyRecovery, true);
+        }
+    } else {
+        nextClub.squad = nextClub.squad.map(p => {
+            let ticked = tickPlayerCondition(p, moraleTraitBonus, p.injury ? injuredRecovery : healthyRecovery);
+            if (medicalBonus && ticked.injury && ticked.injury.weeksOut > 1 && chance(recoveryChance)) {
+                ticked = { ...ticked, injury: { ...ticked.injury, weeksOut: ticked.injury.weeksOut - 1 } };
+            }
+            return ticked;
+        });
+        nextClub.academy = nextClub.academy.map(p => tickPlayerCondition(p, moraleTraitBonus, p.injury ? injuredRecovery : healthyRecovery));
+        for (let i = 0; i < nextClub.squad.length; i++) {
+            const p = nextClub.squad[i];
+            if (p.injury) report.injuries.push(`${p.name}: ${p.injury.type} (${p.injury.weeksOut}w left)`);
+        }
     }
 
     // 2. Training development + dynamic potential evolution.
@@ -482,24 +511,38 @@ export function processWeeklyTick({ club, world, week, season, playerIdCounter }
         + headOfYouthDevelopmentBonus(nextClub) + youthGrowthTraitBonus, config);
     // Specialist coaches add growth for the players they work with.
     const prevSquad = nextClub.squad;
-    const nextSquad = new Array<Player>(prevSquad.length);
+    const nextSquad = inPlace ? prevSquad : new Array<Player>(prevSquad.length);
     for (let i = 0; i < prevSquad.length; i++) {
         const p = prevSquad[i];
-        const evolved = evolvePotential(developPlayerAttributes(p, seniorGrowth + specialistGrowthBonus(coaching, p, 'senior')), { facilityQuality });
+        const beforeSkill = p.skill;
+        const evolved = evolvePotential(developPlayerAttributes(p, seniorGrowth + specialistGrowthBonus(coaching, p, 'senior'), {}, inPlace), { facilityQuality }, inPlace);
         nextSquad[i] = evolved;
-        if (evolved.skill > p.skill) report.development.push(`${evolved.name} improved to ${evolved.skill} OVR`);
+        if (evolved.skill > beforeSkill) report.development.push(`${evolved.name} improved to ${evolved.skill} OVR`);
     }
     nextClub.squad = nextSquad;
     const academyDnaTypes = activeDnaTypes(nextClub.dna, nextClub.academyLevel);
     const prevAcademy = nextClub.academy;
-    const nextAcademy = new Array<Player>(prevAcademy.length);
+    const nextAcademy = inPlace ? prevAcademy : new Array<Player>(prevAcademy.length);
     for (let i = 0; i < prevAcademy.length; i++) {
         const p = prevAcademy[i];
+        const beforeSkill = p.skill;
         let evolved: Player;
         if ((p.skipTrainingWeeks ?? 0) > 0) {
-            evolved = { ...p, skipTrainingWeeks: (p.skipTrainingWeeks ?? 0) - 1 };
+            if (inPlace) {
+                p.skipTrainingWeeks = (p.skipTrainingWeeks ?? 0) - 1;
+                evolved = p;
+            } else {
+                evolved = { ...p, skipTrainingWeeks: (p.skipTrainingWeeks ?? 0) - 1 };
+            }
         } else if (!p.injury && (p.injuryRiskWeeks ?? 0) > 0 && chance(0.18 * clubMedicalInjuryMult * clubFitnessInjuryMult)) {
-            evolved = { ...p, injury: { type: 'Training strain', weeksOut: 2 }, fitness: clamp((p.fitness ?? 100) - 12, 20, 100) };
+            const nextFit = clamp((p.fitness ?? 100) - 12, 20, 100);
+            if (inPlace) {
+                p.injury = { type: 'Training strain', weeksOut: 2 };
+                p.fitness = nextFit;
+                evolved = p;
+            } else {
+                evolved = { ...p, injury: { type: 'Training strain', weeksOut: 2 }, fitness: nextFit };
+            }
         } else {
             const loanBoost = p.loanedTo ? (p.loanBoost ?? 1.4) : 1;
             const mentorMultiplier = mentorDevelopmentMultiplier(nextClub, p);
@@ -507,15 +550,15 @@ export function processWeeklyTick({ club, world, week, season, playerIdCounter }
                 multiplier: loanBoost * mentorMultiplier,
                 dnaTypes: academyDnaTypes,
                 mentorBonus: p.mentorId && mentorMultiplier > 1 ? 0.01 : 0
-            }), { facilityQuality });
+            }, inPlace), { facilityQuality }, inPlace);
         }
         nextAcademy[i] = evolved;
-        if (evolved.skill > p.skill) report.development.push(`${evolved.name} improved to ${evolved.skill} OVR`);
+        if (evolved.skill > beforeSkill) report.development.push(`${evolved.name} improved to ${evolved.skill} OVR`);
     }
     nextClub.academy = nextAcademy;
 
     // 3. Youth fixtures and youth cups.
-    const youthRound = playYouthRound(nextClub.academy, nextWorld.youth as YouthSeasonState, week, nextClub.name, nextClub.youthTactics, config.aiStrength);
+    const youthRound = playYouthRound(nextClub.academy, nextWorld.youth as YouthSeasonState, week, nextClub.name, nextClub.youthTactics, config.aiStrength, inPlace);
     nextClub.academy = youthRound.academy;
     nextWorld.youth = (youthRound.youth || {}) as Record<string, unknown>;
     report.youth.push(...youthRound.reports.map(r => r.text));
@@ -528,14 +571,14 @@ export function processWeeklyTick({ club, world, week, season, playerIdCounter }
     if (youthCupsResult.prestigeGain) nextClub.prestige = clamp((nextClub.prestige || 0) + youthCupsResult.prestigeGain, 0, 100);
 
     // 3b. Homegrown attachment drifts on its own, then promises keep/break.
-    nextClub.academy = accrueHomegrownAttachment(nextClub.academy);
+    nextClub.academy = accrueHomegrownAttachment(nextClub.academy, inPlace);
     const promiseTick = resolvePromises({ club: nextClub, season, week });
     nextClub = promiseTick.club;
     promiseTick.inbox.forEach(item => inbox.push(item));
     promiseTick.alerts.forEach(text => report.alerts.push(text));
 
     // 4. Rival poaching pressure on the academy.
-    const poaching = processPoachingThreats(nextClub.academy, nextClub, { poachingMultiplier: difficultyPoachingMultiplier(config) });
+    const poaching = processPoachingThreats(nextClub.academy, nextClub, { poachingMultiplier: difficultyPoachingMultiplier(config) }, inPlace);
     nextClub.academy = poaching.academy;
     extraIncome += poaching.compensationIncome;
     if (poaching.raids?.length) {
@@ -702,7 +745,7 @@ export function processWeeklyTick({ club, world, week, season, playerIdCounter }
     }
 
     // 11. Rest of the pyramid plays its round.
-    nextWorld = simulateOtherTiers(nextWorld, week);
+    nextWorld = simulateOtherTiers(nextWorld, week, inPlace);
 
     // 12. Construction projects.
     if (nextWorld.academyUpgrade) {

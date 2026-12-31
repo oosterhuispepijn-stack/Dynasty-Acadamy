@@ -81,7 +81,22 @@ export const positionFitsSlot = (playerPosition: string, slotPosition: string): 
     return (POSITION_COMPATIBILITY[slotPosition] || [slotPosition]).includes(playerPosition);
 };
 
+const FIT_SCORE_BY_SLOT: Record<string, Record<string, number>> = {};
+for (const slotPos of positions) {
+    const compat = POSITION_COMPATIBILITY[slotPos] || [slotPos];
+    const row: Record<string, number> = {};
+    for (const playerPos of positions) {
+        row[playerPos] = playerPos === slotPos ? 3 : (compat.includes(playerPos) ? 2 : 0);
+    }
+    FIT_SCORE_BY_SLOT[slotPos] = row;
+}
+
 export const positionFitScore = (playerPosition: string, slotPosition: string): number => {
+    const row = FIT_SCORE_BY_SLOT[slotPosition];
+    if (row) {
+        const cached = row[playerPosition];
+        if (cached !== undefined) return cached;
+    }
     if (playerPosition === slotPosition) return 3;
     if (positionFitsSlot(playerPosition, slotPosition)) return 2;
     return 0;
@@ -149,10 +164,13 @@ const detailedRatingAdjustments: Record<string, Record<string, number>> = {
 const WEIGHTS_OBJ_BY_POSITION: Record<string, Record<string, number>> = {};
 const WEIGHTS_ENTRIES_BY_POSITION: Record<string, ReadonlyArray<readonly [string, number]>> = {};
 const TOP5_ATTRS_BY_POSITION: Record<string, readonly string[]> = {};
+const ATTR_BONUS_BY_POSITION: Record<string, Int32Array> = {};
 const POSITION_SET = new Set(positions);
 const DEFENDER_SET = new Set(['RB', 'CB', 'LB', 'RWB', 'LWB']);
 const ALL_ATTRIBUTE_NAMES: readonly string[] = [...attributeNames, ...extendedAttributeNames];
 const DNA_ATTRS_CACHE = new Map<string, readonly string[]>();
+const STORY_ARCHETYPE_KEYS = Object.keys(STORY_ARCHETYPES);
+const U17_MIN_AGE = ageGroupMinAge('U17') ?? 17;
 
 const computeWeightsForPosition = (position: string): Record<string, number> => {
     const group = positionGroup(position);
@@ -170,9 +188,18 @@ const computeWeightsForPosition = (position: string): Record<string, number> => 
     return normalized;
 };
 
+const computeAttrBonusArray = (weights: Record<string, number>): Int32Array => {
+    const arr = new Int32Array(ALL_ATTRIBUTE_NAMES.length);
+    for (let i = 0; i < ALL_ATTRIBUTE_NAMES.length; i++) {
+        arr[i] = Math.round((weights[ALL_ATTRIBUTE_NAMES[i]] || 0.05) * 30);
+    }
+    return arr;
+};
+
 for (const pos of Object.keys(POSITION_GROUPS)) {
     const w = computeWeightsForPosition(pos);
     WEIGHTS_OBJ_BY_POSITION[pos] = w;
+    ATTR_BONUS_BY_POSITION[pos] = computeAttrBonusArray(w);
     const entries = Object.entries(w) as Array<readonly [string, number]>;
     WEIGHTS_ENTRIES_BY_POSITION[pos] = entries;
     TOP5_ATTRS_BY_POSITION[pos] = [...entries]
@@ -186,6 +213,7 @@ const weightsForPosition = (position: string): Record<string, number> => {
     if (!w) {
         w = computeWeightsForPosition(position);
         WEIGHTS_OBJ_BY_POSITION[position] = w;
+        ATTR_BONUS_BY_POSITION[position] = computeAttrBonusArray(w);
         const entries = Object.entries(w) as Array<readonly [string, number]>;
         WEIGHTS_ENTRIES_BY_POSITION[position] = entries;
         TOP5_ATTRS_BY_POSITION[position] = [...entries]
@@ -274,16 +302,31 @@ export function calculatePlayerRating(position: string, attributes: Record<strin
 }
 
 export function generateAttributes(position: string, baseRating: number): PlayerAttributes {
-    const weights = weightsForPosition(position);
-    const acc: Record<string, number> = {};
-    for (let i = 0; i < ALL_ATTRIBUTE_NAMES.length; i++) {
-        const attribute = ALL_ATTRIBUTE_NAMES[i];
-        const positionalWeight = weights[attribute] || 0.05;
-        const bonus = Math.round(positionalWeight * 30);
-        const spread = randInt(-12, 12);
-        acc[attribute] = clampRating(baseRating + bonus + spread);
+    let b = ATTR_BONUS_BY_POSITION[position];
+    if (!b) {
+        weightsForPosition(position);
+        b = ATTR_BONUS_BY_POSITION[position];
     }
-    return acc as PlayerAttributes;
+    // Single fixed-shape object literal in exact ALL_ATTRIBUTE_NAMES order for monomorphic V8 hidden class & identical RNG order.
+    return {
+        pace: clampRating(baseRating + b[0] + randInt(-12, 12)),
+        shooting: clampRating(baseRating + b[1] + randInt(-12, 12)),
+        passing: clampRating(baseRating + b[2] + randInt(-12, 12)),
+        dribbling: clampRating(baseRating + b[3] + randInt(-12, 12)),
+        defending: clampRating(baseRating + b[4] + randInt(-12, 12)),
+        physical: clampRating(baseRating + b[5] + randInt(-12, 12)),
+        goalkeeping: clampRating(baseRating + b[6] + randInt(-12, 12)),
+        mentality: clampRating(baseRating + b[7] + randInt(-12, 12)),
+        ballControl: clampRating(baseRating + b[8] + randInt(-12, 12)),
+        crossing: clampRating(baseRating + b[9] + randInt(-12, 12)),
+        stamina: clampRating(baseRating + b[10] + randInt(-12, 12)),
+        strength: clampRating(baseRating + b[11] + randInt(-12, 12)),
+        agility: clampRating(baseRating + b[12] + randInt(-12, 12)),
+        decisions: clampRating(baseRating + b[13] + randInt(-12, 12)),
+        concentration: clampRating(baseRating + b[14] + randInt(-12, 12)),
+        bravery: clampRating(baseRating + b[15] + randInt(-12, 12)),
+        teamwork: clampRating(baseRating + b[16] + randInt(-12, 12))
+    } as unknown as PlayerAttributes;
 }
 
 export function withExtendedAttributes(attributes: Record<string, number>): PlayerAttributes {
@@ -308,20 +351,19 @@ export function withExtendedAttributes(attributes: Record<string, number>): Play
 
 export function generatePersonality(archetypeId?: string | null): PlayerPersonality {
     const archetype = archetypeId ? STORY_ARCHETYPES[archetypeId] : undefined;
-    const roll = () => randInt(4, 18);
     return {
-        professionalism: roll(),
-        ambition: clamp01(roll() + (archetype?.ambition || 0), 20),
-        loyalty: clamp01(roll() + (archetype?.loyalty || 0), 20),
-        discipline: clamp01(roll() + (archetype?.discipline || 0), 20),
-        leadership: roll(),
-        composure: roll(),
+        professionalism: randInt(4, 18),
+        ambition: clamp01(randInt(4, 18) + (archetype?.ambition || 0), 20),
+        loyalty: clamp01(randInt(4, 18) + (archetype?.loyalty || 0), 20),
+        discipline: clamp01(randInt(4, 18) + (archetype?.discipline || 0), 20),
+        leadership: randInt(4, 18),
+        composure: randInt(4, 18),
         // How much match rating swings week to week - low rollers are streaky.
-        consistency: roll(),
+        consistency: randInt(4, 18),
         // How quickly a player settles after a transfer/loan move.
-        adaptability: roll(),
+        adaptability: randInt(4, 18),
         // How well a player performs when fielded out of his natural position.
-        versatility: roll()
+        versatility: randInt(4, 18)
     };
 }
 
@@ -355,7 +397,7 @@ export function generateAgent(skill: number): GeneratedAgent {
 
 export function rollArchetype(): string | null {
     if (!chance(0.35)) return null;
-    return pick(Object.keys(STORY_ARCHETYPES));
+    return pick(STORY_ARCHETYPE_KEYS);
 }
 
 const GENERIC_STORIES = [
@@ -410,13 +452,18 @@ export class Player {
     story: string;
     storyLog: Array<Record<string, unknown>>;
 
-    constructor(id: number | string, name: string, age: number, position: string, attributes: Record<string, number>, potential: number) {
+    constructor(id: number | string, name: string, age: number, position: string, attributes: Record<string, number>, potential: number, precomputedSkill?: number) {
         this.id = id;
         this.name = name;
         this.age = age;
         this.position = position;
-        this.attributes = withExtendedAttributes(attributes);
-        this.skill = calculatePlayerRating(position, this.attributes);
+        if (precomputedSkill !== undefined) {
+            this.attributes = attributes as PlayerAttributes;
+            this.skill = precomputedSkill;
+        } else {
+            this.attributes = withExtendedAttributes(attributes);
+            this.skill = calculatePlayerRating(position, this.attributes);
+        }
         this.potential = potential;
         this.dynamicPotential = potential;
         this.form = 50;
@@ -448,7 +495,7 @@ export class Player {
         this.contract = {
             wage: Math.floor(this.skill * 100),
             years: 3,
-            type: age < (ageGroupMinAge('U17') ?? 17) ? 'youth-scholarship' : 'professional',
+            type: age < U17_MIN_AGE ? 'youth-scholarship' : 'professional',
             goal: 'Stay at club'
         };
         this.stats = {
@@ -544,7 +591,7 @@ export function developPlayerAttributes<T extends {
     hidden?: PlayerHidden;
     injury?: PlayerInjury | null;
     contract?: PlayerContract;
-}>(player: T, growthChance: number, options: DevelopPlayerOptions = {}): T {
+}>(player: T, growthChance: number, options: DevelopPlayerOptions = {}, inPlace = false): T {
     const dynamicPotential = player.dynamicPotential ?? player.potential;
     const injured = Boolean(player.injury && player.injury.weeksOut > 0);
     if (player.skill >= dynamicPotential) {
@@ -571,26 +618,43 @@ export function developPlayerAttributes<T extends {
 
     const currentAttributes = withExtendedAttributes(player.attributes || generateAttributes(player.position, player.skill || 50));
     const weightedAttributes = top5AttrsForPosition(player.position);
-    const preferredDnaAttributes = dnaAttributes.length > 0
-        ? dnaAttributes.filter(attribute => currentAttributes[attribute] !== undefined)
-        : [];
+    let preferredDnaAttributes: string[] | null = null;
+    if (dnaAttributes.length > 0) {
+        for (let i = 0; i < dnaAttributes.length; i++) {
+            const attr = dnaAttributes[i];
+            if (currentAttributes[attr] !== undefined) {
+                if (!preferredDnaAttributes) preferredDnaAttributes = [];
+                preferredDnaAttributes.push(attr);
+            }
+        }
+    }
     const attributeToImprove = player.trainingFocus && currentAttributes[player.trainingFocus] !== undefined
         ? player.trainingFocus
-        : preferredDnaAttributes.length > 0 && chance(options.dnaAttributeChance ?? 0.7)
+        : preferredDnaAttributes && chance(options.dnaAttributeChance ?? 0.7)
             ? pick(preferredDnaAttributes)
             : pick(weightedAttributes);
-    const attributes: PlayerAttributes = {
-        ...currentAttributes,
-        [attributeToImprove]: clampRating((currentAttributes[attributeToImprove] || 1) + 1)
-    };
+    const attributes: PlayerAttributes = { ...currentAttributes };
+    attributes[attributeToImprove] = clampRating((attributes[attributeToImprove] || 1) + 1);
     // Nudge a related extended attribute along with the core one.
-    const relatedExtended = extendedAttributeNames.filter(name => extendedAttributeSources[name] === attributeToImprove);
-    if (relatedExtended.length > 0 && chance(0.6)) {
+    let relatedExtended: string[] | null = null;
+    for (let i = 0; i < extendedAttributeNames.length; i++) {
+        const name = extendedAttributeNames[i];
+        if (extendedAttributeSources[name] === attributeToImprove) {
+            if (!relatedExtended) relatedExtended = [];
+            relatedExtended.push(name);
+        }
+    }
+    if (relatedExtended && chance(0.6)) {
         const extendedPickName = pick(relatedExtended);
         attributes[extendedPickName] = clampRating((attributes[extendedPickName] || 1) + 1);
     }
     const skill = Math.min(dynamicPotential, calculatePlayerRating(player.position, attributes));
 
+    if (inPlace) {
+        player.attributes = attributes;
+        player.skill = skill;
+        return player;
+    }
     return {
         ...player,
         attributes,
@@ -613,7 +677,7 @@ export function evolvePotential<T extends {
     morale?: number;
     archetype?: string | null;
     personality?: PlayerPersonality;
-}>(player: T, context: EvolvePotentialContext = {}): T {
+}>(player: T, context: EvolvePotentialContext = {}, inPlace = false): T {
     if (player.age > 23) return player;
     let delta = 0;
     const facilityQuality = context.facilityQuality ?? 0.5; // 0..1
@@ -627,6 +691,10 @@ export function evolvePotential<T extends {
     if (delta === 0) return player;
     const basePotential = player.dynamicPotential ?? player.potential;
     const dynamicPotential = Math.max(player.skill, Math.min(99, basePotential + delta));
+    if (inPlace) {
+        player.dynamicPotential = dynamicPotential;
+        return player;
+    }
     return { ...player, dynamicPotential };
 }
 
@@ -698,12 +766,10 @@ export function generateRandomPlayer(
     const name = randomName();
     const age = randInt(minAge, maxAge);
     let position = options.position || pick(positions);
-    const dnaTypes = Array.isArray(options.dnaTypes)
+    const dnaTypes = Array.isArray(options.dnaTypes) && options.dnaTypes.length > 0
         ? options.dnaTypes
-        : options.dnaType
-            ? [options.dnaType]
-            : [];
-    if (dnaTypes.includes('goalkeeping') && !options.position && chance(dnaTypes[0] === 'goalkeeping' ? 0.4 : 0.22)) position = 'GK';
+        : (options.dnaType ? [options.dnaType] : null);
+    if (dnaTypes && !options.position && dnaTypes.includes('goalkeeping') && chance(dnaTypes[0] === 'goalkeeping' ? 0.4 : 0.22)) position = 'GK';
 
     let baseRating: number;
     let potential: number;
@@ -721,19 +787,23 @@ export function generateRandomPlayer(
     const attributes = generateAttributes(position, baseRating);
 
     // Academy DNA shapes the archetypes the academy produces (GDD #5).
-    dnaTypes.forEach((dnaType, index) => {
-        const dnaAttributes = DNA_TYPES[dnaType]?.attributes || [];
-        const minBoost = index === 0 ? 4 : 2;
-        const maxBoost = index === 0 ? 10 : 6;
-        dnaAttributes.forEach(attr => {
-            attributes[attr] = clampRating((attributes[attr] || 1) + randInt(minBoost, maxBoost));
-        });
-    });
+    if (dnaTypes) {
+        for (let index = 0; index < dnaTypes.length; index++) {
+            const dnaAttributes = DNA_TYPES[dnaTypes[index]]?.attributes;
+            if (!dnaAttributes) continue;
+            const minBoost = index === 0 ? 4 : 2;
+            const maxBoost = index === 0 ? 10 : 6;
+            for (let j = 0; j < dnaAttributes.length; j++) {
+                const attr = dnaAttributes[j];
+                attributes[attr] = clampRating((attributes[attr] || 1) + randInt(minBoost, maxBoost));
+            }
+        }
+    }
 
     const skill = calculatePlayerRating(position, attributes);
-    potential = Math.max(potential, skill);
+    if (potential < skill) potential = skill;
 
-    const player = new Player(id, name, age, position, attributes, potential);
+    const player = new Player(id, name, age, position, attributes, potential, skill);
     player.homegrown = options.homegrown === true;
     if (options.scoutedLevel !== undefined) player.scoutedLevel = options.scoutedLevel;
     return player;

@@ -71,10 +71,23 @@ type ContractedStaff = StaffMember & { contract?: StaffContract; lastCourseSeaso
 
 // --- ability & coverage --------------------------------------------------------
 
+const TOP3_KEYS_BY_ROLE: Record<string, readonly string[]> = {};
+for (const role in ROLE_ATTRIBUTE_WEIGHTS) {
+    const weights = (ROLE_ATTRIBUTE_WEIGHTS as Record<string, Record<string, number>>)[role];
+    TOP3_KEYS_BY_ROLE[role] = Object.entries(weights).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => k);
+}
+const AREA_BY_ROLE: Record<string, CoachingAreaId> = {};
+for (const area of COACHING_AREAS) AREA_BY_ROLE[area.role] = area.id;
+const SENIOR_SPECIALIST_AREAS: readonly CoachingArea[] = COACHING_AREAS.filter(
+    (a) => a.squad === 'senior' && a.id !== 'senior' && a.id !== 'fitness'
+);
+const ACADEMY_SPECIALIST_AREAS: readonly CoachingArea[] = COACHING_AREAS.filter(
+    (a) => a.squad === 'academy'
+);
+
 function roleAbility(club: Partial<Club>, role: string): number {
-    const weights = (ROLE_ATTRIBUTE_WEIGHTS as Record<string, Record<string, number>>)[role] || {};
-    const keys = Object.entries(weights).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => k);
-    return staffSystemAbility(club, role, keys);
+    const keys = TOP3_KEYS_BY_ROLE[role] || [];
+    return staffSystemAbility(club, role, keys as string[]);
 }
 
 /** 0–5 stars, in halves, from a 0–99 ability. */
@@ -128,24 +141,83 @@ export function coachingWeight(area: CoachingArea, player: Pick<Player, 'positio
 
 export interface CoachingContext {
     ability: Record<CoachingAreaId, number>;
+    hasSeniorSpecialists?: boolean;
+    hasAcademySpecialists?: boolean;
 }
 
-/** Computed once per week: each area's best coach ability. */
+/** Computed once per week: each area's best coach ability (single staff pass). */
 export function coachingContext(club: Partial<Club>): CoachingContext {
-    const ability = {} as Record<CoachingAreaId, number>;
-    for (const area of COACHING_AREAS) ability[area.id] = roleAbility(club, area.role);
-    return { ability };
+    const ability: Record<CoachingAreaId, number> = {
+        senior: 0, goalkeeping: 0, defence: 0, attack: 0,
+        fitness: 0, foundation: 0, development: 0, professional: 0
+    };
+    const scoreStaff = (raw: StaffMember, role: string) => {
+        const areaId = AREA_BY_ROLE[role];
+        if (!areaId) return;
+        const staff = migrateStaffMember(raw);
+        const rating = (staff.rating as number | undefined) ?? calculateStaffRating(staff);
+        const keys = TOP3_KEYS_BY_ROLE[role];
+        let val: number;
+        if (!keys || keys.length === 0) {
+            val = rating;
+        } else {
+            const attrs = staff.attributes as Record<string, number> | undefined;
+            let sum = 0;
+            for (let i = 0; i < keys.length; i++) {
+                sum += (attrs ? attrs[keys[i]] : undefined) ?? rating;
+            }
+            const rawVal = rating * 0.45 + (sum / keys.length) * 0.55;
+            val = rawVal <= 0 ? 0 : rawVal >= 99 ? 99 : rawVal;
+        }
+        if (val > ability[areaId]) ability[areaId] = val;
+    };
+    const list = club.staffList;
+    if (list) {
+        for (let i = 0; i < list.length; i++) {
+            const s = list[i];
+            if (s && s.role && AREA_BY_ROLE[s.role]) scoreStaff(s, s.role);
+        }
+    }
+    const legacy = club.staff;
+    if (legacy) {
+        for (const role in legacy) {
+            if (!AREA_BY_ROLE[role]) continue;
+            const s = legacy[role];
+            if (s && s.name) scoreStaff(s.role === role ? s : { ...s, role }, role);
+        }
+    }
+    const hasSeniorSpecialists = ability.goalkeeping > 0 || ability.defence > 0 || ability.attack > 0;
+    const hasAcademySpecialists = ability.foundation > 0 || ability.development > 0 || ability.professional > 0;
+    return { ability, hasSeniorSpecialists, hasAcademySpecialists };
 }
 
 /** Extra weekly growth chance from specialist (senior) or age-group (academy) coaches. */
 export function specialistGrowthBonus(ctx: CoachingContext, player: Pick<Player, 'position' | 'age'>, squad: 'senior' | 'academy'): number {
+    if (squad === 'senior') {
+        if (ctx.hasSeniorSpecialists === false) return 0;
+        const group = positionGroup(player.position);
+        let bonus = 0;
+        for (let i = 0; i < SENIOR_SPECIALIST_AREAS.length; i++) {
+            const area = SENIOR_SPECIALIST_AREAS[i];
+            const ability = ctx.ability[area.id];
+            if (!ability) continue;
+            let w = 0;
+            if (area.id === 'goalkeeping') w = group === 'GK' ? 1 : 0;
+            else if (area.id === 'defence') w = group === 'DEF' ? 1 : group === 'MID' ? 0.5 : 0;
+            else if (area.id === 'attack') w = group === 'FWD' ? 1 : group === 'MID' ? 0.5 : 0;
+            if (w > 0) bonus += w * SPECIALIST_MAX * (ability / 99);
+        }
+        return bonus;
+    }
+    if (ctx.hasAcademySpecialists === false) return 0;
+    const age = player.age ?? 16;
     let bonus = 0;
-    for (const area of COACHING_AREAS) {
-        if (area.squad !== squad || area.id === 'senior' || area.id === 'fitness') continue;
+    for (let i = 0; i < ACADEMY_SPECIALIST_AREAS.length; i++) {
+        const area = ACADEMY_SPECIALIST_AREAS[i];
         const ability = ctx.ability[area.id];
         if (!ability) continue;
-        const max = squad === 'senior' ? SPECIALIST_MAX : YOUTH_COACH_MAX;
-        bonus += coachingWeight(area, player) * max * (ability / 99);
+        const [low, high] = area.ages ?? [0, 99];
+        if (age >= low && age <= high) bonus += YOUTH_COACH_MAX * (ability / 99);
     }
     return bonus;
 }

@@ -116,6 +116,12 @@ export interface LiveSideState {
     _intensity?: number;
     /** Cached strength multiplier from tactical control and talkModifier. */
     _strMult?: number;
+    /** Cached chance creation probability when this side attacks. */
+    _chanceProb?: number;
+    /** Cached conversion base (0.28 + attack * 0.25). */
+    _convBase?: number;
+    /** Cached card probability when this side defends. */
+    _cardProb?: number;
 }
 
 export interface LiveMatchState {
@@ -228,42 +234,78 @@ export const MatchEngine = {
         lineupIds: Array<number | string | null> | null | undefined = null
     ): ElevenSlot[] {
         if (!squad || squad.length === 0) return [];
-        const available = squad.filter(p => !(p.injury && p.injury.weeksOut > 0) && !((p.suspension ?? 0) > 0) && !p.loanedTo);
-        // Depleted-squad fallback: relax the injury rule before ever fielding a
-        // suspended player, since suspension is a hard rule, not a fitness call.
-        const notSuspendedOrLoaned = squad.filter(p => !((p.suspension ?? 0) > 0) && !p.loanedTo);
-        let pool = available.length >= 11
-            ? available
-            : (notSuspendedOrLoaned.length >= 11 ? notSuspendedOrLoaned : squad.filter(p => !p.loanedTo));
+        const available: Player[] = [];
+        for (let i = 0; i < squad.length; i++) {
+            const p = squad[i];
+            if (!(p.injury && p.injury.weeksOut > 0) && !((p.suspension ?? 0) > 0) && !p.loanedTo) {
+                available.push(p);
+            }
+        }
+        let pool = available;
+        if (available.length < 11) {
+            // Depleted-squad fallback: relax the injury rule before ever fielding a
+            // suspended player, since suspension is a hard rule, not a fitness call.
+            const notSuspendedOrLoaned: Player[] = [];
+            for (let i = 0; i < squad.length; i++) {
+                const p = squad[i];
+                if (!((p.suspension ?? 0) > 0) && !p.loanedTo) notSuspendedOrLoaned.push(p);
+            }
+            if (notSuspendedOrLoaned.length >= 11) {
+                pool = notSuspendedOrLoaned;
+            } else {
+                const nonLoaned: Player[] = [];
+                for (let i = 0; i < squad.length; i++) {
+                    if (!squad[i].loanedTo) nonLoaned.push(squad[i]);
+                }
+                pool = nonLoaned;
+            }
+        }
         const slots = getFormationSlots(formationId);
-        const hasManualLineup = Array.isArray(lineupIds) && lineupIds.length === slots.length && lineupIds.some(id => id !== null);
+        const slotCount = slots.length;
+        let hasManualLineup = false;
+        if (Array.isArray(lineupIds) && lineupIds.length === slotCount) {
+            for (let i = 0; i < slotCount; i++) {
+                if (lineupIds[i] !== null) { hasManualLineup = true; break; }
+            }
+        }
         // Automatic line-ups rest tired players below ROTATION_FITNESS_FLOOR when enough fit ones remain.
         if (!hasManualLineup) {
-            const rested = pool.filter(p => (p.fitness ?? 100) >= ROTATION_FITNESS_FLOOR);
-            if (rested.length >= Math.max(slots.length, 11)) {
+            const rested: Player[] = [];
+            for (let i = 0; i < pool.length; i++) {
+                if ((pool[i].fitness ?? 100) >= ROTATION_FITNESS_FLOOR) rested.push(pool[i]);
+            }
+            if (rested.length >= (slotCount > 11 ? slotCount : 11)) {
                 pool = rested;
             }
         }
-        const poolById = new Map(pool.map(p => [p.id, p]));
+        const poolLen = pool.length;
+        // Track used player IDs (matching Set semantics in case a squad ever contains duplicate IDs).
         const used = new Set<number | string>();
-
-        const eleven: Array<ElevenSlot | null> = slots.map((slot, index) => {
-            const targetId = hasManualLineup && lineupIds ? lineupIds[index] : null;
-            const assignedPlayer = targetId !== null && targetId !== undefined ? poolById.get(targetId) : undefined;
-            if (assignedPlayer && !used.has(assignedPlayer.id)) {
-                used.add(assignedPlayer.id);
-                return { player: assignedPlayer, naturalFit: assignedPlayer.position === slot.role };
+        const eleven = new Array<ElevenSlot | null>(slotCount);
+        if (hasManualLineup && lineupIds) {
+            const poolById = new Map<number | string, Player>();
+            for (let i = 0; i < poolLen; i++) poolById.set(pool[i].id, pool[i]);
+            for (let i = 0; i < slotCount; i++) {
+                const targetId = lineupIds[i];
+                const assigned = targetId !== null && targetId !== undefined ? poolById.get(targetId) : undefined;
+                if (assigned && !used.has(assigned.id)) {
+                    used.add(assigned.id);
+                    eleven[i] = { player: assigned, naturalFit: assigned.position === slots[i].role };
+                } else {
+                    eleven[i] = null;
+                }
             }
-            return null;
-        });
+        } else {
+            for (let i = 0; i < slotCount; i++) eleven[i] = null;
+        }
 
-        for (let index = 0; index < eleven.length; index++) {
+        for (let index = 0; index < slotCount; index++) {
             if (eleven[index]) continue;
             const role = slots[index].role;
             let bestPlayer: Player | null = null;
             let bestScore = -1;
             let bestSkill = -Infinity;
-            for (let pi = 0; pi < pool.length; pi++) {
+            for (let pi = 0; pi < poolLen; pi++) {
                 const player = pool[pi];
                 if (used.has(player.id)) continue;
                 const score = positionFitScore(player.position, role);
@@ -280,17 +322,17 @@ export const MatchEngine = {
         }
 
         const filled: ElevenSlot[] = [];
-        for (let i = 0; i < eleven.length; i++) {
+        for (let i = 0; i < slotCount; i++) {
             const entry = eleven[i];
             if (entry) filled.push(entry);
         }
         if (filled.length < 11) {
             const remaining: Player[] = [];
-            for (let pi = 0; pi < pool.length; pi++) {
+            for (let pi = 0; pi < poolLen; pi++) {
                 const player = pool[pi];
                 if (!used.has(player.id)) remaining.push(player);
             }
-            remaining.sort((a, b) => b.skill - a.skill);
+            if (remaining.length > 1) remaining.sort((a, b) => b.skill - a.skill);
             for (let i = 0; i < remaining.length && filled.length < 11; i++) {
                 filled.push({ player: remaining[i], naturalFit: false });
             }
@@ -445,11 +487,10 @@ export const MatchEngine = {
             const formation = tactics.formation || DEFAULT_TACTICS.formation;
             const layout = getFormationSlots(formation);
             const rawEleven = this.getBestEleven(team.squad, formation, tactics.lineup);
-            const eleven = new Array<ElevenSlot>(rawEleven.length);
-            const onPitch = new Set<number | string>();
-            for (let i = 0; i < rawEleven.length; i++) {
+            const elevenLen = rawEleven.length;
+            const eleven = new Array<ElevenSlot>(elevenLen);
+            for (let i = 0; i < elevenLen; i++) {
                 const slot = rawEleven[i];
-                onPitch.add(slot.player.id);
                 eleven[i] = {
                     player: slot.player,
                     naturalFit: slot.naturalFit,
@@ -463,9 +504,13 @@ export const MatchEngine = {
             const bench: Player[] = [];
             for (let i = 0; i < squad.length; i++) {
                 const p = squad[i];
-                if (!onPitch.has(p.id) && !(p.injury && p.injury.weeksOut > 0) && !((p.suspension ?? 0) > 0) && !p.loanedTo) {
-                    bench.push(p);
+                if ((p.injury && p.injury.weeksOut > 0) || (p.suspension ?? 0) > 0 || p.loanedTo) continue;
+                const pid = p.id;
+                let onPitch = false;
+                for (let j = 0; j < elevenLen; j++) {
+                    if (eleven[j].player.id === pid) { onPitch = true; break; }
                 }
+                if (!onPitch) bench.push(p);
             }
             if (bench.length > 1) bench.sort((a, b) => b.skill - a.skill);
             if (bench.length > 9) bench.length = 9;
@@ -489,6 +534,22 @@ export const MatchEngine = {
 
         const home = buildSide(homeTeam, homeTactics);
         const away = buildSide(awayTeam, awayTactics);
+        const hEleven = home.eleven;
+        const aEleven = away.eleven;
+        const participants: Array<{ player: Player; side: 'home' | 'away' }> = new Array(hEleven.length + aEleven.length);
+        const homeLineup: Array<number | string> = new Array(hEleven.length);
+        const awayLineup: Array<number | string> = new Array(aEleven.length);
+        for (let i = 0; i < hEleven.length; i++) {
+            const p = hEleven[i].player;
+            participants[i] = { player: p, side: 'home' };
+            homeLineup[i] = p.id;
+        }
+        const hLen = hEleven.length;
+        for (let i = 0; i < aEleven.length; i++) {
+            const p = aEleven[i].player;
+            participants[hLen + i] = { player: p, side: 'away' };
+            awayLineup[i] = p.id;
+        }
         const state: LiveMatchState = {
             minute: 0,
             finished: false,
@@ -498,14 +559,8 @@ export const MatchEngine = {
             away,
             events: [], scorers: [], assists: [], injuries: [], cards: [],
             momentum: [], segmentSwing: 0,
-            participants: [
-                ...home.eleven.map(s => ({ player: s.player, side: 'home' as const })),
-                ...away.eleven.map(s => ({ player: s.player, side: 'away' as const }))
-            ],
-            startingLineups: {
-                home: home.eleven.map(s => s.player.id),
-                away: away.eleven.map(s => s.player.id)
-            },
+            participants,
+            startingLineups: { home: homeLineup, away: awayLineup },
             // Per-player accumulated minutes and last-known match fitness. These
             // persist after a player leaves the pitch so the final result can
             // report minutes and fatigue for everyone who featured.
@@ -547,6 +602,14 @@ export const MatchEngine = {
         };
         cacheSide(state.home);
         cacheSide(state.away);
+        const homeMods = state.home.mods!;
+        const awayMods = state.away.mods!;
+        state.home._chanceProb = 0.055 * (1 + homeMods.attack) * (1 - awayMods.defense * 0.5);
+        state.away._chanceProb = 0.055 * (1 + awayMods.attack) * (1 - homeMods.defense * 0.5);
+        state.home._convBase = 0.28 + homeMods.attack * 0.25;
+        state.away._convBase = 0.28 + awayMods.attack * 0.25;
+        state.home._cardProb = 0.006 + (homeMods.tactics.pressingHeight - 50) / 12000;
+        state.away._cardProb = 0.006 + (awayMods.tactics.pressingHeight - 50) / 12000;
         state.home.strength = this.calculateStrength(state.home.eleven) * state.home._strMult! + 2; // home advantage
         state.away.strength = this.calculateStrength(state.away.eleven) * state.away._strMult!;
     },
@@ -702,7 +765,8 @@ export const MatchEngine = {
         ball.y = randInt(12, 88);
 
         // Chance creation
-        if (chance(0.055 * (1 + atkMods.attack) * (1 - defMods.defense * 0.5))) {
+        const chanceProb = atk._chanceProb ?? (0.055 * (1 + atkMods.attack) * (1 - defMods.defense * 0.5));
+        if (chance(chanceProb)) {
             const shotXg = 0.05 + rand() * 0.35;
             atk.shots++;
             atk.xg += shotXg;
@@ -710,7 +774,7 @@ export const MatchEngine = {
             ball.x = isHomeAttack ? randInt(78, 95) : randInt(5, 22);
             ball.y = randInt(30, 70);
 
-            const conversion = (atkStrength / 100) * (0.28 + atkMods.attack * 0.25);
+            const conversion = (atkStrength / 100) * (atk._convBase ?? (0.28 + atkMods.attack * 0.25));
             if (chance(conversion)) {
                 const scorer = this.pickScorer(atk.eleven);
                 const assister = scorer ? this.pickAssister(atk.eleven, scorer.id) : null;
@@ -743,7 +807,8 @@ export const MatchEngine = {
 
         // Cards - pressing and low discipline increase risk. A second yellow to
         // the same player becomes a red (sent off), just like a straight red.
-        if (def.eleven.length > 0 && chance(0.006 + (defMods.tactics.pressingHeight - 50) / 12000)) {
+        const cardProb = def._cardProb ?? (0.006 + (defMods.tactics.pressingHeight - 50) / 12000);
+        if (def.eleven.length > 0 && chance(cardProb)) {
             const slot = pick(def.eleven);
             const p = slot.player;
             const discipline = p.personality?.discipline ?? 10;
@@ -753,11 +818,15 @@ export const MatchEngine = {
                 state.events.push({ minute, type: 'red-card', team: defKey, text: `RED CARD for ${p.name}` });
                 this.sendOff(state, defKey, slot);
             } else {
-                state.cards.push({ playerId: p.id, card: 'yellow', team: defKey });
-                const yellowsForPlayer = state.cards.filter(c => c.playerId === p.id && c.card === 'yellow').length;
+                const cards = state.cards;
+                cards.push({ playerId: p.id, card: 'yellow', team: defKey });
+                let yellowsForPlayer = 0;
+                for (let ci = 0; ci < cards.length; ci++) {
+                    if (cards[ci].playerId === p.id && cards[ci].card === 'yellow') yellowsForPlayer++;
+                }
                 if (yellowsForPlayer >= 2) {
                     // Second bookable offence: yellow shown, then a red.
-                    state.cards.push({ playerId: p.id, card: 'red', team: defKey, secondYellow: true });
+                    cards.push({ playerId: p.id, card: 'red', team: defKey, secondYellow: true });
                     state.events.push({ minute, type: 'red-card', team: defKey, text: `Second yellow! ${p.name} is sent off` });
                     this.sendOff(state, defKey, slot);
                 } else {
@@ -769,22 +838,30 @@ export const MatchEngine = {
         // Injuries - an injured player is subbed off when a substitution is left.
         if (minute % 9 === 0) {
             const sideKey: 'home' | 'away' = chance(0.5) ? 'home' : 'away';
-            const side = state[sideKey];
+            const side = sideKey === 'home' ? home : away;
             if (side.eleven.length > 0) {
                 const slot = pick(side.eleven);
-                const sideMultiplier = (state.options[`${sideKey}InjuryMultiplier`] as number | undefined) ?? state.options.injuryMultiplier ?? 1;
+                const optMult = sideKey === 'home' ? state.options.homeInjuryMultiplier : state.options.awayInjuryMultiplier;
+                const sideMultiplier = optMult ?? state.options.injuryMultiplier ?? 1;
                 const privateLifeRisk = (slot.player.injuryRiskWeeks ?? 0) > 0 ? 1.75 : 1;
                 const tired = 1 + Math.max(0, FATIGUE_INJURY_THRESHOLD - (slot.matchFitness ?? 100)) / FATIGUE_INJURY_SCALE;
                 const injury = rollInjury(slot.player.hidden?.injurySusceptibility ?? 50, sideMultiplier * privateLifeRisk * tired * 0.6);
-                if (injury && !state.injuries.some(i => i.playerId === slot.player.id)) {
-                    state.injuries.push({ playerId: slot.player.id, ...injury });
-                    state.events.push({
-                        minute,
-                        type: 'injury',
-                        team: sideKey,
-                        text: `${slot.player.name} is injured (${injury.type}, ~${injury.weeksOut}w)`
-                    });
-                    this.forceInjurySub(state, sideKey, slot);
+                if (injury) {
+                    let alreadyInjured = false;
+                    const injList = state.injuries;
+                    for (let ii = 0; ii < injList.length; ii++) {
+                        if (injList[ii].playerId === slot.player.id) { alreadyInjured = true; break; }
+                    }
+                    if (!alreadyInjured) {
+                        injList.push({ playerId: slot.player.id, ...injury });
+                        state.events.push({
+                            minute,
+                            type: 'injury',
+                            team: sideKey,
+                            text: `${slot.player.name} is injured (${injury.type}, ~${injury.weeksOut}w)`
+                        });
+                        this.forceInjurySub(state, sideKey, slot);
+                    }
                 }
             }
         }
@@ -849,7 +926,7 @@ export const MatchEngine = {
         const outSlot = side.eleven[outIndex];
         const inPlayer = side.bench[inIndex];
         this.recordMinutes(state, outSlot);
-        side.eleven[outIndex] = {
+        const newSlot: ElevenSlot = {
             player: inPlayer,
             naturalFit: positionFitScore(inPlayer.position, outSlot.player.position) >= 2,
             enteredMinute: state.minute,
@@ -857,6 +934,7 @@ export const MatchEngine = {
             matchFitness: inPlayer.fitness ?? 100,
             hobbled: false
         };
+        side.eleven[outIndex] = newSlot;
         side.bench.splice(inIndex, 1);
         side.subsUsed++;
         state.participants.push({ player: inPlayer, side: sideKey });
@@ -867,7 +945,18 @@ export const MatchEngine = {
             team: sideKey,
             text: `${forced ? 'Forced substitution' : 'Substitution'}: ${inPlayer.name} on for ${outSlot.player.name}`
         });
-        this.refreshLiveStrengths(state);
+        if (state.minute > 1 && state.home.mods && state.away.mods && state.home._strMult !== undefined && state.away._strMult !== undefined) {
+            const versatility = inPlayer.personality?.versatility ?? 10;
+            const fitPenalty = newSlot.naturalFit ? 1 : Math.min(0.97, 0.88 + Math.max(0, versatility - 10) * 0.008);
+            const formFactor = 0.92 + ((inPlayer.form ?? 50) / 100) * 0.16;
+            newSlot._basePower = inPlayer.skill * fitPenalty * formFactor;
+            const stamina = inPlayer.attributes?.stamina ?? 50;
+            const staminaFactor = 1 - ((stamina - 50) / 50) * 0.4;
+            newSlot._staminaDrain = staminaFactor > 0.4 ? staminaFactor : 0.4;
+            this._refreshStrengthsFromCache(state);
+        } else {
+            this.refreshLiveStrengths(state);
+        }
         return { ok: true };
     },
 
@@ -1055,53 +1144,90 @@ export const MatchEngine = {
         const awayWin = away.goals > home.goals;
 
         // Per-player match ratings (6.0 base, goals/assists/results move it).
-        const scorerCounts = new Map<number | string, number>();
-        for (let i = 0; i < state.scorers.length; i++) {
-            const id = state.scorers[i];
-            scorerCounts.set(id, (scorerCounts.get(id) || 0) + 1);
+        const scorers = state.scorers;
+        let scorerCounts: Map<number | string, number> | null = null;
+        if (scorers.length > 0) {
+            scorerCounts = new Map();
+            for (let i = 0; i < scorers.length; i++) {
+                const id = scorers[i];
+                scorerCounts.set(id, (scorerCounts.get(id) || 0) + 1);
+            }
         }
-        const assistCounts = new Map<number | string, number>();
-        for (let i = 0; i < state.assists.length; i++) {
-            const id = state.assists[i];
-            assistCounts.set(id, (assistCounts.get(id) || 0) + 1);
+        const assists = state.assists;
+        let assistCounts: Map<number | string, number> | null = null;
+        if (assists.length > 0) {
+            assistCounts = new Map();
+            for (let i = 0; i < assists.length; i++) {
+                const id = assists[i];
+                assistCounts.set(id, (assistCounts.get(id) || 0) + 1);
+            }
         }
-        const redCards = new Set<number | string>();
-        for (let i = 0; i < state.cards.length; i++) {
-            if (state.cards[i].card === 'red') redCards.add(state.cards[i].playerId);
+        const cards = state.cards;
+        let redCards: Set<number | string> | null = null;
+        for (let i = 0; i < cards.length; i++) {
+            if (cards[i].card === 'red') {
+                if (!redCards) redCards = new Set();
+                redCards.add(cards[i].playerId);
+            }
         }
         const ratings: Record<string | number, number> = {};
         const bigMatch = Boolean(state.options.bigMatch);
         const participants = state.participants;
-        for (let i = 0; i < participants.length; i++) {
+        const pLen = participants.length;
+        const playedPlayers: Array<number | string> = new Array(pLen);
+        for (let i = 0; i < pLen; i++) {
             const { player: p, side } = participants[i];
+            const id = p.id;
+            playedPlayers[i] = id;
             const isHome = side === 'home';
             const consistency = p.personality?.consistency ?? 10;
-            const varianceFactor = 1 - Math.max(-0.4, Math.min(0.4, (consistency - 10) / 25));
+            const rawVar = (consistency - 10) / 25;
+            const varianceFactor = 1 - (rawVar < -0.4 ? -0.4 : rawVar > 0.4 ? 0.4 : rawVar);
             let rating = 6 + (rand() - 0.4) * varianceFactor;
-            rating += (scorerCounts.get(p.id) || 0) * 0.9;
-            rating += (assistCounts.get(p.id) || 0) * 0.5;
+            if (scorerCounts) {
+                const g = scorerCounts.get(id);
+                if (g) rating += g * 0.9;
+            }
+            if (assistCounts) {
+                const a = assistCounts.get(id);
+                if (a) rating += a * 0.5;
+            }
             if ((isHome && homeWin) || (!isHome && awayWin)) rating += 0.4;
-            if (redCards.has(p.id)) rating -= 1.5;
+            if (redCards && redCards.has(id)) rating -= 1.5;
             if (bigMatch) rating += ((p.hidden?.bigMatchMentality ?? 50) - 50) / 60;
-            ratings[p.id] = Math.max(3, Math.min(10, Math.round(rating * 10) / 10));
+            const rounded = Math.round(rating * 10) / 10;
+            ratings[id] = rounded < 3 ? 3 : rounded > 10 ? 10 : rounded;
         }
 
         const homeStrength = home.strength ?? 10;
         const awayStrength = away.strength ?? 10;
         const homeShare = homeStrength / (homeStrength + awayStrength);
         const possessionHome = Math.round(50 + ((home.mods?.control ?? 0) - (away.mods?.control ?? 0)) * 30 + (homeShare - 0.5) * 40);
+        const possClamped = possessionHome < 25 ? 25 : possessionHome > 75 ? 75 : possessionHome;
 
         // Bank minutes and end-of-match fitness for players still on the pitch,
         // without mutating live state (finalize stays safe to call again).
         const minutes: Record<string | number, number> = { ...state.minutes };
-        const fitness: Record<string | number, number> = { ...state.fitnessById };
-        [home, away].forEach(side => {
-            side.eleven.forEach(slot => {
-                minutes[slot.player.id] = (minutes[slot.player.id] || 0) + Math.max(0, state.minute - (slot.enteredMinute || 0));
-                fitness[slot.player.id] = Math.round(slot.matchFitness ?? slot.player.fitness ?? 100);
-            });
-        });
-        Object.keys(fitness).forEach(id => { fitness[id] = Math.round(fitness[id]); });
+        const fitness: Record<string | number, number> = {};
+        const prevFitness = state.fitnessById;
+        for (const id in prevFitness) fitness[id] = Math.round(prevFitness[id]);
+        const curMin = state.minute;
+        const hEleven = home.eleven;
+        for (let i = 0; i < hEleven.length; i++) {
+            const slot = hEleven[i];
+            const id = slot.player.id;
+            const played = curMin - (slot.enteredMinute || 0);
+            minutes[id] = (minutes[id] || 0) + (played > 0 ? played : 0);
+            fitness[id] = Math.round(slot.matchFitness ?? slot.player.fitness ?? 100);
+        }
+        const aEleven = away.eleven;
+        for (let i = 0; i < aEleven.length; i++) {
+            const slot = aEleven[i];
+            const id = slot.player.id;
+            const played = curMin - (slot.enteredMinute || 0);
+            minutes[id] = (minutes[id] || 0) + (played > 0 ? played : 0);
+            fitness[id] = Math.round(slot.matchFitness ?? slot.player.fitness ?? 100);
+        }
 
         return {
             homeGoals: home.goals,
@@ -1116,14 +1242,14 @@ export const MatchEngine = {
             minutes,
             fitness,
             stats: {
-                possession: [Math.max(25, Math.min(75, possessionHome)), 100 - Math.max(25, Math.min(75, possessionHome))],
+                possession: [possClamped, 100 - possClamped],
                 shots: [home.shots, away.shots],
                 onTarget: [home.onTarget, away.onTarget],
                 xG: [Math.round(home.xg * 100) / 100, Math.round(away.xg * 100) / 100]
             },
             homeLineup: state.startingLineups.home,
             awayLineup: state.startingLineups.away,
-            playedPlayers: state.participants.map(entry => entry.player.id),
+            playedPlayers,
             homeCleanSheet: away.goals === 0,
             awayCleanSheet: home.goals === 0,
             result: home.goals > away.goals ? 'H' : (home.goals < away.goals ? 'A' : 'D')
@@ -1138,13 +1264,15 @@ export const MatchEngine = {
 
     // Cheap simulation for AI vs AI fixtures across the pyramid.
     quickSimulate(homeStrength: number, awayStrength: number): { homeGoals: number; awayGoals: number } {
-        const total = homeStrength + 2 + awayStrength;
+        const homeProb = (homeStrength + 2) / (homeStrength + 2 + awayStrength);
+        const homeConv = (homeStrength / 100) * 0.33;
+        const awayConv = (awayStrength / 100) * 0.33;
         let homeGoals = 0;
         let awayGoals = 0;
         for (let i = 0; i < 10; i++) {
-            if (rand() < (homeStrength + 2) / total) {
-                if (chance((homeStrength / 100) * 0.33)) homeGoals++;
-            } else if (chance((awayStrength / 100) * 0.33)) {
+            if (rand() < homeProb) {
+                if (chance(homeConv)) homeGoals++;
+            } else if (chance(awayConv)) {
                 awayGoals++;
             }
         }

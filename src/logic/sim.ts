@@ -61,10 +61,15 @@ export interface SimRunStats {
 
 /** Seniors who could start today: not injured, suspended, or out on loan. */
 export function availableSeniors(session: Session): number {
-    return (session.club.squad || []).filter((p) => {
+    const squad = session.club.squad;
+    if (!squad) return 0;
+    let count = 0;
+    for (let i = 0; i < squad.length; i++) {
+        const p = squad[i];
         const injured = Boolean(p.injury && (p.injury.weeksOut ?? 0) > 0);
-        return !injured && (p.suspension ?? 0) <= 0 && !p.loanedTo;
-    }).length;
+        if (!injured && (p.suspension ?? 0) <= 0 && !p.loanedTo) count++;
+    }
+    return count;
 }
 
 function allClubPlayers(club: Club): Player[] {
@@ -111,25 +116,44 @@ function countFixtures(session: Session, stats: SimSeasonStats): void {
 }
 
 function trackPlayers(session: Session, stats: SimRunStats): void {
-    for (const p of allClubPlayers(session.club)) {
-        const t = stats.intake.get(String(p.id));
-        if (!t) continue;
-        if (p.age <= 23) {
-            t.bestBy23 = Math.max(t.bestBy23, p.skill ?? 0);
+    const intake = stats.intake;
+    if (intake.size === 0) return;
+    const scan = (list: Player[] | undefined) => {
+        if (!list) return;
+        for (let i = 0; i < list.length; i++) {
+            const p = list[i];
+            const t = intake.get(String(p.id));
+            if (!t) continue;
+            if (p.age <= 23) {
+                const s = p.skill ?? 0;
+                if (s > t.bestBy23) t.bestBy23 = s;
+            }
+            if (p.age >= 23) t.seenAt23 = true;
         }
-        if (p.age >= 23) {
-            t.seenAt23 = true;
-        }
-    }
+    };
+    scan(session.club.squad);
+    scan(session.club.academy);
 }
 
 function closeSeason(session: Session, current: SimSeasonStats): void {
     current.tier = session.world.playerTier ?? 2;
     current.squad = (session.club.squad || []).length;
     current.academy = (session.club.academy || []).length;
-    const sizes = (session.world.aiClubs || []).map((c) => (c.squad || []).length);
-    current.aiSquadMin = sizes.length > 0 ? Math.min(...sizes) : 0;
-    current.aiSquadMax = sizes.length > 0 ? Math.max(...sizes) : 0;
+    const aiClubs = session.world.aiClubs;
+    if (aiClubs && aiClubs.length > 0) {
+        let minS = Infinity;
+        let maxS = -Infinity;
+        for (let i = 0; i < aiClubs.length; i++) {
+            const len = aiClubs[i].squad ? aiClubs[i].squad!.length : 0;
+            if (len < minS) minS = len;
+            if (len > maxS) maxS = len;
+        }
+        current.aiSquadMin = minS;
+        current.aiSquadMax = maxS;
+    } else {
+        current.aiSquadMin = 0;
+        current.aiSquadMax = 0;
+    }
     current.balance = session.club.balance ?? 0;
     current.debt = session.club.debt ?? 0;
     current.administration = Boolean(session.world.finance?.administration);
@@ -284,7 +308,8 @@ export function runSim(cfg: SimRunConfig): SimRunStats {
             difficulty: cfg.difficulty,
             seed: cfg.seed,
             dnaType: 'technique',
-            startTier: cfg.startTier
+            startTier: cfg.startTier,
+            fastMutable: true
         });
 
         const seen = new Set<string>();
@@ -319,9 +344,13 @@ export function runSim(cfg: SimRunConfig): SimRunStats {
             }
 
             const nowAbs = absDay(session.week, session.day);
-            current.overdueDays += fixtures.filter(
-                (f) => !f.played && absDay(f.week, f.day) < nowAbs
-            ).length;
+            let overdue = 0;
+            for (let fi = 0; fi < fixtures.length; fi++) {
+                const f = fixtures[fi];
+                if ((f.week - 1) * 7 + (f.day - 1) >= nowAbs) break;
+                if (!f.played) overdue++;
+            }
+            current.overdueDays += overdue;
 
             if (availableSeniors(session) < 11) {
                 current.noLegalXiDays += 1;

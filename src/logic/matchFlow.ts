@@ -51,7 +51,8 @@ export interface SquadPlayerLike extends Partial<Omit<Player, 'stats'>> {
 export function applyResultToSquad<T extends SquadPlayerLike>(
     squad: T[],
     result: MatchResultSummary,
-    isPlayerHome: boolean
+    isPlayerHome: boolean,
+    inPlace = false
 ): T[] {
     const isWinner = (isPlayerHome && result.result === 'H') || (!isPlayerHome && result.result === 'A');
     const isDraw = result.result === 'D';
@@ -83,11 +84,11 @@ export function applyResultToSquad<T extends SquadPlayerLike>(
 
     const formDelta = isWinner ? 5 : isDraw ? 1 : -3;
     const moraleDelta = isWinner ? 3 : isDraw ? 0 : -3;
-    const out = new Array<T>(squad.length);
+    const out = inPlace ? squad : new Array<T>(squad.length);
     for (let i = 0; i < squad.length; i++) {
         const p = squad[i];
         if (!playedSet.has(p.id)) {
-            out[i] = p;
+            if (!inPlace) out[i] = p;
             continue;
         }
         const goalsInMatch = goalCounts.get(p.id) || 0;
@@ -112,25 +113,43 @@ export function applyResultToSquad<T extends SquadPlayerLike>(
             yellowCards: yellowsThisMatch,
             priorSeasonYellows: p.stats.yellowCards || 0
         });
-        out[i] = {
-            ...p,
-            form: clamp(p.form + formDelta, 1, 100),
-            morale: clamp((p.morale ?? 75) + moraleDelta, 5, 100),
-            fitness,
-            suspension: ban > 0 ? ban : p.suspension,
-            injury: injuryForPlayer ? { type: injuryForPlayer.type, weeksOut: injuryForPlayer.weeksOut } : p.injury,
-            stats: {
-                ...p.stats,
-                appearances: apps + 1,
-                goals: p.stats.goals + goalsInMatch,
-                assists: (p.stats.assists || 0) + assistsInMatch,
-                cleanSheets: (p.stats.cleanSheets || 0) + ((ourCleanSheet && (isGoalkeeper(p.position) || isDefender(p.position))) ? 1 : 0),
-                yellowCards: (p.stats.yellowCards || 0) + yellowsThisMatch,
-                redCards: (p.stats.redCards || 0) + (redCard ? 1 : 0),
-                ratingSum,
-                avgRating: newAvg
-            }
-        };
+        const cleanSheetAdd = (ourCleanSheet && (isGoalkeeper(p.position) || isDefender(p.position))) ? 1 : 0;
+        if (inPlace) {
+            p.form = clamp(p.form + formDelta, 1, 100);
+            p.morale = clamp((p.morale ?? 75) + moraleDelta, 5, 100);
+            p.fitness = fitness;
+            if (ban > 0) p.suspension = ban;
+            if (injuryForPlayer) p.injury = { type: injuryForPlayer.type, weeksOut: injuryForPlayer.weeksOut };
+            const s = p.stats;
+            s.appearances = apps + 1;
+            s.goals += goalsInMatch;
+            s.assists = (s.assists || 0) + assistsInMatch;
+            s.cleanSheets = (s.cleanSheets || 0) + cleanSheetAdd;
+            s.yellowCards = (s.yellowCards || 0) + yellowsThisMatch;
+            s.redCards = (s.redCards || 0) + (redCard ? 1 : 0);
+            s.ratingSum = ratingSum;
+            s.avgRating = newAvg;
+        } else {
+            out[i] = {
+                ...p,
+                form: clamp(p.form + formDelta, 1, 100),
+                morale: clamp((p.morale ?? 75) + moraleDelta, 5, 100),
+                fitness,
+                suspension: ban > 0 ? ban : p.suspension,
+                injury: injuryForPlayer ? { type: injuryForPlayer.type, weeksOut: injuryForPlayer.weeksOut } : p.injury,
+                stats: {
+                    ...p.stats,
+                    appearances: apps + 1,
+                    goals: p.stats.goals + goalsInMatch,
+                    assists: (p.stats.assists || 0) + assistsInMatch,
+                    cleanSheets: (p.stats.cleanSheets || 0) + cleanSheetAdd,
+                    yellowCards: (p.stats.yellowCards || 0) + yellowsThisMatch,
+                    redCards: (p.stats.redCards || 0) + (redCard ? 1 : 0),
+                    ratingSum,
+                    avgRating: newAvg
+                }
+            };
+        }
     }
     return out;
 }
@@ -139,13 +158,14 @@ export function applyResultToSquad<T extends SquadPlayerLike>(
 // persistent AI strengths. Returns a fresh { club, world, schedule } derived
 // only from the passed-in state, plus the display bits App needs. Pure: no
 // React state is touched, so the caller can advance the week from this result.
-export function applyLeagueResult({ club, world, schedule, week, result, prep }: {
+export function applyLeagueResult({ club, world, schedule, week, result, prep, inPlace = false }: {
     club: Club;
     world: World;
     schedule: ScheduleWeek[];
     week: number;
     result: MatchResult;
     prep: MatchPrep;
+    inPlace?: boolean;
 }): {
     ok: true;
     club: Club;
@@ -159,28 +179,39 @@ export function applyLeagueResult({ club, world, schedule, week, result, prep }:
     const currentWeekSchedule = prep.currentWeekSchedule!;
     const isPlayerHome = Boolean(prep.isPlayerHome);
 
+    const strengthMap = new Map<string, number>();
+    const aiClubs = world.aiClubs;
+    for (let i = 0; i < aiClubs.length; i++) strengthMap.set(aiClubs[i].name, aiClubs[i].strength);
     const simulatedMatches = currentWeekSchedule.matches.map(m => {
         if (isPlayerFixtureTeam(m, 'home', club) || isPlayerFixtureTeam(m, 'away', club)) {
             return { ...m, played: true, homeGoals: result.homeGoals, awayGoals: result.awayGoals };
         }
         const quick = MatchEngine.quickSimulate(
-            clubStrength(world.aiClubs, m.home),
-            clubStrength(world.aiClubs, m.away)
+            strengthMap.get(m.home) ?? 60,
+            strengthMap.get(m.away) ?? 60
         );
         return { ...m, played: true, homeGoals: quick.homeGoals, awayGoals: quick.awayGoals };
     });
-    const nextSchedule = schedule.map(w =>
-        w.week === week ? { ...w, matches: simulatedMatches } : w
-    );
+    let nextSchedule: ScheduleWeek[];
+    if (inPlace) {
+        for (let i = 0; i < schedule.length; i++) {
+            if (schedule[i].week === week) { schedule[i].matches = simulatedMatches; break; }
+        }
+        nextSchedule = schedule;
+    } else {
+        nextSchedule = schedule.map(w =>
+            w.week === week ? { ...w, matches: simulatedMatches } : w
+        );
+    }
 
     const isWinner = (isPlayerHome && result.result === 'H') || (!isPlayerHome && result.result === 'A');
     const isDraw = result.result === 'D';
 
-    const nextClub: Club = {
-        ...club,
-        squad: applyResultToSquad(club.squad, result, isPlayerHome),
-        reputation: clamp(club.reputation + (isWinner ? 1 : isDraw ? 0 : -1), 1, 100)
-    };
+    const nextSquad = applyResultToSquad(club.squad, result, isPlayerHome, inPlace);
+    const nextRep = clamp(club.reputation + (isWinner ? 1 : isDraw ? 0 : -1), 1, 100);
+    const nextClub: Club = inPlace
+        ? ((club.squad = nextSquad), (club.reputation = nextRep), club)
+        : { ...club, squad: nextSquad, reputation: nextRep };
 
     // Board confidence responds to the result and the resulting league position.
     const teams = teamsForTier(world.aiClubs, world.playerTier, club.name, world.playerTier);
@@ -191,10 +222,10 @@ export function applyLeagueResult({ club, world, schedule, week, result, prep }:
     const confidenceDelta = world.board?.objectives
         ? matchConfidenceDelta(world, nextClub, opponent, letter, position)
         : boardConfidenceDelta(letter, position, world.playerTier);
-    const nextWorld: World = {
-        ...world,
-        boardConfidence: clamp((world.boardConfidence ?? 60) + confidenceDelta, 0, 100)
-    };
+    const nextConf = clamp((world.boardConfidence ?? 60) + confidenceDelta, 0, 100);
+    const nextWorld: World = inPlace
+        ? ((world.boardConfidence = nextConf), world)
+        : { ...world, boardConfidence: nextConf };
 
     return { ok: true, club: nextClub, world: nextWorld, schedule: nextSchedule, playerMatch, isPlayerHome, position };
 }
@@ -202,13 +233,14 @@ export function applyLeagueResult({ club, world, schedule, week, result, prep }:
 // Applies a finished cup tie: cup progression, prize money, prestige, trophies,
 // inbox, and squad stats. Returns a fresh { club, world } derived only from the
 // passed-in state, plus display bits. Pure: no React state is touched.
-export function applyCupResult({ club, world, week, season, result, prep }: {
+export function applyCupResult({ club, world, week, season, result, prep, inPlace = false }: {
     club: Club;
     world: World;
     week: number;
     season: number;
     result: MatchResult;
     prep: MatchPrep;
+    inPlace?: boolean;
 }): {
     ok: false;
     message: string;
@@ -236,13 +268,22 @@ export function applyCupResult({ club, world, week, season, result, prep }: {
     const isWinner = outcome.playerTie.won;
     const wonTrophy = outcome.cup.winner === club.name;
 
-    const nextClub: Club = {
-        ...club,
-        squad: applyResultToSquad(club.squad, result, isPlayerHome),
-        balance: club.balance + outcome.prize,
-        prestige: wonTrophy ? Math.min(100, (club.prestige || 0) + 4) : club.prestige,
-        reputation: clamp(club.reputation + (isWinner ? 1 : -1), 1, 100)
-    };
+    const nextSquad = applyResultToSquad(club.squad, result, isPlayerHome, inPlace);
+    const nextClub: Club = inPlace
+        ? (
+            (club.squad = nextSquad),
+            (club.balance += outcome.prize),
+            (club.prestige = wonTrophy ? Math.min(100, (club.prestige || 0) + 4) : club.prestige),
+            (club.reputation = clamp(club.reputation + (isWinner ? 1 : -1), 1, 100)),
+            club
+        )
+        : {
+            ...club,
+            squad: nextSquad,
+            balance: club.balance + outcome.prize,
+            prestige: wonTrophy ? Math.min(100, (club.prestige || 0) + 4) : club.prestige,
+            reputation: clamp(club.reputation + (isWinner ? 1 : -1), 1, 100)
+        };
 
     const text = `${outcome.roundName}: ${outcome.playerTie.home ? club.name : opponentName} ${outcome.playerTie.score} ${outcome.playerTie.home ? opponentName : club.name}${outcome.playerTie.penalties ? ' (pens)' : ''} - ${isWinner ? 'THROUGH!' : 'eliminated'}${isWinner && outcome.prize ? ` (+$${outcome.prize.toLocaleString()})` : ''}`;
     const legacyTrophies = (world.legacy?.trophies as Array<Record<string, unknown>> | undefined) || [];

@@ -136,8 +136,22 @@ export function eligibleSquad(club: Club, continental = false): Player[] {
 /** An AI club's eligible squad (AI clubs register automatically under the same rules). */
 export function aiEligible(squad: Player[]): Player[] {
     const list = squad || [];
-    const ids = autoList(list);
-    return list.filter((p) => isExempt(p) || ids.includes(p.id));
+    const len = list.length;
+    // Fast path: if at most 17 non-exempt seniors (minimum legal capacity), every player is eligible.
+    let needCount = 0;
+    for (let i = 0; i < len; i++) {
+        if ((list[i].age ?? 0) > LIST_EXEMPT_MAX_AGE) needCount++;
+    }
+    if (needCount <= SQUAD_LIST_PLACES - LIST_HOMEGROWN_MIN) {
+        return list;
+    }
+    const ids = new Set(autoList(list));
+    const out: Player[] = [];
+    for (let i = 0; i < len; i++) {
+        const p = list[i];
+        if ((p.age ?? 0) <= LIST_EXEMPT_MAX_AGE || ids.has(p.id)) out.push(p);
+    }
+    return out;
 }
 
 /** The open window's key (`<season>-<window>`) or `null` outside the transfer windows. */

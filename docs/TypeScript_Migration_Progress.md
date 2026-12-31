@@ -75,3 +75,44 @@ Worker-count sweep on `sim` 6 seeds × 20s (`dynasty`, `football-genius`):
 - `src/logic/youth.ts`: Module-level `ATTACKER_POS_SET`, single-allocation `trend`, folded goals/assists into `applyMatchDevelopment`, cached `playerStrength` & `teamIdxMap` in `playYouthRound`.
 - `src/logic/matchFlow.ts`: Single pre-pass `Set`/`Map` lookups in `applyResultToSquad` eliminating `O(N²)` inner scans.
 - `bench/sim.ts` & `bench/sim-worker.ts`: Persistent `worker_threads` pool using `import.meta.url`-resolved module and loader hook URLs, returning results in exact seed order (`--single-thread` and `--workers N` flags supported).
+
+### Pass 3–5 Deep Optimization (Same-Machine `AMD EPYC 7B12`, `dynasty-perf2`, terminated after run)
+
+- CPU: `AMD EPYC 7B12` (4 physical cores / 8 logical vCPUs), `50 GiB` RAM, `Node v22.23.5`, `npm 11.21.3`.
+- Hardware-normalized comparison: Pass 2 (`aa3fa6e`) was re-baselined on the exact same `dynasty-perf2` VM before running Pass 3–5.
+
+| Benchmark | Pass 2 (`aa3fa6e`, EPYC) | Final Pass 5 (EPYC) | Pass 3–5 Gain | Compounded vs `main` (`558490e`)* |
+|---|---:|---:|---:|---:|
+| `bench 20 100` — seasons / matches | `449 ms` / `40 ms` | `424 ms` / `41 ms` (warmup `397 / 33`) | `1.06×` | **~2.13× / ~2.93×** |
+| `bench 20 400` — seasons / matches | `432 ms` / `106 ms` | `406 ms` / **`86 ms`** | `1.06× / 1.23×` | **~2.00× / ~4.89×** |
+| `sim` 6 seeds × 20s (single-thread) | `4.49s` | **`2.88s`** | **1.56×** | **~5.25×** |
+| `sim` 6 seeds × 20s (default 4 workers) | `2.51s` (6w `2.34s`) | **`1.73s`** (6w `1.82s`) | **1.45×** | **~10.3×** |
+| `sim` 12 seeds × 20s (single-thread) | `8.38s` | **`5.63s`** | **1.49×** | **~5.02×** |
+| `sim` 12 seeds × 20s (default 4 workers) | `3.55s` | **`2.56s`** | **1.39×** | **~11.8×** |
+| `sim` 24 seeds × 20s (single-thread / 4w) | `—` / `6.54s` | **`10.04s`** / **`4.30s`** | **1.52×** (4w) | **~12.2×** (est. 4w) |
+| `npm test` (20 files / 261 tests) | `10.25s` | **`8.66s`** (261/261) | **1.18×** | **~3.94×** |
+| `phaseC.test.ts:27` (50×2s run) | `6.99s` | **`5.92s`** | **1.18×** | **~3.80×** |
+| `CI=1 npm run test:e2e` (Playwright Chromium) | — | **`23/24` passed** (`28.3s`) | — | Same single pre-existing `priority1.spec.ts:58` heading mismatch |
+
+\*Compounded speedups multiply the same-machine Pass 1–2 factor on Xeon (`main` → `aa3fa6e`) by the same-machine Pass 3–5 factor on EPYC (`aa3fa6e` → Final). For `sim 1-12` and `1-24`, `main` single-thread baseline is extrapolated linearly from `sim 1-6` (`22.9s` / 6 = `3.82s/seed`).
+
+#### Determinism Verification (Final Pass 5)
+
+- `bench 20 100`: `122 goals | balance 83408528` (exact match).
+- `bench 20 400`: `451 goals | balance 83408528` (exact match).
+- `sim` 6 seeds × 20s (ST, 4w, 6w): `120` seasons, `0` errors/sackings/unplayed/clashes/overdue/admin, `4080` league fixtures, `396` cup ties, `1` `<11` day, `600` intake `76.0% / 47.0% / 7.3% / 1.0%`, T1–T4 rows verbatim identical to `main`.
+- `sim` 12 seeds × 20s (ST, 4w): `240` seasons, `8160` league fixtures, `825` cup ties, `9` `<11` days, `1200` intake `78.3% / 48.1% / 6.2% / 0.7%`, T1–T4 rows verbatim identical to Pass 2.
+- `sim` 24 seeds × 20s (ST, 4w): `480` seasons, `16320` league fixtures, `1614` cup ties, `17` `<11` days, `2400` intake `78.0% / 48.9% / 6.2% / 0.7%`, T1–T4 rows verbatim identical to Pass 2.
+
+#### Key Pass 3–5 Changes
+
+- `src/logic/rng.ts`: Flattened `mulberry32` closure into module-level state using exact IEEE-754 `2^-32` multiply; loop-based `pickWeighted` and `shuffle`.
+- `src/logic/player.ts`: Precomputed 2D `FIT_SCORE_BY_SLOT`, `ATTR_BONUS_BY_POSITION`, `STORY_ARCHETYPE_KEYS`, `U17_MIN_AGE`; fixed-shape monomorphic `generateAttributes` literal; optional `precomputedSkill` parameter on `Player` constructor; opt-in `inPlace` on `developPlayerAttributes` (cloning `{ ...currentAttributes }` to preserve determinism) and `evolvePotential`.
+- `src/logic/match.ts`: Cached `_chanceProb`, `_convBase`, `_cardProb` on `LiveSideState`; zero-chain `getBestEleven` (retaining `Set<id>` deduplication); loop-based `buildSide`, `createLive`, `finalizeLive`, `simulateLiveMinute` card/injury scans; hoisted `quickSimulate` probabilities; single-slot fast path in `substituteLive` reusing `mods` after minute 1.
+- `src/logic/coaching.ts`: Precomputed `TOP3_KEYS_BY_ROLE`, split specialist area arrays, single-pass `coachingContext`, early exit in `specialistGrowthBonus`.
+- `src/logic/league.ts`: Precomputed `CUP_ROUNDS_BY_WEEK`, `O(N)` modular `pairingsForRound`, `strengthMap` in `simulateCupRound`, tier-grouped churn in `progressAiClubs`, opt-in `inPlace` in `simulateOtherTiers`.
+- `src/logic/economy.ts`: Zero-closure loops in `computeWeeklyFinances`.
+- `src/logic/calendar.ts`, `src/logic/events.ts`, `src/logic/recruitment.ts`, `src/logic/youth.ts`, `src/logic/matchFlow.ts`, `src/logic/engine.ts`: Sorted fast paths in `clashes`/`resolveRest`/`syncCalendarState`, zero-allocation `maybeGeneratePrivateLifeEvent` weighted roll, opt-in `inPlace` headless fast kernel across `recoverClubDaily`, `tickPlayerCondition`, `processWeeklyTick`, `playYouthRound`, `accrueHomegrownAttachment`, `processPoachingThreats`, `applyResultToSquad`, `applyLeagueResult`, `applyCupResult` (all public APIs remain 100% immutable by default).
+- `src/logic/registration.ts`: Fast path in `aiEligible` when `<= 17` non-exempt seniors (minimum legal registration capacity).
+- `src/logic/session.ts` & `src/logic/sim.ts`: Opt-in `fastMutable` flag on `Session.createNew` (used only by headless `runSim`), `dueFixture()` early break, `O(N)` `Session.bestPlayer`, no-op `serveSuspensions`, ref-keyed `syncCalendar()` cache, fixture cache invalidation on match completion, zero-alloc loops in `sim.ts`.
+- `bench/sim.ts` & `bench/sim-worker.ts`: `SharedArrayBuffer` atomic work-stealing pool with main-thread participation (seed 0 starts at `t=0ms`) and physical-core default worker heuristic (`avail >= 6 ? Math.ceil(avail / 2) : avail`).

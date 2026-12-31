@@ -62,51 +62,60 @@ const WORKER_URL = new URL('./sim-worker.ts', import.meta.url);
 const EXT_HOOK_URL = new URL('./ext-hook.mjs', import.meta.url).href;
 
 async function runParallel(configs: SimRunConfig[], maxWorkers: number): Promise<Array<{ seed: number; stats: SimRunStats }>> {
-    const results = new Array<{ seed: number; stats: SimRunStats }>(configs.length);
-    const poolSize = Math.min(configs.length, maxWorkers);
-    let nextIdx = 0;
-    let remaining = configs.length;
+    const total = configs.length;
+    const results = new Array<{ seed: number; stats: SimRunStats }>(total);
+    // Main thread joins the SharedArrayBuffer work-stealing pool so seed 0 starts at t=0ms
+    // with zero worker startup delay while background workers spin up and steal remaining seeds.
+    const workerCount = Math.min(total - 1, maxWorkers - 1);
+    const sab = new SharedArrayBuffer(4);
+    const nextIdx = new Int32Array(sab);
 
-    await new Promise<void>((resolve, reject) => {
-        let failed = false;
-        const workers: Worker[] = [];
+    const workerPromises: Array<Promise<Array<{ idx: number; seed: number; stats: SimRunStats }>>> = [];
+    for (let i = 0; i < workerCount; i++) {
+        workerPromises.push(
+            new Promise((resolve, reject) => {
+                const worker = new Worker(WORKER_URL, {
+                    workerData: { configs, sab },
+                    execArgv: ['--import', EXT_HOOK_URL]
+                });
+                let settled = false;
+                worker.once('message', (batch: Array<{ idx: number; seed: number; stats: SimRunStats }>) => {
+                    settled = true;
+                    resolve(batch);
+                });
+                worker.once('error', (err) => {
+                    settled = true;
+                    reject(err);
+                });
+                worker.once('exit', (code) => {
+                    if (!settled) {
+                        reject(new Error(`sim worker exited unexpectedly with code ${code}`));
+                    }
+                });
+            })
+        );
+    }
 
-        const fail = (err: unknown) => {
-            if (failed) return;
-            failed = true;
-            for (const w of workers) void w.terminate();
-            reject(err);
-        };
+    // Yield once so libuv dispatches worker OS thread creation before main thread blocks on runSim.
+    if (workerCount > 0) {
+        await new Promise<void>((resolve) => setImmediate(resolve));
+    }
 
-        const dispatch = (worker: Worker) => {
-            if (failed || nextIdx >= configs.length) return;
-            const idx = nextIdx++;
-            worker.postMessage({ idx, cfg: configs[idx] });
-        };
+    while (true) {
+        const idx = Atomics.add(nextIdx, 0, 1);
+        if (idx >= total) break;
+        const cfg = configs[idx];
+        results[idx] = { seed: cfg.seed, stats: runSim(cfg) };
+    }
 
-        for (let i = 0; i < poolSize; i++) {
-            const worker = new Worker(WORKER_URL, { execArgv: ['--import', EXT_HOOK_URL] });
-            workers.push(worker);
-            worker.on('message', (msg: { idx: number; seed: number; stats: SimRunStats }) => {
-                if (failed) return;
-                results[msg.idx] = { seed: msg.seed, stats: msg.stats };
-                remaining--;
-                if (remaining === 0) {
-                    for (const w of workers) void w.terminate();
-                    resolve();
-                } else {
-                    dispatch(worker);
-                }
-            });
-            worker.on('error', fail);
-            worker.on('exit', (code) => {
-                if (!failed && remaining > 0 && code !== 0) {
-                    fail(new Error(`sim worker exited with code ${code}`));
-                }
-            });
-            dispatch(worker);
+    const batches = await Promise.all(workerPromises);
+    for (let b = 0; b < batches.length; b++) {
+        const batch = batches[b];
+        for (let j = 0; j < batch.length; j++) {
+            const item = batch[j];
+            results[item.idx] = { seed: item.seed, stats: item.stats };
         }
-    });
+    }
 
     return results;
 }
@@ -122,7 +131,11 @@ async function main(): Promise<void> {
     }));
 
     const started = performance.now();
-    const maxWorkers = workers > 0 ? workers : Math.max(1, os.availableParallelism ? os.availableParallelism() : os.cpus().length);
+    // Estimate physical cores on SMT/hyperthreaded hosts (>=6 logical CPUs) to avoid
+    // HT contention and excess worker startup overhead in CPU-bound V8 simulations.
+    const avail = os.availableParallelism ? os.availableParallelism() : os.cpus().length;
+    const defaultWorkers = Math.max(1, avail >= 6 ? Math.ceil(avail / 2) : avail);
+    const maxWorkers = workers > 0 ? workers : defaultWorkers;
     const useParallel = !singleThread && configs.length > 1 && maxWorkers > 1;
     const runs = useParallel
         ? await runParallel(configs, maxWorkers)

@@ -144,6 +144,18 @@ function rests(list: CalendarFixture[], skipIdx: number, absTargetDay: number): 
 export function resolveRest(list: CalendarFixture[]): void {
     const n = list.length;
     if (n < 2) return;
+    // Fast path: if already sorted and all adjacent gaps exceed MIN_REST_DAYS, nothing to do.
+    let sortedAndClear = true;
+    let prevDay = (list[0].week - 1) * 7 + (list[0].day - 1);
+    for (let i = 1; i < n; i++) {
+        const d = (list[i].week - 1) * 7 + (list[i].day - 1);
+        if (d < prevDay || d - prevDay <= MIN_REST_DAYS) {
+            sortedAndClear = false;
+            break;
+        }
+        prevDay = d;
+    }
+    if (sortedAndClear) return;
     const order = new Array<number>(n);
     for (let pass = 0; pass < 3; pass++) {
         let changed = false;
@@ -180,9 +192,18 @@ export function resolveRest(list: CalendarFixture[]): void {
 }
 
 export function clashes(list: CalendarFixture[]): Array<[string, string]> {
-    const order = [...list].sort((a, b) => dayOf(a) - dayOf(b));
+    const n = list.length;
+    if (n < 2) return [];
+    let isSorted = true;
+    let prev = dayOf(list[0]);
+    for (let i = 1; i < n; i++) {
+        const d = dayOf(list[i]);
+        if (d < prev) { isSorted = false; break; }
+        prev = d;
+    }
+    const order = isSorted ? list : [...list].sort((a, b) => dayOf(a) - dayOf(b));
     const pairs: Array<[string, string]> = [];
-    for (let i = 0; i + 1 < order.length; i++) {
+    for (let i = 0; i + 1 < n; i++) {
         if (dayOf(order[i + 1]) - dayOf(order[i]) <= MIN_REST_DAYS) {
             pairs.push([order[i].key, order[i + 1].key]);
         }
@@ -260,6 +281,9 @@ export function syncCalendarState(
     let nextWorld = ensureContinentalFixtures(world);
     let nextSchedule = schedule;
     const raw = rawFixtures(club, nextWorld, nextSchedule);
+    if (clashes(raw).length === 0) {
+        return { world: nextWorld, schedule: nextSchedule };
+    }
     const resolved = raw.map(item => ({ ...item }));
     resolveRest(resolved);
 
@@ -292,7 +316,7 @@ export function syncCalendarState(
     return { world: nextWorld, schedule: nextSchedule };
 }
 
-export function recoverClubDaily(club: Club): Club {
+export function recoverClubDaily(club: Club, inPlace = false): Club {
     const healthyMedical = weeklyFitnessRecovery(club, false) / MEDICAL_RECOVERY_DAYS;
     const injuredMedical = weeklyFitnessRecovery(club, true) / MEDICAL_RECOVERY_DAYS;
     const recoverList = (list: Club['squad']) => {
@@ -307,8 +331,12 @@ export function recoverClubDaily(club: Club): Club {
             const raw = fitness + base + medical;
             const next = raw <= 20 ? 20 : raw >= 100 ? 100 : Math.round(raw * 10) / 10;
             if (next !== p.fitness) {
-                if (!out) out = list.slice();
-                out[i] = { ...p, fitness: next };
+                if (inPlace) {
+                    p.fitness = next;
+                } else {
+                    if (!out) out = list.slice();
+                    out[i] = { ...p, fitness: next };
+                }
             }
         }
         return out || list;
@@ -316,7 +344,7 @@ export function recoverClubDaily(club: Club): Club {
 
     const nextSquad = recoverList(club.squad);
     const nextAcademy = recoverList(club.academy);
-    if (nextSquad === club.squad && nextAcademy === club.academy) return club;
+    if (inPlace || (nextSquad === club.squad && nextAcademy === club.academy)) return club;
     return {
         ...club,
         squad: nextSquad,

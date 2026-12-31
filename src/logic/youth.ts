@@ -164,12 +164,16 @@ function availableYouthPlayers(players: Player[]): Player[] {
 
 // GDD #4: per-match development ratings and growth grades. `rating` may be a
 // real match rating (watched fixtures) or a synthesised one (auto-resolved).
-function applyMatchDevelopment(player: Player, rating: number, teamWon: boolean, teamDrew: boolean, goals = 0, assists = 0): Player {
+function applyMatchDevelopment(player: Player, rating: number, teamWon: boolean, teamDrew: boolean, goals = 0, assists = 0, inPlace = false): Player {
     const tacticalScore = randInt(30, 95) + ((player.personality?.professionalism ?? 10) - 10);
     const mentalScore = randInt(30, 95) + ((player.personality?.composure ?? 10) - 10);
     const prevTrend = player.development?.trend;
     let trend: number[];
-    if (!prevTrend || prevTrend.length === 0) {
+    if (inPlace && prevTrend) {
+        if (prevTrend.length >= 10) prevTrend.shift();
+        prevTrend.push(rating);
+        trend = prevTrend;
+    } else if (!prevTrend || prevTrend.length === 0) {
         trend = [rating];
     } else if (prevTrend.length < 10) {
         trend = prevTrend.slice();
@@ -181,23 +185,48 @@ function applyMatchDevelopment(player: Player, rating: number, teamWon: boolean,
     const prevStats = player.youthStats;
     const matches = (prevStats?.matches || 0) + 1;
     const ratingSum = (prevStats?.ratingSum || 0) + rating;
-    const developed: Player = {
-        ...player,
-        development: {
-            ...player.development,
-            lastMatchRating: rating,
-            tacticalGrade: toGrade(tacticalScore),
-            mentalGrade: toGrade(mentalScore),
-            trend
-        },
-        youthStats: {
-            matches,
-            goals: (prevStats?.goals || 0) + goals,
-            assists: (prevStats?.assists || 0) + assists,
-            avgRating: Math.round((ratingSum / matches) * 10) / 10,
-            ratingSum
+    const avgRating = Math.round((ratingSum / matches) * 10) / 10;
+    const tacticalGrade = toGrade(tacticalScore);
+    const mentalGrade = toGrade(mentalScore);
+    let developed: Player;
+    if (inPlace) {
+        if (player.development) {
+            player.development.lastMatchRating = rating;
+            player.development.tacticalGrade = tacticalGrade;
+            player.development.mentalGrade = mentalGrade;
+            player.development.trend = trend;
+        } else {
+            player.development = { lastMatchRating: rating, tacticalGrade, mentalGrade, trend };
         }
-    };
+        if (prevStats) {
+            prevStats.matches = matches;
+            prevStats.goals = (prevStats.goals || 0) + goals;
+            prevStats.assists = (prevStats.assists || 0) + assists;
+            prevStats.avgRating = avgRating;
+            prevStats.ratingSum = ratingSum;
+        } else {
+            player.youthStats = { matches, goals, assists, avgRating, ratingSum };
+        }
+        developed = player;
+    } else {
+        developed = {
+            ...player,
+            development: {
+                ...player.development,
+                lastMatchRating: rating,
+                tacticalGrade,
+                mentalGrade,
+                trend
+            },
+            youthStats: {
+                matches,
+                goals: (prevStats?.goals || 0) + goals,
+                assists: (prevStats?.assists || 0) + assists,
+                avgRating,
+                ratingSum
+            }
+        };
+    }
     // A good performance directly accelerates growth; a win helps a little too.
     const growthChance = 0.5 + (teamWon ? 0.1 : teamDrew ? 0 : -0.1);
     const cap = developed.dynamicPotential ?? developed.potential;
@@ -223,9 +252,10 @@ function creditParticipant(
         teamDrew: boolean;
         goals?: number;
         assists?: number;
-    }
+    },
+    inPlace = false
 ): void {
-    map.set(player.id, applyMatchDevelopment(map.get(player.id) || player, rating, teamWon, teamDrew, goals, assists));
+    map.set(player.id, applyMatchDevelopment(map.get(player.id) || player, rating, teamWon, teamDrew, goals, assists, inPlace));
 }
 
 // Simulates one round of youth fixtures for every age group. Only the players
@@ -237,14 +267,15 @@ export function playYouthRound(
     week: number,
     _clubName: string,
     youthTactics: Record<string, { formation?: string; lineup?: Array<number | string | null> }> = {},
-    aiStrengthModifier = 0
+    aiStrengthModifier = 0,
+    inPlace = false
 ): { academy: Player[]; youth: YouthSeasonState | null | undefined; reports: YouthReportEntry[] } {
     if (!youth) return { academy, youth, reports: [] };
     const groups = splitAcademyByAgeGroup(academy);
     const reports: YouthReportEntry[] = [];
     const updatedById = new Map<number | string, Player>();
-    const tables = { ...youth.tables };
-    const pendingResults = { ...(youth.pendingResults || {}) };
+    const tables = inPlace ? youth.tables : { ...youth.tables };
+    const pendingResults = inPlace ? (youth.pendingResults || {}) : { ...(youth.pendingResults || {}) };
 
     YOUTH_COMPETITIONS.forEach(comp => {
         const groupId = comp.id.toUpperCase();
@@ -254,7 +285,7 @@ export function playYouthRound(
         if (!league) return;
         const round = roundIndexForWeek(league.teams.length, week);
         if (round === null) return; // youth season already complete
-        const table = league.table.map(r => ({ ...r }));
+        const table = inPlace ? league.table : league.table.map(r => ({ ...r }));
         const pairings = pairingsForRound(league.teams, round);
         const cached = pendingResults[comp.id]?.week === week ? pendingResults[comp.id] : null;
 
@@ -306,11 +337,15 @@ export function playYouthRound(
                         creditParticipant(updatedById, p, {
                             rating, teamWon: won, teamDrew: drew,
                             goals: goalCount[p.id] || 0, assists: assistCount[p.id] || 0
-                        });
+                        }, inPlace);
                         const injury = injuries.get(p.id);
                         const updated = updatedById.get(p.id);
                         if (updated && injury && injury.weeksOut > (updated.injury?.weeksOut ?? 0)) {
-                            updatedById.set(p.id, { ...updated, injury: { type: injury.type, weeksOut: injury.weeksOut } });
+                            if (inPlace) {
+                                updated.injury = { type: injury.type, weeksOut: injury.weeksOut };
+                            } else {
+                                updatedById.set(p.id, { ...updated, injury: { type: injury.type, weeksOut: injury.weeksOut } });
+                            }
                         }
                     });
                     delete pendingResults[comp.id];
@@ -321,7 +356,7 @@ export function playYouthRound(
                     for (let ei = 0; ei < eleven.length; ei++) {
                         const p = eleven[ei].player;
                         participants[ei] = p;
-                        creditParticipant(updatedById, p, { rating: syntheticRating(won, drew), teamWon: won, teamDrew: drew });
+                        creditParticipant(updatedById, p, { rating: syntheticRating(won, drew), teamWon: won, teamDrew: drew }, inPlace);
                         if (ATTACKER_POS_SET.has(p.position)) attackers.push(p);
                     }
                     // Attribute goals to fielded attacking players.
@@ -343,9 +378,12 @@ export function playYouthRound(
             }
         }
 
-        tables[comp.id] = { ...league, table };
+        if (!inPlace) tables[comp.id] = { ...league, table };
     });
 
+    if (inPlace) {
+        return { academy, youth, reports };
+    }
     const updatedAcademy = academy.map(p => updatedById.get(p.id) || p);
     return { academy: updatedAcademy, youth: { ...youth, tables, pendingResults }, reports };
 }
