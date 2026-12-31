@@ -151,7 +151,7 @@ const YouthTactics = ({ groupId, players, tactics, onChange, onPlayerClick }: Yo
     };
 
     return (
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(240px, 340px) 1fr', gap: '20px', alignItems: 'start' }}>
+        <div className="youth-split-grid">
             <div className="card" style={{ padding: '16px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '12px' }}>
                     <h3 style={{ margin: 0 }}>{formation} on the Pitch</h3>
@@ -278,7 +278,7 @@ const YouthCompetitions = ({ youth, academy, week, youthTactics, onYouthTacticsC
             )}
 
             {tab === 'standings' && (
-                <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: '32px' }}>
+                <div className="youth-tables-grid">
                     <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
                         <div style={{ padding: '24px 24px 12px' }}>
                             <h3 style={{ margin: 0 }}>{league?.name || 'League'} Standings</h3>

@@ -1,6 +1,16 @@
-export function getDateForWeekAndDay(week: number, day: number): Date {
-    // Day 1 is a Monday: Monday 31 August 2026 (Saturday = day 6, Sunday = day 7).
-    const start = new Date(2026, 7, 31);
+export function getDateForWeekAndDay(week: number, day: number, season = 1): Date {
+    // Day 1 is always a Monday. Season 1 starts Monday 31 August 2026;
+    // subsequent seasons start on the Monday closest to 31 August of that year.
+    const baseYear = 2026 + Math.max(0, Math.floor(season) - 1);
+    let start: Date;
+    if (baseYear === 2026) {
+        start = new Date(2026, 7, 31);
+    } else {
+        const aug31 = new Date(baseYear, 7, 31);
+        const dow = aug31.getDay();
+        const diffToMon = dow === 0 ? 1 : 1 - dow;
+        start = new Date(baseYear, 7, 31 + diffToMon);
+    }
 
     // Calculate how many break days to add based on the match week
     let breakDays = 0;

@@ -268,8 +268,11 @@ export function applyProtectionAction(
 // Attachment drifts on its own each week from tenure, youth involvement, and
 // academy success, and decays for unhappy or ready-but-unused prospects — so a
 // player's bond with the club evolves without the manager clicking buttons.
-export function accrueHomegrownAttachment(academy: Player[] | null | undefined): Player[] {
-    return (academy || []).map(player => {
+export function accrueHomegrownAttachment(academy: Player[] | null | undefined, inPlace = false): Player[] {
+    if (!academy || academy.length === 0) return academy || [];
+    let out: Player[] | null = null;
+    for (let i = 0; i < academy.length; i++) {
+        const player = academy[i];
         const youthApps = player.youthStats?.matches || 0;
         const avgRating = player.youthStats?.avgRating || 0;
         let gain = 0;
@@ -280,10 +283,19 @@ export function accrueHomegrownAttachment(academy: Player[] | null | undefined):
         if ((player.morale ?? 75) < 45 && chance(0.4)) loss += 1;                      // unhappy drifts away
         if (youthApps === 0 && (player.skill ?? 0) >= 55 && chance(0.25)) loss += 1;    // ready but ignored
         const delta = gain - loss;
-        if (delta === 0) return player;
-        const next = Math.max(0, Math.min(100, (player.homegrownAttachment ?? 50) + delta));
-        return next === player.homegrownAttachment ? player : { ...player, homegrownAttachment: next };
-    });
+        if (delta === 0) continue;
+        const raw = (player.homegrownAttachment ?? 50) + delta;
+        const next = raw < 0 ? 0 : raw > 100 ? 100 : raw;
+        if (next !== player.homegrownAttachment) {
+            if (inPlace) {
+                player.homegrownAttachment = next;
+            } else {
+                if (!out) out = academy.slice();
+                out[i] = { ...player, homegrownAttachment: next };
+            }
+        }
+    }
+    return out || academy;
 }
 
 export interface PoachingRaid {
@@ -302,7 +314,8 @@ export interface IllegalApproach {
 export function processPoachingThreats(
     academy: Player[],
     club: Club,
-    options: { poachingMultiplier?: number } = {}
+    options: { poachingMultiplier?: number } = {},
+    inPlace = false
 ): {
     academy: Player[];
     alerts: RecruitmentAlert[];
@@ -324,9 +337,11 @@ export function processPoachingThreats(
         staffSystemAbility(club, 'mentor', ['manManagement', 'motivation']),
         staffSystemAbility(club, 'headOfYouth', ['youthDevelopment', 'manManagement'])
     ) / 12);
-    const updated = academy.map(player => {
+    let updated: Player[] | null = null;
+    for (let i = 0; i < academy.length; i++) {
+        const player = academy[i];
         const appeal = ((player.dynamicPotential ?? player.potential) - 60) + (player.skill - 40) / 2;
-        if (appeal < 5) return player;
+        if (appeal < 5) continue;
         const protection = (player.homegrownAttachment || 50)
             + (player.protection?.loyaltyProgramme ? 10 : 0)
             + (player.protection?.familySupport ? 8 : 0)
@@ -346,7 +361,14 @@ export function processPoachingThreats(
                     level: 'investigation',
                     text: `${rival} made an illegal approach for ${player.name}. They were fined ${money(ILLEGAL_APPROACH_FINE)} - you receive ${money(ILLEGAL_APPROACH_COMPENSATION)} and he stays.`
                 });
-                return { ...player, homegrownAttachment: Math.min(100, (player.homegrownAttachment || 50) + 5) };
+                const nextAttach = Math.min(100, (player.homegrownAttachment || 50) + 5);
+                if (inPlace) {
+                    player.homegrownAttachment = nextAttach;
+                } else {
+                    if (!updated) updated = academy.slice();
+                    updated[i] = { ...player, homegrownAttachment: nextAttach };
+                }
+                continue;
             }
             if (chance(threatChance) && protection < 70) {
                 const comp = poachingCompensation(player);
@@ -359,15 +381,15 @@ export function processPoachingThreats(
                     level: 'critical',
                     text: `ACADEMY RAID: ${rival} poached ${player.name}. Compensation: ${money(total)} (training ${money(training)} + development ${money(development)}, ${comp.sellOn}% sell-on retained).`
                 });
-                return player; // filtered out below
+                continue; // filtered out below
             }
             alerts.push({ level: protection < 50 ? 'threat' : 'interest', text: `${rival} scouts were spotted watching ${player.name}. Attachment: ${player.homegrownAttachment || 50}.` });
         }
-        return player;
-    });
+    }
 
+    const base = updated || academy;
     return {
-        academy: updated.filter(p => !poached.includes(p.id)),
+        academy: poached.length > 0 ? base.filter(p => !poached.includes(p.id)) : base,
         alerts,
         compensationIncome,
         poachedCount: poached.length,

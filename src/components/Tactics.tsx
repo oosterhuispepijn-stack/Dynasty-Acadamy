@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FORMATIONS, PLAYING_STYLES, TEAM_TALKS, DNA_TYPES, activeDnaTypes, maxDnaStrands } from '../logic/constants';
+import { FORMATIONS, PLAYING_STYLES, TEAM_TALKS, DNA_TYPES, activeDnaTypes, maxDnaStrands, ownLookup } from '../logic/constants';
 import FormationPitch from './FormationPitch';
 import LineupPickerModal from './LineupPickerModal';
 import { buildAutoLineup, lineupSize, roleForSlotIndex, assignSlot, clearSlot } from '../logic/lineup';
@@ -42,13 +42,13 @@ export interface TacticsProps {
 const Tactics = ({ club, dna, squad, tactics, opponent, onChange, onDnaChange, allowDnaManagement = false, onPlayerClick }: TacticsProps) => {
     const [editingSlot, setEditingSlot] = useState<number | null>(null);
     const bestEleven = [...squad].sort((a, b) => b.skill - a.skill).slice(0, 11);
-    const formation = FORMATIONS[tactics.formation] || FORMATIONS['4-3-3'];
-    const style = tactics.style ? PLAYING_STYLES[tactics.style] : undefined;
+    const formation = ownLookup(FORMATIONS, tactics.formation) || FORMATIONS['4-3-3'];
+    const style = tactics.style ? ownLookup(PLAYING_STYLES, tactics.style) : undefined;
     const activeStrands = activeDnaTypes(dna, club?.academyLevel || 1);
     const maxStrands = maxDnaStrands(club?.academyLevel || 1);
     const dnaFitsFormation = formation.dnaFit?.some(type => activeStrands.includes(type));
     const styleFitsDna = Boolean(style?.requires && activeStrands.includes(style.requires));
-    const opponentStyle = opponent?.tacticalProfile ? PLAYING_STYLES[opponent.tacticalProfile] : null;
+    const opponentStyle = opponent?.tacticalProfile ? ownLookup(PLAYING_STYLES, opponent.tacticalProfile) || null : null;
 
     const currentLineup = Array.isArray(tactics.lineup) && tactics.lineup.length === lineupSize(tactics.formation)
         ? tactics.lineup
@@ -137,7 +137,7 @@ const Tactics = ({ club, dna, squad, tactics, opponent, onChange, onDnaChange, a
                 )}
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(260px, 380px) 1fr', gap: '24px', marginBottom: '24px', alignItems: 'start' }}>
+            <div className="tactics-split">
                 <div className="card" style={{ padding: '16px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '12px' }}>
                         <h3 style={{ margin: 0 }}>{tactics.formation} on the Pitch</h3>
@@ -197,7 +197,7 @@ const Tactics = ({ club, dna, squad, tactics, opponent, onChange, onDnaChange, a
                 </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '24px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(340px, 100%), 1fr))', gap: '24px' }}>
                 <div className="card">
                     <h3 style={{ marginBottom: '20px' }}>Tactical Instructions</h3>
                     {SLIDERS.map(slider => (

@@ -124,7 +124,7 @@ const PlayerDot = ({ slot, sideKey, isPlayerSide, onClick, selected }: PlayerDot
         >
             <div style={{
                 width: '18px', height: '18px', borderRadius: '50%', margin: '0 auto',
-                background: isPlayerSide ? 'var(--accent-color)' : '#ef4444',
+                background: isPlayerSide ? '#38bdf8' : '#ef4444',
                 border: selected ? '2px solid #fff' : '2px solid rgba(0,0,0,0.4)',
                 boxShadow: selected ? '0 0 8px #fff' : '0 2px 5px rgba(0,0,0,0.5)'
             }} />
@@ -333,7 +333,7 @@ const LiveMatch = ({ live, onFinish }: LiveMatchProps) => {
                 )}
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: '20px', alignItems: 'start' }}>
+            <div className="live-match-grid">
                 <div>
                     <LivePitch state={state} playerSideKey={playerSideKey} subOutId={subOutId} onPickOut={pickOut} />
 
@@ -347,8 +347,8 @@ const LiveMatch = ({ live, onFinish }: LiveMatchProps) => {
                         <div style={{ marginTop: '8px' }}>
                             <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', textAlign: 'center', marginBottom: '4px' }}>Momentum</div>
                             <div style={{ position: 'relative', height: '8px', borderRadius: '4px', background: '#ef4444', overflow: 'hidden' }}>
-                                <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${momentumPct}%`, background: 'var(--accent-color)', transition: 'width 0.4s ease' }} />
-                                <div style={{ position: 'absolute', left: '50%', top: 0, bottom: 0, width: '2px', background: 'rgba(255,255,255,0.5)' }} />
+                                <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${momentumPct}%`, background: '#38bdf8', transition: 'width 0.4s ease' }} />
+                                <div style={{ position: 'absolute', left: '50%', top: 0, bottom: 0, width: '2px', background: 'rgba(10, 14, 23, 0.85)' }} />
                             </div>
                         </div>
                     </div>

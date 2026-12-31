@@ -1,5 +1,5 @@
 import { chance } from './rng';
-import { LEAGUE_TIERS } from './constants';
+import { getLeagueTier } from './constants';
 import { FACILITY_UPKEEP_BY_TIER } from './rules';
 import type { Club, World } from '../types/game';
 
@@ -40,7 +40,7 @@ export function computeWeeklyFinances(
 ): WeeklyFinancesBreakdown {
     const incomeMultiplier = options.incomeMultiplier ?? 1;
     const tier = world?.playerTier || 2;
-    const tierConfig = LEAGUE_TIERS[tier - 1];
+    const tierConfig = getLeagueTier(tier);
     const hardcore = club.hardcoreRules;
 
     const attendanceRate = 0.5 + (club.reputation || 50) / 200; // 0.5 - 1.0
@@ -52,21 +52,51 @@ export function computeWeeklyFinances(
     // scales higher with reputation/prestige (see generateSponsorOffers).
     const sponsorship = Math.round((club.sponsorDeal?.weekly ?? (hardcore?.reducedSponsorIncome ? 4000 : 22000)) * incomeMultiplier);
 
-    const squadWages = (club.squad || []).reduce((sum, p) => sum + (p.contract?.wage || 0), 0);
+    const squad = club.squad;
+    let squadWages = 0;
+    if (squad) {
+        for (let i = 0; i < squad.length; i++) {
+            squadWages += squad[i].contract?.wage || 0;
+        }
+    }
     // A loan club pays its agreed share of a loaned player's wage.
-    const academyWages = (club.academy || []).reduce((sum, p) => {
-        const wage = p.contract?.type === 'professional' ? p.contract.wage : 250;
-        const share = p.loanedTo ? (p.loanWageShare ?? 0) / 100 : 0;
-        return sum + Math.round(wage * (1 - share));
-    }, 0);
-    const staffWages = (club.staffList || []).reduce((sum, s) => sum + (s.wage || 0), 0)
-        + Object.values(club.staff || {}).reduce((sum, s) => sum + (s?.wage || 0), 0);
+    const academy = club.academy;
+    let academyWages = 0;
+    if (academy) {
+        for (let i = 0; i < academy.length; i++) {
+            const p = academy[i];
+            const wage = p.contract?.type === 'professional' ? p.contract.wage : 250;
+            const share = p.loanedTo ? (p.loanWageShare ?? 0) / 100 : 0;
+            academyWages += Math.round(wage * (1 - share));
+        }
+    }
+    let staffWages = 0;
+    let scoutCount = 0;
+    const staffList = club.staffList;
+    if (staffList) {
+        for (let i = 0; i < staffList.length; i++) {
+            const s = staffList[i];
+            staffWages += s.wage || 0;
+            if (s.role === 'youthScout' || s.role === 'recruiter') scoutCount++;
+        }
+    }
+    const legacyStaff = club.staff;
+    if (legacyStaff) {
+        for (const k in legacyStaff) {
+            const s = legacyStaff[k];
+            if (s) staffWages += s.wage || 0;
+        }
+    }
 
-    const facilityLevels = Object.values(club.facilities || {}).reduce((a, b) => a + b, 0);
+    let facilityLevels = 0;
+    const facilities = club.facilities;
+    if (facilities) {
+        for (const k in facilities) facilityLevels += facilities[k];
+    }
     const upkeepFactor = FACILITY_UPKEEP_BY_TIER[Math.max(1, Math.min(4, Math.trunc(tier))) - 1];
     const maintenance = Math.round(club.stadium.capacity * 1.2 + facilityLevels * 1500 * upkeepFactor);
     const academyCosts = (club.academyLevel || 1) * 2000;
-    const scoutingCosts = (club.staffList || []).filter(s => s.role === 'youthScout' || s.role === 'recruiter').length * 800 + 500;
+    const scoutingCosts = scoutCount * 800 + 500;
     const debtInterest = club.debt > 0 ? Math.round(club.debt * 0.005) : 0;
 
     const income = tickets + merchandise + broadcast + sponsorship;

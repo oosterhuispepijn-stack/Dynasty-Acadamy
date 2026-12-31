@@ -1,7 +1,8 @@
 import React from 'react';
 import { useDialog } from './a11y';
-import { ATTRIBUTE_GROUPS, toTwentyScale, money } from '../logic/constants';
+import { ATTRIBUTE_GROUPS, toGrade, toTwentyScale, money } from '../logic/constants';
 import { displayPositionForAge, isGoalkeeper, marketValue, potentialTier, visibilityForAge } from '../logic/player';
+import { formatPlayerPotential, formatPlayerRating, isExternallyMasked } from '../logic/playerVisibility';
 import { GROUP_LABELS, ATTRIBUTE_LABELS, PERSONALITY_LABELS, attrColor } from '../logic/playerDisplay';
 import Face from './Face';
 import type { Player } from '../types/game';
@@ -153,11 +154,13 @@ const PlayerCompareModal = ({ players, onClose, onRemove }: PlayerCompareModalPr
         ...(anyGK ? [['goalkeeping', ATTRIBUTE_GROUPS.goalkeeping] as [string, string[]]] : [])
     ];
 
-    const radarSeries: GroupBarSeries[] = players.map((p, i) => ({
-        name: p.name,
-        color: colors[i],
-        values: attributeColumns.map(([, attrNames]) => groupAverage(p, attrNames))
-    }));
+    const radarSeries: GroupBarSeries[] = players
+        .filter(p => !isExternallyMasked(p))
+        .map((p, i) => ({
+            name: p.name,
+            color: colors[i],
+            values: attributeColumns.map(([, attrNames]) => groupAverage(p, attrNames))
+        }));
     const radarCategories = attributeColumns.map(([group]) => GROUP_LABELS[group]);
 
     return (
@@ -216,30 +219,37 @@ const PlayerCompareModal = ({ players, onClose, onRemove }: PlayerCompareModalPr
                                 <span style={{ fontWeight: 800, fontSize: '0.9rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{player.name}</span>
                             </div>
                             <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
-                                {displayPositionForAge(player.position, player.age)} • {player.age}y • {potentialTier(player)}
+                                {displayPositionForAge(player.position, player.age)} • {player.age}y • {isExternallyMasked(player) ? `Scouting ${player.scoutedLevel ?? 0}/3` : visibilityForAge(player.age).showPotential === true ? potentialTier(player) : visibilityForAge(player.age).grades ? `Grade ${toGrade(player.potential)}` : 'Assessing'}
                             </div>
                         </div>
                     ))}
                 </div>
 
                 {/* Attribute groups at a glance */}
-                <div style={{ margin: '4px 0 12px' }}>
-                    <GroupBars categories={radarCategories} series={radarSeries} />
-                </div>
+                {radarSeries.length > 0 && (
+                    <div style={{ margin: '4px 0 12px' }}>
+                        <GroupBars categories={radarCategories} series={radarSeries} />
+                    </div>
+                )}
 
-                <CompareRow label="Overall" players={players} getScore={p => visibilityForAge(p.age).showRating ? p.skill : null} getDisplay={p => visibilityForAge(p.age).showRating ? p.skill : '?'} />
+                <CompareRow
+                    label="Overall"
+                    players={players}
+                    getScore={p => formatPlayerRating(p).numeric}
+                    getDisplay={p => formatPlayerRating(p).label}
+                />
                 <CompareRow
                     label="Potential"
                     players={players}
-                    getScore={p => visibilityForAge(p.age).showPotential === true ? (p.dynamicPotential ?? p.potential) : null}
-                    getDisplay={p => {
-                        const v = visibilityForAge(p.age);
-                        if (v.showPotential === true) return p.dynamicPotential ?? p.potential;
-                        if (v.showPotential === 'range') return `~${Math.floor(p.potential / 10) * 10}`;
-                        return '?';
-                    }}
+                    getScore={p => formatPlayerPotential(p).numeric}
+                    getDisplay={p => formatPlayerPotential(p).label}
                 />
-                <CompareRow label="Market Value" players={players} getScore={p => marketValue(p)} getDisplay={p => money(marketValue(p))} />
+                <CompareRow
+                    label="Market Value"
+                    players={players}
+                    getScore={p => isExternallyMasked(p) ? null : marketValue(p)}
+                    getDisplay={p => isExternallyMasked(p) ? 'Unknown' : money(marketValue(p))}
+                />
                 <CompareRow label="Wage/wk" players={players} getScore={p => p.contract?.wage || 0} getDisplay={p => p.contract?.type === 'youth-scholarship' ? '—' : money(p.contract?.wage || 0)} higherIsBetter={false} />
                 <CompareRow label="Contract Left" players={players} getScore={p => p.contract?.years ?? 0} getDisplay={p => `${p.contract?.years ?? 0}y`} />
                 <CompareRow label="Form" players={players} getScore={p => p.form ?? 50} showBar barMax={100} colors={colors} />
@@ -254,8 +264,9 @@ const PlayerCompareModal = ({ players, onClose, onRemove }: PlayerCompareModalPr
                                 key={key}
                                 label={ATTRIBUTE_LABELS[key]}
                                 players={players}
-                                getScore={p => toTwentyScale(((p.attributes || {}) as Record<string, number>)[key] || 1)}
+                                getScore={p => isExternallyMasked(p) ? null : toTwentyScale(((p.attributes || {}) as Record<string, number>)[key] || 1)}
                                 getDisplay={p => {
+                                    if (isExternallyMasked(p)) return '??';
                                     const score = toTwentyScale(((p.attributes || {}) as Record<string, number>)[key] || 1);
                                     return <span style={{ color: attrColor(score) }}>{score}</span>;
                                 }}
@@ -268,7 +279,15 @@ const PlayerCompareModal = ({ players, onClose, onRemove }: PlayerCompareModalPr
 
                 <SectionLabel>Personality</SectionLabel>
                 {Object.entries(PERSONALITY_LABELS).map(([key, label]) => (
-                    <CompareRow key={key} label={label} players={players} getScore={p => p.personality?.[key] ?? 1} showBar colors={colors} />
+                    <CompareRow
+                        key={key}
+                        label={label}
+                        players={players}
+                        getScore={p => isExternallyMasked(p) ? null : (p.personality?.[key] ?? 1)}
+                        getDisplay={p => isExternallyMasked(p) ? '??' : (p.personality?.[key] ?? 1)}
+                        showBar
+                        colors={colors}
+                    />
                 ))}
 
                 <SectionLabel>Season / Career</SectionLabel>

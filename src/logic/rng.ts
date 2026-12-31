@@ -1,23 +1,25 @@
 // Seedable RNG (mulberry32) so simulations and tests can be reproduced.
-let state: (() => number) | null = null;
-
-function mulberry32(seed: number): () => number {
-    let a = seed >>> 0;
-    return function (): number {
-        a |= 0;
-        a = (a + 0x6D2B79F5) | 0;
-        let t = Math.imul(a ^ (a >>> 15), 1 | a);
-        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-}
+const INV_UINT32 = 2.3283064365386963e-10; // exact IEEE-754 2^-32
+let seeded = false;
+let rngA = 0;
 
 export function setSeed(seed: number | string | null | undefined): void {
-    state = seed === null || seed === undefined ? null : mulberry32(Number(seed) || 1);
+    if (seed === null || seed === undefined) {
+        seeded = false;
+        rngA = 0;
+    } else {
+        seeded = true;
+        rngA = (Number(seed) || 1) >>> 0;
+    }
 }
 
 export function rand(): number {
-    return state ? state() : Math.random();
+    if (!seeded) return Math.random();
+    let a = (rngA + 0x6D2B79F5) | 0;
+    rngA = a;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) * INV_UINT32;
 }
 
 export function randInt(min: number, max: number): number {
@@ -39,9 +41,11 @@ export interface WeightedEntry<T> {
 
 export function pickWeighted<T>(entries: readonly WeightedEntry<T>[]): T {
     // entries: [{ value, weight }]
-    const total = entries.reduce((sum, e) => sum + e.weight, 0);
+    let total = 0;
+    for (let i = 0; i < entries.length; i++) total += entries[i].weight;
     let roll = rand() * total;
-    for (const entry of entries) {
+    for (let i = 0; i < entries.length; i++) {
+        const entry = entries[i];
         roll -= entry.weight;
         if (roll <= 0) return entry.value;
     }
@@ -49,10 +53,12 @@ export function pickWeighted<T>(entries: readonly WeightedEntry<T>[]): T {
 }
 
 export function shuffle<T>(list: readonly T[]): T[] {
-    const copy = [...list];
+    const copy = list.slice();
     for (let i = copy.length - 1; i > 0; i--) {
         const j = Math.floor(rand() * (i + 1));
-        [copy[i], copy[j]] = [copy[j], copy[i]];
+        const tmp = copy[i];
+        copy[i] = copy[j];
+        copy[j] = tmp;
     }
     return copy;
 }

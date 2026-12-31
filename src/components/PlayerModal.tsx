@@ -1,6 +1,6 @@
 import React from 'react';
 import { useDialog } from './a11y';
-import { ATTRIBUTE_GROUPS, toTwentyScale, money, STORY_ARCHETYPES } from '../logic/constants';
+import { ATTRIBUTE_GROUPS, toGrade, toTwentyScale, money, STORY_ARCHETYPES, ownLookup } from '../logic/constants';
 import { displayPositionForAge, isGoalkeeper, marketValue, potentialTier, visibilityForAge } from '../logic/player';
 import { GROUP_LABELS, ATTRIBUTE_LABELS, PERSONALITY_LABELS, attrColor, deriveProsAndCons } from '../logic/playerDisplay';
 import { recruitmentEstimate } from '../logic/scouting';
@@ -170,7 +170,7 @@ const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare, origin }: 
                 onClick={e => e.stopPropagation()}
             >
                 {/* Header: badge, name/tags, headline ratings, and the compare/close actions */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '20px', marginBottom: '14px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '20px', marginBottom: '10px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '16px', minWidth: 0 }}>
                         <Face seed={`${player.id}-${player.name}`} age={player.age} size={56} title={player.name} />
                         <div style={{ minWidth: 0 }}>
@@ -178,8 +178,8 @@ const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare, origin }: 
                             <div style={{ display: 'flex', gap: '6px', marginTop: '6px', flexWrap: 'nowrap', alignItems: 'center' }}>
                                 <span className={posBadgeClass(player)} style={{ padding: '2px 8px', fontSize: '0.65rem' }}>{displayPosition}</span>
                                 <span className="stat-badge" style={{ padding: '2px 8px', fontSize: '0.65rem' }}>{player.age} YRS</span>
-                                <span className="stat-badge" style={{ padding: '2px 8px', fontSize: '0.65rem', background: 'rgba(6,182,212,0.12)' }}>{externalMasked ? `SCOUTING ${scoutLevel}/3` : potentialTier(player).toUpperCase()}</span>
-                                {!externalMasked && player.archetype && <span className="stat-badge" style={{ padding: '2px 8px', fontSize: '0.65rem', background: 'rgba(255,255,255,0.05)', color: 'var(--accent-color)' }}>{STORY_ARCHETYPES[player.archetype]?.name.toUpperCase()}</span>}
+                                <span className="stat-badge" style={{ padding: '2px 8px', fontSize: '0.65rem', background: 'rgba(6,182,212,0.12)' }}>{externalMasked ? `SCOUTING ${scoutLevel}/3` : visibility.showPotential === true ? potentialTier(player).toUpperCase() : visibility.grades ? `GRADE ${toGrade(player.potential)}` : 'ASSESSING'}</span>
+                                {!externalMasked && player.archetype && ownLookup(STORY_ARCHETYPES, player.archetype) && <span className="stat-badge" style={{ padding: '2px 8px', fontSize: '0.65rem', background: 'rgba(255,255,255,0.05)', color: 'var(--accent-color)' }}>{ownLookup(STORY_ARCHETYPES, player.archetype)!.name.toUpperCase()}</span>}
                                 {registrationBadge && <span className="stat-badge" style={{ padding: '2px 8px', fontSize: '0.65rem', background: 'rgba(79,209,123,0.12)', color: 'var(--up)' }}>{registrationBadge}</span>}
                             </div>
                             {origin && <p className="player-origin">{origin}</p>}
@@ -218,7 +218,7 @@ const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare, origin }: 
                 </div>
 
                 {/* Key facts strip */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '8px', marginBottom: '16px' }}>
+                <div className="player-facts-grid">
                     <KeyFact label="Value" value={externalMasked ? 'Unknown' : money(marketValue(player))} accent />
                     <KeyFact label={player.contract?.type === 'youth-scholarship' ? 'Scholarship' : 'Wage/wk'} value={player.contract?.type === 'youth-scholarship' ? '—' : money(player.contract?.wage || 0)} />
                     <KeyFact label="Contract" value={`${player.contract?.years ?? 0}y`} />
@@ -229,7 +229,7 @@ const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare, origin }: 
                 </div>
 
                 {/* Attributes: dense FM-style columns */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr) 1.1fr 1fr', gap: '16px', marginBottom: '16px' }}>
+                <div className="player-attrs-grid">
                     {columnGroups.map(([group, attrNames]) => (
                         <div key={group}>
                             <SectionLabel>{GROUP_LABELS[group]}</SectionLabel>
@@ -250,7 +250,7 @@ const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare, origin }: 
                 </div>
 
                 {/* Hidden attributes + pros/cons + season stats + story footer */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.2fr 0.9fr', gap: '18px' }}>
+                <div className="player-footer-grid">
                     <div>
                         <SectionLabel>Hidden {scoutLevel < 3 ? `(scouting ${scoutLevel}/3)` : ''}</SectionLabel>
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', padding: '2px 0' }}>
@@ -304,7 +304,7 @@ const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare, origin }: 
                         ))}
                     </div>
 
-                    <div style={{ padding: '12px 16px', background: 'rgba(255,255,255,0.02)', borderRadius: '16px', border: '1px solid rgba(255,255,255,0.05)' }}>
+                    <div style={{ padding: '10px 14px', background: 'rgba(255,255,255,0.02)', borderRadius: '16px', border: '1px solid rgba(255,255,255,0.05)' }}>
                         <SectionLabel>Pros &amp; Cons</SectionLabel>
                         {prosConsNote ? (
                             <p style={{ margin: 0, fontSize: '0.74rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>{prosConsNote}</p>
@@ -323,7 +323,7 @@ const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare, origin }: 
                         )}
                     </div>
 
-                    <div style={{ padding: '12px 16px', background: 'rgba(255,255,255,0.02)', borderRadius: '16px', border: '1px solid rgba(255,255,255,0.05)' }}>
+                    <div style={{ padding: '10px 14px', background: 'rgba(255,255,255,0.02)', borderRadius: '16px', border: '1px solid rgba(255,255,255,0.05)' }}>
                         <SectionLabel>Personal Story</SectionLabel>
                         <p style={{ margin: 0, fontStyle: 'italic', lineHeight: 1.35, fontSize: '0.72rem' }}>"{player.story}"</p>
                         {(player.storyLog || []).slice(-2).map((entry, i) => (

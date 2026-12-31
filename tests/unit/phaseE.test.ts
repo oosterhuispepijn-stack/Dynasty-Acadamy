@@ -83,6 +83,8 @@ describe('Phase E: squad registration and homegrown rules', () => {
                 stepDayAuto(s);
             }
             const prep = s.prepareMatch();
+            expect(prep.ok).toBe(true);
+            if (!prep.ok) throw new Error(prep.message);
             const team = (prep.isPlayerHome ? prep.homeTeam : prep.awayTeam) as { squad: Player[] };
             expect(team.squad.some((p) => p.id === star.id)).toBe(false);
             const matchRes = s.playInstant();

@@ -199,7 +199,16 @@ export const AcademyPipeline: React.FC<{
                                         key={String(d.player.id)}
                                         className="chart-dot"
                                         style={{ cursor: onSelectPlayer ? 'pointer' : 'default' }}
+                                        role={onSelectPlayer ? 'button' : undefined}
+                                        tabIndex={onSelectPlayer ? 0 : undefined}
+                                        aria-label={onSelectPlayer ? d.title : undefined}
                                         onClick={() => onSelectPlayer?.(d.player)}
+                                        onKeyDown={onSelectPlayer ? (event) => {
+                                            if (event.key === 'Enter' || event.key === ' ') {
+                                                event.preventDefault();
+                                                onSelectPlayer(d.player);
+                                            }
+                                        } : undefined}
                                     >
                                         <title>{d.title}</title>
                                         <rect x={left} y={y - rowH / 2} width={right - left} height={rowH} fill="transparent" />
@@ -714,6 +723,91 @@ export const CashComposition: React.FC<{
                         ))}
                     </div>
                 ))}
+            </div>
+        </div>
+    );
+};
+
+export interface LegacySeasonEntry {
+    season: number;
+    tier: number;
+    position: number;
+    managerRep: number;
+    trophies?: unknown[];
+}
+
+/** 5. Manager career reputation timeline across completed seasons. */
+export const LegacyTimeline: React.FC<{
+    seasonHistory: LegacySeasonEntry[];
+}> = ({ seasonHistory }) => {
+    const [wrapRef, width] = useChartWidth(680);
+    const items = [...(seasonHistory || [])].sort((a, b) => a.season - b.season);
+
+    if (items.length === 0) {
+        return (
+            <div className="chart-panel">
+                <div className="chart-head">
+                    <h3>Reputation timeline</h3>
+                </div>
+                <p className="chart-empty">Complete your first season to begin charting your managerial reputation across eras.</p>
+                <div ref={wrapRef} />
+            </div>
+        );
+    }
+
+    const left = 40;
+    const right = Math.max(left + 120, width - 24);
+    const top = 16;
+    const bottom = 180;
+    const height = 212;
+    const n = items.length;
+    const xPos = (i: number) => (n <= 1 ? (left + right) / 2 : left + (i / (n - 1)) * (right - left));
+    const yPos = (rep: number) => bottom - (Math.max(0, Math.min(100, rep)) / 100) * (bottom - top);
+    const points = items.map((s, i) => `${xPos(i).toFixed(1)},${yPos(s.managerRep).toFixed(1)}`).join(' ');
+
+    return (
+        <div className="chart-panel">
+            <div className="chart-head">
+                <h3>Reputation timeline</h3>
+                <span className="chart-note">{items.length} season{items.length === 1 ? '' : 's'} recorded · 0–100 scale</span>
+            </div>
+            <div ref={wrapRef} className="chart-wrap">
+                <svg
+                    className="chart"
+                    width={width}
+                    height={height}
+                    viewBox={`0 0 ${width} ${height}`}
+                    role="img"
+                    aria-label={`Manager reputation over ${items.length} seasons`}
+                >
+                    {[0, 25, 50, 75, 100].map(v => (
+                        <g key={v}>
+                            <line x1={left} x2={right} y1={yPos(v)} y2={yPos(v)} stroke={v === 0 ? AXIS : GRID} strokeWidth={1} />
+                            <text x={left - 8} y={yPos(v) + 4} textAnchor="end" style={LABEL_STYLE}>{v}</text>
+                        </g>
+                    ))}
+                    {n > 1 && (
+                        <polyline points={points} fill="none" stroke="var(--spot)" strokeWidth={2.5} strokeLinejoin="round" />
+                    )}
+                    {items.map((s, i) => {
+                        const cx = xPos(i);
+                        const cy = yPos(s.managerRep);
+                        const wonTrophy = Array.isArray(s.trophies) && s.trophies.length > 0;
+                        return (
+                            <g key={s.season}>
+                                <title>{`Season ${s.season}: Tier ${s.tier}, #${s.position}, Rep ${s.managerRep}${wonTrophy ? ` (${s.trophies!.length} trophy)` : ''}`}</title>
+                                <circle cx={cx} cy={cy} r={wonTrophy ? 6 : 4} fill={wonTrophy ? 'var(--tier-good)' : 'var(--spot)'} stroke="var(--ink-750)" strokeWidth={1.5} />
+                                {(n <= 12 || i === 0 || i === n - 1 || i % Math.ceil(n / 8) === 0) && (
+                                    <text x={cx} y={bottom + 18} textAnchor="middle" style={LABEL_STYLE}>S{s.season}</text>
+                                )}
+                            </g>
+                        );
+                    })}
+                </svg>
+            </div>
+            <div className="chart-legend">
+                <span><i className="swatch line mine" />Manager reputation</span>
+                <span><i className="swatch dot" style={{ background: 'var(--tier-good)' }} />Trophy season</span>
             </div>
         </div>
     );

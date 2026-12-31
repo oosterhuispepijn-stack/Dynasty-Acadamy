@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { money, TRANSFER_WINDOWS } from '../logic/constants';
 import { displayPositionForAge } from '../logic/player';
 import { scoutAccuracy, accuracyTier, scoutedEstimate } from '../logic/scouting';
+import { maskScoutedTarget } from '../logic/playerVisibility';
 import Face from './Face';
 import { activateProps } from './a11y';
 import type { Player } from '../types/game';
@@ -34,7 +35,7 @@ const ShortlistRow = ({ player, balance, onBid, onDismiss, onPlayerClick, window
     const rating = scoutedEstimate(player.skill, accuracy);
     const potential = scoutedEstimate(player.potential, accuracy);
     return (
-        <tr {...activateProps(() => onPlayerClick?.(player))} style={{ cursor: 'pointer' }}>
+        <tr {...activateProps(() => onPlayerClick?.(maskScoutedTarget(player, staffRevealLevel)))} style={{ cursor: 'pointer' }}>
             <td>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                     <Face seed={`${player.id}-${player.name}`} age={player.age} size={30} title={player.name} />

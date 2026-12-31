@@ -1,6 +1,7 @@
 import React from 'react';
 import Icon from './Icon';
 import Crest from './Crest';
+import { useDialog } from './a11y';
 import type { ClubIdentity } from '../logic/clubCreation';
 
 interface NavSection {
@@ -70,13 +71,16 @@ export interface SidebarProps {
     unreadCount: number;
     onNavigate: (view: string) => void;
     onOpenCalendar: () => void;
+    onOpenSearch?: () => void;
+    onOpenGuide?: () => void;
     onReturnHome: () => void;
     onSaveGame: () => void;
     mobileOpen: boolean;
     onCloseMobile?: () => void;
 }
 
-const Sidebar = ({ activeView, clubName, clubIdentity, gameMode, availableViews, unreadCount, onNavigate, onOpenCalendar, onReturnHome, onSaveGame, mobileOpen, onCloseMobile }: SidebarProps) => {
+const Sidebar = ({ activeView, clubName, clubIdentity, gameMode, availableViews, unreadCount, onNavigate, onOpenCalendar, onOpenSearch, onOpenGuide, onReturnHome, onSaveGame, mobileOpen, onCloseMobile }: SidebarProps) => {
+    const drawerRef = useDialog<HTMLElement>(onCloseMobile, mobileOpen);
     const modeLabels: Record<string, string> = {
         coach: 'Coach Mode',
         founder: 'Founder Mode',
@@ -91,7 +95,15 @@ const Sidebar = ({ activeView, clubName, clubIdentity, gameMode, availableViews,
     return (
         <>
             {mobileOpen && <div className="sidebar-backdrop" onClick={onCloseMobile} />}
-            <aside id="sidebar" className={mobileOpen ? 'mobile-open' : ''}>
+            <aside
+                id="sidebar"
+                ref={drawerRef}
+                tabIndex={mobileOpen ? -1 : undefined}
+                role={mobileOpen ? 'dialog' : undefined}
+                aria-modal={mobileOpen ? true : undefined}
+                aria-label={mobileOpen ? 'Navigation menu' : undefined}
+                className={mobileOpen ? 'mobile-open' : ''}
+            >
                 <div className="sidebar-brand">
                     {clubIdentity
                         ? <Crest identity={clubIdentity} clubName={clubName || 'Club'} size={34} className="brand-crest" />
@@ -151,6 +163,28 @@ const Sidebar = ({ activeView, clubName, clubIdentity, gameMode, availableViews,
                     })}
                 </nav>
                 <div className="sidebar-actions">
+                    {(onOpenSearch || onOpenGuide) && (
+                        <div className="sidebar-action-row" style={{ marginBottom: '6px' }}>
+                            {onOpenSearch && (
+                                <button
+                                    type="button"
+                                    className="sidebar-control-button"
+                                    onClick={() => { onOpenSearch(); if (onCloseMobile) onCloseMobile(); }}
+                                >
+                                    Search (Ctrl+K)
+                                </button>
+                            )}
+                            {onOpenGuide && (
+                                <button
+                                    type="button"
+                                    className="sidebar-control-button"
+                                    onClick={() => { onOpenGuide(); if (onCloseMobile) onCloseMobile(); }}
+                                >
+                                    Guide
+                                </button>
+                            )}
+                        </div>
+                    )}
                     <div className="sidebar-action-row">
                         <button className="sidebar-control-button" onClick={() => { onReturnHome(); if (onCloseMobile) onCloseMobile(); }}>Home</button>
                         <button className="sidebar-control-button" onClick={() => { onSaveGame(); if (onCloseMobile) onCloseMobile(); }}>Save</button>

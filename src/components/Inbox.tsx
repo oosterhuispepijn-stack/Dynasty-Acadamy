@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import Icon from './Icon';
+import { ownLookup } from '../logic/constants';
 
 const TYPE_ICONS: Record<string, string> = {
     media: 'bell',
@@ -35,9 +36,10 @@ interface InboxProps {
     inbox?: InboxItem[];
     onAction: (item: InboxItem, actionId: string) => void;
     onMarkRead?: (itemId: string | number) => void;
+    message?: string;
 }
 
-const Inbox = ({ inbox, onAction }: InboxProps) => {
+const Inbox = ({ inbox, onAction, message }: InboxProps) => {
     const [filter, setFilter] = useState('all');
     const items = (inbox || []).filter(item => filter === 'all' || item.type === filter);
     const unresolved = (inbox || []).filter(i => i.actions && !i.resolved).length;
@@ -61,8 +63,13 @@ const Inbox = ({ inbox, onAction }: InboxProps) => {
                     <option value="media">Media</option>
                     <option value="board">Board</option>
                     <option value="award">Awards</option>
+                    <option value="story">Player stories</option>
+                    <option value="promise">Promises</option>
+                    <option value="scouting">Scouting reports</option>
                 </select>
             </div>
+
+            {message && <p className="screen-message" role="status">{message}</p>}
 
             {items.length === 0 ? (
                 <div className="card"><h3>No messages</h3><p style={{ color: 'var(--text-secondary)' }}>News and events will land here as weeks pass.</p></div>
@@ -72,7 +79,7 @@ const Inbox = ({ inbox, onAction }: InboxProps) => {
                         <div key={item.id} className="card" style={{ opacity: item.resolved && item.actions ? 0.65 : 1 }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
                                 <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>
-                                    <Icon name={(item.type && TYPE_ICONS[item.type]) || 'inbox'} size={16} style={{ color: 'var(--spot-bright)' }} />
+                                    <Icon name={ownLookup(TYPE_ICONS, item.type) || 'inbox'} size={16} style={{ color: 'var(--spot-bright)' }} />
                                     {item.title}
                                 </h3>
                                 <span style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', whiteSpace: 'nowrap' }}>S{item.season} W{item.week}</span>

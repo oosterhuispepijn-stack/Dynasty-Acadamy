@@ -88,6 +88,7 @@ interface StaffCardProps {
 }
 
 const StaffCard = ({ staff, club, action, actionLabel, muted, season, onRenew, onCourse, disabledReason }: StaffCardProps) => {
+    const [confirmingRelease, setConfirmingRelease] = useState(false);
     const normalized = migrateStaffMember(staff);
     const rating = normalized.rating ?? calculateStaffRating(normalized);
     const fit = staffFitForClub(normalized, club);
@@ -161,7 +162,39 @@ const StaffCard = ({ staff, club, action, actionLabel, muted, season, onRenew, o
                             {normalized.lastCourseSeason === season ? 'Course done' : `Course (${money(COURSE_COST)})`}
                         </button>
                     )}
-                    {action && <button className="table-action" disabled={Boolean(disabledReason)} title={disabledReason || undefined} onClick={() => action(normalized.id!)}>{actionLabel}</button>}
+                    {action && (
+                        actionLabel === 'Release' && confirmingRelease ? (
+                            <span className="inline-confirm-group">
+                                <button
+                                    type="button"
+                                    className="table-action primary"
+                                    onClick={() => { action(normalized.id!); setConfirmingRelease(false); }}
+                                >
+                                    Confirm
+                                </button>
+                                <button
+                                    type="button"
+                                    className="table-action ghost"
+                                    onClick={() => setConfirmingRelease(false)}
+                                >
+                                    Cancel
+                                </button>
+                            </span>
+                        ) : (
+                            <button
+                                type="button"
+                                className="table-action"
+                                disabled={Boolean(disabledReason)}
+                                title={disabledReason || undefined}
+                                onClick={() => {
+                                    if (actionLabel === 'Release') setConfirmingRelease(true);
+                                    else action(normalized.id!);
+                                }}
+                            >
+                                {actionLabel}
+                            </button>
+                        )
+                    )}
                 </div>
             </div>
         </div>
@@ -219,7 +252,7 @@ const StaffScreen = ({ club, season, staffMarket, onHire, onFire, onRenew, onCou
             </div>
 
             <h3 style={{ marginBottom: '16px' }}>Your Staff</h3>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '16px', marginBottom: '40px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(340px, 100%), 1fr))', gap: '16px', marginBottom: '40px' }}>
                 {legacyStaff.map(s => (
                     <StaffCard key={s.id} staff={s} club={club} muted />
                 ))}
@@ -241,7 +274,7 @@ const StaffScreen = ({ club, season, staffMarket, onHire, onFire, onRenew, onCou
                 </select>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '16px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(340px, 100%), 1fr))', gap: '16px' }}>
                 {visibleMarket.map(s => (
                     <StaffCard
                         key={s.id}

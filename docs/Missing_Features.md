@@ -6,7 +6,7 @@ Full audit of every doc in `docs/` against the current `src/` implementation. Ev
 
 ## Core Gameplay
 
-- **Mode-specific tutorials** — no onboarding/tutorial flow for any of the four game modes; "Tutorial-friendly" is only a description string on Youth Coach difficulty.
+- **Mode-specific tutorials** — **now implemented** (interactive mode-specific Guide modal in `src/components/ModeGuideModal.tsx`, accessible anytime from the sidebar `Guide` button, covering mode objective, weekly cadence, fog-of-war, and keyboard shortcuts).
 - **Development Ceiling hidden attribute** — GDD lists it alongside Work Rate/Big Match Mentality/Injury Susceptibility/Team Chemistry; only those four exist. No dedicated hard-cap stat, only implicit capping via `dynamicPotential`.
 - **Custom formation editor** — `Tactics.jsx` only renders a text string ("Custom formations unlock at Manager Level 5+"); there is no actual editor (no placing players, no shape validation, no saving named formations).
 - **Player role assignments** — no advanced-forward/poacher/false-nine/etc. roles, only raw `position`.
@@ -36,8 +36,8 @@ Full audit of every doc in `docs/` against the current `src/` implementation. Ev
 
 ## Legacy & Endgame
 
-- **Club Museum** — no interactive archive of milestone matches, transfers, or events.
-- **Manager Legacies section** — no dedicated view of manager-reputation history or personal trophy records (Legacy screen only shows prestige milestones and trophy history).
+- **Club Museum** — **now implemented** (`Club Museum` tab in `src/components/Legacy.tsx`: Prestige Milestones, active Academy DNA identity, clickable Milestone Watch, and tracked sell-on departures).
+- **Manager Legacies section** — **now implemented** (`Manager Career` tab in `src/components/Legacy.tsx` with `LegacyTimeline` reputation SVG chart, titles, promotions, peak reputation, and manager profile).
 - **Career milestone memories** — no recording of first debut/goal/cap/100th appearance anywhere.
 
 ## Loans & Squad Depth
@@ -52,7 +52,7 @@ Full audit of every doc in `docs/` against the current `src/` implementation. Ev
 
 - Player friendship/rivalry/mentor-bond network.
 - Family relationship model (only a generic `familySupport` flag and one family-dispute event exist).
-- School performance dashboard (an `academics` field and event exist, but no dedicated screen surfacing at-risk players).
+- School performance dashboard — **now implemented** (`Academic Welfare` monitor card in `src/components/Academy.tsx` highlighting U13–U16 average standing and clickable at-risk students `<55`).
 - Agent relationship history (agents have per-player aggression/fee, but no persistent cross-client relationship score).
 - Negotiation tension meter.
 - Recruitment map/visual reach view.
@@ -63,9 +63,9 @@ Full audit of every doc in `docs/` against the current `src/` implementation. Ev
 - Financial Fair Play pressure (no wage-to-revenue ratio or FFP warnings/penalties).
 - Fan sentiment model (attendance is ticket-price-driven only; no sentiment tracking).
 - Club culture trait tracking.
-- Global search bar.
-- Squad list filters/sorting/saved views — `Squad.jsx` is a bare unfiltered table.
-- Calendar deadlines beyond matches — the calendar shows fixtures but not contract expiries, promise deadlines, transfer window boundaries, sponsor renewals, or construction completions.
+- Global search bar — **now implemented** (`Ctrl+K` / `Cmd+K` palette in `src/components/QuickSearchModal.tsx` searching screens, squad, academy, shortlist, and scout reports with fog-of-war).
+- Squad list filters/sorting/saved views — **mostly implemented** (`Squad.tsx` now includes position-group filters, search, and sorting by rating/potential/age/fitness/name; saved filter presets remain optional).
+- Calendar deadlines beyond matches — **mostly implemented** (`CalendarModal.tsx` now displays transfer window open/close dates, retain deadline, active facility/academy/stadium upgrades, and overseas scouting report arrivals; contract expiry and sponsor renewal dates remain optional).
 - Inbox priority controls (archive/pin/category/unread counts).
 - Save-slot management — **mostly implemented**: multiple named save slots, **rename** (`renameSavedGame`), **duplicate** (`duplicateSavedGame`), **export** to `.dynasty.json` (`exportSavedGame`), and **import** (`importSavedGame`) all work in `src/App.jsx`, and each save stores a denormalized `summary` (season, week, day, mode, difficulty, tier, balance, academyLevel). *Remaining limitation:* the summary omits **league position** and **manager reputation**, so the load-screen card can't show those two without loading the save.
 - Accessibility pass, long-save performance benchmark, debug panel, normalized event log, telemetry snapshots, data-driven tuning config — no corresponding code exists for these. *(Note: a **test suite now exists** — `tests/unit/*.test.js` run under Vitest, a Playwright `tests/e2e/smoke.spec.js`, **save-schema regression tests** in `tests/unit/saveCompatibility.test.js`, and **save fixtures** in `tests/fixtures/saves/`. A dedicated season-rollover *E2E* test is still absent, though season rollover is covered by unit tests.)*

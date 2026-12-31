@@ -1,5 +1,5 @@
-import { chance, pick } from './rng';
-import { DNA_TYPES, STORY_ARCHETYPES } from './constants';
+import { chance, pick, rand } from './rng';
+import { DNA_TYPES, STORY_ARCHETYPES, ownLookup } from './constants';
 import type { Player } from '../types/game';
 
 let inboxCounter = 1;
@@ -76,7 +76,7 @@ const PRIVATE_LIFE_EVENTS: PrivateLifeEventDef[] = [
         id: 'homesick',
         title: 'Homesickness',
         body: (p) => `${p.name} is struggling being away from home. His focus in training has dipped.`,
-        weight: (p) => ((p.archetype && STORY_ARCHETYPES[p.archetype]?.homesick) || 1) * (p.age <= 16 ? 2 : 1),
+        weight: (p) => ((p.archetype && ownLookup(STORY_ARCHETYPES, p.archetype)?.homesick) || 1) * (p.age <= 16 ? 2 : 1),
         actions: [
             { id: 'psychologist', label: 'Club psychologist sessions', effect: { morale: 12, needsPsychologist: true } },
             { id: 'family-contact', label: 'Arrange family visits', effect: { morale: 8, attachment: 5 } },
@@ -132,12 +132,27 @@ const PRIVATE_LIFE_EVENTS: PrivateLifeEventDef[] = [
 export function maybeGeneratePrivateLifeEvent(academy: Player[], week: number, season: number): InboxItem | null {
     if (!chance(0.35) || academy.length === 0) return null;
     const player = pick(academy);
-    const weighted = PRIVATE_LIFE_EVENTS.flatMap(event => {
-        const weight = Math.ceil(event.weight(player) * 10);
-        return Array.from({ length: Math.max(0, weight) }, () => event);
-    });
-    if (weighted.length === 0) return null;
-    const event = pick(weighted);
+    const n = PRIVATE_LIFE_EVENTS.length;
+    const weights = new Int32Array(n);
+    let totalWeight = 0;
+    for (let i = 0; i < n; i++) {
+        const w = Math.ceil(PRIVATE_LIFE_EVENTS[i].weight(player) * 10);
+        const clamped = w > 0 ? w : 0;
+        weights[i] = clamped;
+        totalWeight += clamped;
+    }
+    if (totalWeight === 0) return null;
+    // Exact same index roll as weighted[Math.floor(rand() * weighted.length)] with zero array expansion.
+    let target = Math.floor(rand() * totalWeight);
+    let event = PRIVATE_LIFE_EVENTS[n - 1];
+    for (let i = 0; i < n; i++) {
+        const w = weights[i];
+        if (target < w) {
+            event = PRIVATE_LIFE_EVENTS[i];
+            break;
+        }
+        target -= w;
+    }
     return makeInboxItem(week, season, 'private-life', `${event.title}: ${player.name}`, event.body(player), {
         playerId: player.id,
         eventId: event.id,
@@ -193,13 +208,19 @@ export function maybeGenerateStoryEvent(
     week: number,
     season: number
 ): { item: InboxItem; playerId: number | string; effect: StoryEventDef } | null {
-    const candidates = academy.filter(p => Boolean(p.archetype && STORY_EVENTS[p.archetype]));
+    const candidates: Player[] = [];
+    for (let i = 0; i < academy.length; i++) {
+        const p = academy[i];
+        if (p.archetype && STORY_EVENTS[p.archetype]) candidates.push(p);
+    }
     if (candidates.length === 0 || !chance(0.25)) return null;
     const player = pick(candidates);
     const archetype = player.archetype!;
+    const archetypeDef = ownLookup(STORY_ARCHETYPES, archetype);
+    if (!archetypeDef) return null;
     const event = pick(STORY_EVENTS[archetype]);
     return {
-        item: makeInboxItem(week, season, 'story', `${STORY_ARCHETYPES[archetype].name}: ${player.name}`, event.text),
+        item: makeInboxItem(week, season, 'story', `${archetypeDef.name}: ${player.name}`, event.text),
         playerId: player.id,
         effect: event
     };

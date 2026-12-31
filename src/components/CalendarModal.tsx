@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useDialog } from './a11y';
 import { getDateForWeekAndDay } from '../logic/dateUtils';
-import { WEEKLY_FOCUS, gameDayFromDate, focusForDay, type WeeklyFocusEntry } from '../logic/constants';
+import { WEEKLY_FOCUS, TRANSFER_WINDOWS, gameDayFromDate, focusForDay, type WeeklyFocusEntry } from '../logic/constants';
+import { RETAIN_DEADLINE_WEEK } from '../logic/rules';
 import type { CalendarFixture, ScheduleWeek } from '../types/game';
 
 const monthNames = [
@@ -9,8 +10,8 @@ const monthNames = [
     "July", "August", "September", "October", "November", "December"
 ];
 
-// Months of the season: Sept (8), Oct (9), Nov (10), Dec (11), Jan (0), Feb (1), Mar (2), Apr (3), May (4), June (5)
-const seasonMonths = [8, 9, 10, 11, 0, 1, 2, 3, 4, 5];
+// Months of the season: Aug (7), Sept (8), Oct (9), Nov (10), Dec (11), Jan (0), Feb (1), Mar (2), Apr (3), May (4), June (5)
+const seasonMonths = [7, 8, 9, 10, 11, 0, 1, 2, 3, 4, 5];
 
 interface CalendarMatchData {
     week: number;
@@ -24,6 +25,13 @@ interface CalendarMatchData {
     };
 }
 
+export interface CalendarDeadline {
+    week: number;
+    day: number;
+    label: string;
+    kind: 'window' | 'deadline' | 'upgrade' | 'scouting';
+}
+
 type CalendarCell =
     | { type: 'empty'; id: string }
     | {
@@ -32,6 +40,7 @@ type CalendarCell =
         date: Date;
         isToday: boolean;
         matchData: CalendarMatchData | null;
+        deadlines: CalendarDeadline[];
         dayFocus: WeeklyFocusEntry;
     };
 
@@ -40,14 +49,24 @@ export interface CalendarModalProps {
     onClose: () => void;
     schedule: ScheduleWeek[];
     fixtures?: CalendarFixture[];
+    deadlines?: CalendarDeadline[];
     clubName: string;
     clubId?: string;
     currentWeek: number;
     currentDay: number;
+    season?: number;
 }
 
-const CalendarModal = ({ show, onClose, schedule, fixtures, clubName, clubId, currentWeek, currentDay }: CalendarModalProps) => {
-    const currentDate = getDateForWeekAndDay(currentWeek, currentDay);
+const DEADLINE_COLORS: Record<CalendarDeadline['kind'], { bg: string; color: string; border: string }> = {
+    window: { bg: 'rgba(79, 209, 123, 0.14)', color: '#6ee093', border: 'rgba(79, 209, 123, 0.35)' },
+    deadline: { bg: 'rgba(245, 158, 11, 0.14)', color: '#fbbf24', border: 'rgba(245, 158, 11, 0.35)' },
+    upgrade: { bg: 'rgba(56, 189, 248, 0.14)', color: '#7dd3fc', border: 'rgba(56, 189, 248, 0.35)' },
+    scouting: { bg: 'rgba(167, 139, 250, 0.14)', color: '#c4b5fd', border: 'rgba(167, 139, 250, 0.35)' }
+};
+
+const CalendarModal = ({ show, onClose, schedule, fixtures, deadlines = [], clubName, clubId, currentWeek, currentDay, season = 1 }: CalendarModalProps) => {
+    const baseYear = 2026 + Math.max(0, Math.floor(season) - 1);
+    const currentDate = getDateForWeekAndDay(currentWeek, currentDay, season);
 
     // Default to the current month in the game
     const [selectedMonthIdx, setSelectedMonthIdx] = useState(currentDate.getMonth());
@@ -61,7 +80,7 @@ const CalendarModal = ({ show, onClose, schedule, fixtures, clubName, clubId, cu
 
     if (!show) return null;
 
-    const year = selectedMonthIdx >= 8 ? 2026 : 2027;
+    const year = selectedMonthIdx >= 7 ? baseYear : baseYear + 1;
 
     // Calendar math
     const firstDay = new Date(year, selectedMonthIdx, 1).getDay(); // 0 is Sun, 1 is Mon...
@@ -87,7 +106,7 @@ const CalendarModal = ({ show, onClose, schedule, fixtures, clubName, clubId, cu
     const getMatchForDate = (date: Date): CalendarMatchData | null => {
         if (Array.isArray(fixtures) && fixtures.length > 0) {
             for (const f of fixtures) {
-                const matchDate = getDateForWeekAndDay(f.week, f.day);
+                const matchDate = getDateForWeekAndDay(f.week, f.day, season);
                 if (
                     matchDate.getFullYear() === date.getFullYear() &&
                     matchDate.getMonth() === date.getMonth() &&
@@ -115,7 +134,7 @@ const CalendarModal = ({ show, onClose, schedule, fixtures, clubName, clubId, cu
                 m.home === clubName || m.away === clubName
             );
             if (playerMatch) {
-                const matchDate = getDateForWeekAndDay(w.week, playerMatch.matchDay);
+                const matchDate = getDateForWeekAndDay(w.week, playerMatch.matchDay, season);
                 if (
                     matchDate.getFullYear() === date.getFullYear() &&
                     matchDate.getMonth() === date.getMonth() &&
@@ -138,6 +157,23 @@ const CalendarModal = ({ show, onClose, schedule, fixtures, clubName, clubId, cu
     for (let i = 0; i < startDayOffset; i++) {
         calendarDays.push({ type: 'empty', id: `empty-${i}` });
     }
+    const allDeadlines: CalendarDeadline[] = [
+        ...TRANSFER_WINDOWS.flatMap(w => [
+            { week: w.from, day: 1, label: `${w.name.replace(' Window', '')} opens`, kind: 'window' as const },
+            { week: w.to, day: 7, label: `${w.name.replace(' Window', '')} closes`, kind: 'window' as const }
+        ]),
+        { week: RETAIN_DEADLINE_WEEK, day: 5, label: 'Retain deadline', kind: 'deadline' as const },
+        ...deadlines
+    ];
+
+    const getDeadlinesForDate = (date: Date): CalendarDeadline[] =>
+        allDeadlines.filter(dl => {
+            const d = getDateForWeekAndDay(dl.week, dl.day, season);
+            return d.getFullYear() === date.getFullYear()
+                && d.getMonth() === date.getMonth()
+                && d.getDate() === date.getDate();
+        });
+
     // Days
     for (let day = 1; day <= daysInMonth; day++) {
         const thisDate = new Date(year, selectedMonthIdx, day);
@@ -153,6 +189,7 @@ const CalendarModal = ({ show, onClose, schedule, fixtures, clubName, clubId, cu
             date: thisDate,
             isToday,
             matchData,
+            deadlines: getDeadlinesForDate(thisDate),
             dayFocus: focusForDay(gameDayFromDate(thisDate))
         });
     }
@@ -267,7 +304,7 @@ const CalendarModal = ({ show, onClose, schedule, fixtures, clubName, clubId, cu
                             return <div key={cell.id} style={{ background: 'rgba(255,255,255,0.01)', borderRadius: '12px' }}></div>;
                         }
 
-                        const { dayNum, isToday, matchData, dayFocus } = cell;
+                        const { dayNum, isToday, matchData, deadlines: dayDeadlines, dayFocus } = cell;
                         const hasMatch = Boolean(matchData);
                         const matchPlayed = Boolean(matchData && matchData.match.played);
 
@@ -372,12 +409,39 @@ const CalendarModal = ({ show, onClose, schedule, fixtures, clubName, clubId, cu
                                         </div>
                                     </div>
                                 )}
+                                {dayDeadlines.length > 0 && (
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', marginTop: '6px' }}>
+                                        {dayDeadlines.map((dl, dlIdx) => {
+                                            const tone = DEADLINE_COLORS[dl.kind];
+                                            return (
+                                                <span
+                                                    key={dlIdx}
+                                                    title={dl.label}
+                                                    style={{
+                                                        fontSize: '0.62rem',
+                                                        fontWeight: 700,
+                                                        padding: '2px 5px',
+                                                        borderRadius: '5px',
+                                                        background: tone.bg,
+                                                        color: tone.color,
+                                                        border: `1px solid ${tone.border}`,
+                                                        whiteSpace: 'nowrap',
+                                                        overflow: 'hidden',
+                                                        textOverflow: 'ellipsis'
+                                                    }}
+                                                >
+                                                    {dl.label}
+                                                </span>
+                                            );
+                                        })}
+                                    </div>
+                                )}
                             </div>
                         );
                     })}
                 </div>
 
-                <footer style={{ marginTop: '24px', display: 'flex', gap: '24px', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                <footer style={{ marginTop: '24px', display: 'flex', gap: '24px', flexWrap: 'wrap', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <div style={{ width: '12px', height: '12px', borderRadius: '4px', border: '2px solid var(--accent-color)', background: 'rgba(6, 182, 212, 0.05)' }}></div>
                         <span>Current Date (Today)</span>
@@ -385,6 +449,10 @@ const CalendarModal = ({ show, onClose, schedule, fixtures, clubName, clubId, cu
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <div style={{ width: '12px', height: '12px', borderRadius: '4px', border: '1px solid rgba(6, 182, 212, 0.2)', background: 'rgba(6, 182, 212, 0.03)' }}></div>
                         <span>League Matchday</span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <div style={{ width: '12px', height: '12px', borderRadius: '4px', border: '1px solid rgba(79, 209, 123, 0.35)', background: 'rgba(79, 209, 123, 0.14)' }}></div>
+                        <span>Windows &amp; Club Deadlines</span>
                     </div>
                 </footer>
             </div>

@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { money, STAFF_ROLES } from '../logic/constants';
 import { migrateStaffMember } from '../logic/staff';
 import {
@@ -39,6 +39,7 @@ export interface CoachingScreenProps {
 }
 
 const CoachingScreen = ({ club, season, staffMarket, onHire, onFire, onRenew, onCourse, message }: CoachingScreenProps) => {
+    const [confirmReleaseId, setConfirmReleaseId] = useState<number | string | null>(null);
     const coverage = useMemo(() => coachingCoverage(club), [club]);
     const slots = coachingSlots(club);
     const used = coachingStaffCount(club);
@@ -163,7 +164,26 @@ const CoachingScreen = ({ club, season, staffMarket, onHire, onFire, onRenew, on
                                         <button className="table-action" title="+4 to the two attributes that matter most for the role, once a season" disabled={coursed || club.balance < COURSE_COST} onClick={() => onCourse(s.id!)}>
                                             {coursed ? 'Course done' : `Course (${money(COURSE_COST)})`}
                                         </button>
-                                        <button className="table-action" onClick={() => onFire(s.id!)}>Release</button>
+                                        {confirmReleaseId === s.id ? (
+                                            <span className="inline-confirm-group">
+                                                <button
+                                                    type="button"
+                                                    className="table-action primary"
+                                                    onClick={() => { onFire(s.id!); setConfirmReleaseId(null); }}
+                                                >
+                                                    Confirm
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    className="table-action ghost"
+                                                    onClick={() => setConfirmReleaseId(null)}
+                                                >
+                                                    Cancel
+                                                </button>
+                                            </span>
+                                        ) : (
+                                            <button type="button" className="table-action" onClick={() => setConfirmReleaseId(s.id!)}>Release</button>
+                                        )}
                                     </div>
                                 </td>
                             </tr>

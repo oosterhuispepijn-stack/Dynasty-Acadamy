@@ -1,5 +1,5 @@
 import { randInt, chance, pick, shuffle } from './rng';
-import { LEAGUE_TIERS, CUPS, CONTINENTAL, PLAYING_STYLES, FORMATIONS } from './constants';
+import { LEAGUE_TIERS, CUPS, CONTINENTAL, PLAYING_STYLES, FORMATIONS, getLeagueTier, ownLookup } from './constants';
 import { AI_SQUAD_SIZE_RANGE } from './rules';
 import { MatchEngine, type MatchResult } from './match';
 import { generateRandomPlayer } from './player';
@@ -136,10 +136,37 @@ export function topUpAiSquad<T extends AiClub>(club: T): T & { squadTarget: numb
     return { ...club, squadTarget: target, squad };
 }
 
+const FORMATION_KEYS = Object.keys(FORMATIONS);
+const STYLE_KEYS = Object.keys(PLAYING_STYLES);
+
 export function aiSquadStrength(squad: Array<{ skill: number }> | undefined): number {
     if (!squad || squad.length === 0) return 50;
-    const top = [...squad].sort((a, b) => b.skill - a.skill).slice(0, 11);
-    return Math.round(top.reduce((sum, p) => sum + p.skill, 0) / top.length);
+    const len = squad.length;
+    if (len <= 11) {
+        let sum = 0;
+        for (let i = 0; i < len; i++) sum += squad[i].skill;
+        return Math.round(sum / len);
+    }
+    // Find top 11 without allocating/sorting the full squad array.
+    const top = new Float64Array(11);
+    let minIdx = 0;
+    for (let i = 0; i < 11; i++) {
+        top[i] = squad[i].skill;
+        if (top[i] < top[minIdx]) minIdx = i;
+    }
+    for (let i = 11; i < len; i++) {
+        const s = squad[i].skill;
+        if (s > top[minIdx]) {
+            top[minIdx] = s;
+            minIdx = 0;
+            for (let j = 1; j < 11; j++) {
+                if (top[j] < top[minIdx]) minIdx = j;
+            }
+        }
+    }
+    let sum = 0;
+    for (let i = 0; i < 11; i++) sum += top[i];
+    return Math.round(sum / 11);
 }
 
 function createAiClub(name: string, tier: number): AiClub {
@@ -151,10 +178,10 @@ function createAiClub(name: string, tier: number): AiClub {
         tier,
         strength: aiSquadStrength(squad),
         squad,
-        formation: pick(Object.keys(FORMATIONS)),
+        formation: pick(FORMATION_KEYS),
         prestige: randInt(Math.max(5, 90 - tier * 20), Math.min(95, 110 - tier * 20)),
         academyQuality: randInt(20, 90),
-        tacticalProfile: pick(Object.keys(PLAYING_STYLES)),
+        tacticalProfile: pick(STYLE_KEYS),
         balance: randInt(2, 40) * 500000 * (5 - tier),
         aggression: randInt(1, 10) // transfer/poaching appetite
     };
@@ -197,21 +224,38 @@ export function progressAiClubs<T extends AiClub>(aiClubs: T[]): T[] {
 
     // Transfer churn: the best player at some lower-tier clubs moves to a club
     // one tier up, swapping for that club's weakest player.
-    clubs = clubs.map(c => ({ ...c, squad: [...c.squad] }));
-    clubs.forEach(seller => {
-        if (seller.tier === 1 || !chance(0.2)) return;
-        const buyers = clubs.filter(c => c.tier === seller.tier - 1);
-        if (buyers.length === 0) return;
+    const clubsByTier: Record<number, typeof clubs> = { 1: [], 2: [], 3: [], 4: [] };
+    for (let i = 0; i < clubs.length; i++) {
+        clubs[i].squad = clubs[i].squad.slice();
+        const t = clubs[i].tier;
+        if (clubsByTier[t]) clubsByTier[t].push(clubs[i]);
+    }
+    for (let si = 0; si < clubs.length; si++) {
+        const seller = clubs[si];
+        if (seller.tier === 1 || !chance(0.2)) continue;
+        const buyers = clubsByTier[seller.tier - 1];
+        if (!buyers || buyers.length === 0) continue;
         const buyer = pick(buyers);
-        const starIndex = seller.squad.reduce((best, p, i) => (p.skill > seller.squad[best].skill ? i : best), 0);
-        const weakIndex = buyer.squad.reduce((worst, p, i) => (p.skill < buyer.squad[worst].skill ? i : worst), 0);
-        if (seller.squad[starIndex].skill <= buyer.squad[weakIndex].skill) return;
-        const star = seller.squad[starIndex];
-        seller.squad[starIndex] = buyer.squad[weakIndex];
-        buyer.squad[weakIndex] = star;
-    });
+        const sSquad = seller.squad;
+        const bSquad = buyer.squad;
+        let starIndex = 0;
+        for (let i = 1; i < sSquad.length; i++) {
+            if (sSquad[i].skill > sSquad[starIndex].skill) starIndex = i;
+        }
+        let weakIndex = 0;
+        for (let i = 1; i < bSquad.length; i++) {
+            if (bSquad[i].skill < bSquad[weakIndex].skill) weakIndex = i;
+        }
+        if (sSquad[starIndex].skill <= bSquad[weakIndex].skill) continue;
+        const star = sSquad[starIndex];
+        sSquad[starIndex] = bSquad[weakIndex];
+        bSquad[weakIndex] = star;
+    }
 
-    return clubs.map(club => ({ ...club, strength: aiSquadStrength(club.squad) }));
+    for (let i = 0; i < clubs.length; i++) {
+        clubs[i] = { ...clubs[i], strength: aiSquadStrength(clubs[i].squad) };
+    }
+    return clubs;
 }
 
 // GDD #3 + #33: a persistent four-tier universe of AI clubs.
@@ -245,18 +289,25 @@ export function clubStrength(aiClubs: Array<{ name: string; strength: number }>,
 }
 
 // Deterministic round-robin pairings so non-player tiers need no stored schedule.
+// Uses O(N) modular indexing matching repeated `rotating.unshift(rotating.pop()!)`.
 export function pairingsForRound(teams: string[], round: number): Array<{ home: string; away: string }> {
     const n = teams.length;
-    const rotating = [...teams];
-    const fixed = rotating.shift()!;
-    const r = round % (n - 1);
-    for (let i = 0; i < r; i++) rotating.unshift(rotating.pop()!);
-    const matches = [{ home: fixed, away: rotating[0] }];
-    for (let i = 1; i < n / 2; i++) {
-        matches.push({ home: rotating[i], away: rotating[n - 1 - i] });
+    if (n < 2) return [];
+    const m = n - 1;
+    const r = round % m;
+    const secondLeg = round >= m;
+    const half = n / 2;
+    const rotAt = (pos: number) => teams[1 + ((pos - r + m) % m)];
+    const matches = new Array<{ home: string; away: string }>(half);
+    const fixed = teams[0];
+    const opp0 = rotAt(0);
+    matches[0] = secondLeg ? { home: opp0, away: fixed } : { home: fixed, away: opp0 };
+    for (let i = 1; i < half; i++) {
+        const a = rotAt(i);
+        const b = rotAt(m - i);
+        matches[i] = secondLeg ? { home: b, away: a } : { home: a, away: b };
     }
-    const secondLeg = round >= n - 1;
-    return matches.map(m => (secondLeg ? { home: m.away, away: m.home } : m));
+    return matches;
 }
 
 export function emptyTable(teams: string[]): TableRow[] {
@@ -282,38 +333,80 @@ export function sortTable(table: TableRow[]): TableRow[] {
 }
 
 // Simulate one round for every non-player tier.
-export function simulateOtherTiers<T extends World>(world: T, week: number): T {
+export function simulateOtherTiers<T extends World>(world: T, week: number, inPlace = false): T {
     if (week > 34) return world;
     const prevTables = (world.leagueTables as Record<number, TableRow[]> | undefined) || {};
-    const tables: Record<number, TableRow[]> = { ...prevTables };
-    LEAGUE_TIERS.forEach(({ tier }) => {
-        if (tier === world.playerTier) return;
-        const teams = teamsForTier(world.aiClubs, tier, null, -1);
-        const table = tables[tier] ? tables[tier].map(r => ({ ...r })) : emptyTable(teams);
-        pairingsForRound(teams, week - 1).forEach(({ home, away }) => {
+    const tables: Record<number, TableRow[]> = inPlace ? prevTables : { ...prevTables };
+    const strengthMap = new Map<string, number>();
+    const aiClubs = world.aiClubs;
+    for (let i = 0; i < aiClubs.length; i++) {
+        strengthMap.set(aiClubs[i].name, aiClubs[i].strength);
+    }
+    for (let ti = 0; ti < LEAGUE_TIERS.length; ti++) {
+        const tier = LEAGUE_TIERS[ti].tier;
+        if (tier === world.playerTier) continue;
+        const teams: string[] = [];
+        for (let i = 0; i < aiClubs.length; i++) {
+            if (aiClubs[i].tier === tier) teams.push(aiClubs[i].name);
+        }
+        const existing = tables[tier];
+        const table = existing ? (inPlace ? existing : existing.map(r => ({ ...r }))) : emptyTable(teams);
+        const rowMap = new Map<string, TableRow>();
+        for (let i = 0; i < table.length; i++) rowMap.set(table[i].name, table[i]);
+        const pairings = pairingsForRound(teams, week - 1);
+        for (let i = 0; i < pairings.length; i++) {
+            const { home, away } = pairings[i];
             const result = MatchEngine.quickSimulate(
-                clubStrength(world.aiClubs, home),
-                clubStrength(world.aiClubs, away)
+                strengthMap.get(home) ?? 60,
+                strengthMap.get(away) ?? 60
             );
-            applyResult(table, home, away, result.homeGoals, result.awayGoals);
-        });
+            const homeRow = rowMap.get(home);
+            const awayRow = rowMap.get(away);
+            if (!homeRow || !awayRow) continue;
+            homeRow.played++; awayRow.played++;
+            homeRow.gf += result.homeGoals; homeRow.ga += result.awayGoals;
+            awayRow.gf += result.awayGoals; awayRow.ga += result.homeGoals;
+            if (result.homeGoals > result.awayGoals) { homeRow.won++; awayRow.lost++; homeRow.points += 3; }
+            else if (result.homeGoals < result.awayGoals) { awayRow.won++; homeRow.lost++; awayRow.points += 3; }
+            else { homeRow.drawn++; awayRow.drawn++; homeRow.points++; awayRow.points++; }
+        }
         tables[tier] = table;
-    });
+    }
+    if (inPlace) {
+        (world as World).leagueTables = tables;
+        return world;
+    }
     return { ...world, leagueTables: tables };
 }
 
 export function tableFromSchedule(schedule: ScheduleWeek[], teams: string[]): TableRow[] {
     const table = emptyTable(teams);
-    schedule.forEach(weekEntry => {
-        (weekEntry.matches || []).forEach(m => {
-            if (m.played) applyResult(table, m.home, m.away, m.homeGoals ?? 0, m.awayGoals ?? 0);
-        });
-    });
+    const rowMap = new Map<string, TableRow>();
+    for (let i = 0; i < table.length; i++) rowMap.set(table[i].name, table[i]);
+    for (let wi = 0; wi < schedule.length; wi++) {
+        const matches = schedule[wi].matches;
+        if (!matches) continue;
+        for (let mi = 0; mi < matches.length; mi++) {
+            const m = matches[mi];
+            if (!m.played) continue;
+            const homeRow = rowMap.get(m.home);
+            const awayRow = rowMap.get(m.away);
+            if (!homeRow || !awayRow) continue;
+            const hg = m.homeGoals ?? 0;
+            const ag = m.awayGoals ?? 0;
+            homeRow.played++; awayRow.played++;
+            homeRow.gf += hg; homeRow.ga += ag;
+            awayRow.gf += ag; awayRow.ga += hg;
+            if (hg > ag) { homeRow.won++; awayRow.lost++; homeRow.points += 3; }
+            else if (hg < ag) { awayRow.won++; homeRow.lost++; awayRow.points += 3; }
+            else { homeRow.drawn++; awayRow.drawn++; homeRow.points++; awayRow.points++; }
+        }
+    }
     return table;
 }
 
 export function leaguePrizeMoney(tier: number, position: number): number {
-    const config = LEAGUE_TIERS[tier - 1];
+    const config = getLeagueTier(tier);
     return Math.max(0, config.prizeBase - (position - 1) * config.prizeStep);
 }
 
@@ -369,7 +462,10 @@ export function processPromotionRelegation(world: World, playerTable: TableRow[]
 // ---------- Cups (GDD #3) ----------
 
 export function createCup(cupId: string, world: Pick<World, 'aiClubs'>, playerClubName: string, playerClubId = 'player-club'): CupState {
-    const config = CUPS[cupId];
+    const config = ownLookup(CUPS, cupId);
+    if (!config) {
+        throw new Error(`Unknown cup id: ${cupId}`);
+    }
     const entrants = shuffle(world.aiClubs.map(c => c.name));
     const size = cupId === 'nationalCup' ? 32 : 16;
     const field = [playerClubName, ...entrants.slice(0, size - 1)];
@@ -422,7 +518,7 @@ export function playerCupTie(cup: CupState | Record<string, unknown> | null | un
                 cupId: c.id,
                 cupName: c.name,
                 roundIndex: c.roundIndex,
-                roundName: CUPS[c.id]?.rounds[c.roundIndex] || 'Cup Tie',
+                roundName: ownLookup(CUPS, c.id)?.rounds[c.roundIndex] || 'Cup Tie',
                 home: home === identityName,
                 opponent: home === identityName ? away : home,
                 matchDay: 6
@@ -432,13 +528,23 @@ export function playerCupTie(cup: CupState | Record<string, unknown> | null | un
     return null;
 }
 
+const CUP_ROUNDS_BY_WEEK: Readonly<Record<number, ReadonlyArray<{ cupId: string; roundIndex: number }>>> = (() => {
+    const map: Record<number, Array<{ cupId: string; roundIndex: number }>> = {};
+    for (const cupId in CUPS) {
+        const weeks = CUPS[cupId].weeks;
+        for (let ri = 0; ri < weeks.length; ri++) {
+            const w = weeks[ri];
+            if (!map[w]) map[w] = [];
+            map[w].push({ cupId, roundIndex: ri });
+        }
+    }
+    return map;
+})();
+const EMPTY_CUP_ROUNDS: ReadonlyArray<{ cupId: string; roundIndex: number }> = [];
+
 export function cupRoundThisWeek(week: number): Array<{ cupId: string; roundIndex: number }> {
-    const due: Array<{ cupId: string; roundIndex: number }> = [];
-    Object.entries(CUPS).forEach(([cupId, config]) => {
-        const roundIndex = config.weeks.indexOf(week);
-        if (roundIndex !== -1) due.push({ cupId, roundIndex });
-    });
-    return due;
+    const list = CUP_ROUNDS_BY_WEEK[week];
+    return list ? (list as Array<{ cupId: string; roundIndex: number }>) : (EMPTY_CUP_ROUNDS as Array<{ cupId: string; roundIndex: number }>);
 }
 
 // Simulates a full cup round. The player's tie uses the full match engine.
@@ -449,15 +555,20 @@ export function simulateCupRound(
     _buildOpponent: unknown,
     simulatePlayerTie: (opponentName: string, isPlayerHome: boolean) => Pick<MatchResult, 'homeGoals' | 'awayGoals'>
 ): { cup: CupState; playerTie: CupPlayerTieResult | null; prize: number; roundName?: string } {
-    const config = CUPS[cup.id];
-    if (cup.winner || cup.roundIndex >= config.rounds.length) return { cup, playerTie: null, prize: 0 };
+    const config = ownLookup(CUPS, cup.id);
+    if (!config || cup.winner || cup.roundIndex >= config.rounds.length) return { cup, playerTie: null, prize: 0 };
     const roundName = config.rounds[cup.roundIndex];
     const prize = config.prize[cup.roundIndex];
-    const alive = [...cup.alive];
+    const alive = cup.alive;
     const winners: string[] = [];
     let playerTie: CupPlayerTieResult | null = null;
     let earned = 0;
     const identityName = cup.playerClubId === playerClub.id && cup.playerClubName ? cup.playerClubName : playerClub.name;
+    const strengthMap = new Map<string, number>();
+    const aiClubs = world.aiClubs;
+    for (let j = 0; j < aiClubs.length; j++) {
+        strengthMap.set(aiClubs[j].name, aiClubs[j].strength);
+    }
 
     for (let i = 0; i < alive.length; i += 2) {
         const home = alive[i];
@@ -483,8 +594,8 @@ export function simulateCupRound(
             };
         } else {
             const result = MatchEngine.quickSimulate(
-                clubStrength(world.aiClubs, home),
-                clubStrength(world.aiClubs, away)
+                strengthMap.get(home) ?? 60,
+                strengthMap.get(away) ?? 60
             );
             let winner = result.homeGoals >= result.awayGoals ? home : away;
             if (result.homeGoals === result.awayGoals) winner = chance(0.5) ? home : away;

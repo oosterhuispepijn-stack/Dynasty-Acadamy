@@ -1,5 +1,5 @@
 import { randInt, chance, pick } from './rng';
-import { LEAGUE_TIERS, ACADEMY_LEVELS, YOUTH_REGIONS, defaultYouthTactics, activeDnaTypes, maxDnaStrands, defaultFacilities, defaultStadium, type DifficultyConfig } from './constants';
+import { LEAGUE_TIERS, ACADEMY_LEVELS, YOUTH_REGIONS, defaultYouthTactics, activeDnaTypes, maxDnaStrands, defaultFacilities, defaultStadium, getLeagueTier, type DifficultyConfig } from './constants';
 import { developPlayerAttributes, evolvePotential, migratePlayer, generateRandomPlayer } from './player';
 import { applyDeduction } from './finance';
 import { normalizeIdentity, normalizeManager } from './clubCreation';
@@ -133,6 +133,10 @@ export function migrateGameState(
         id: clubId
     };
 
+    migratedClub.balance = typeof migratedClub.balance === 'number' && Number.isFinite(migratedClub.balance) ? migratedClub.balance : 0;
+    migratedClub.academyLevel = typeof migratedClub.academyLevel === 'number' && Number.isInteger(migratedClub.academyLevel)
+        ? Math.max(1, Math.min(ACADEMY_LEVELS.length, migratedClub.academyLevel))
+        : 1;
     migratedClub.squad = ((sourceClub.squad as Array<Record<string, unknown>> | undefined) || []).map(p => migratePlayer(p) as unknown as Player);
     migratedClub.academy = ((sourceClub.academy as Array<Record<string, unknown>> | undefined) || []).map(player => {
         const migrated = migratePlayer(player) as unknown as Player;
@@ -197,10 +201,14 @@ export function migrateGameState(
         const defaults = createWorld(migratedClub.name, { tier: fallbackTier, difficulty: sourceWorld.difficulty as string | undefined, gameMode: migratedClub.gameMode });
         migratedWorld = { ...defaults, ...(sourceWorld as Partial<World>), aiClubs: defaults.aiClubs };
     } else {
-        const tier = Number.isInteger(sourceWorld.playerTier) ? (sourceWorld.playerTier as number) : fallbackTier;
+        const rawTier = Number.isInteger(sourceWorld.playerTier) ? (sourceWorld.playerTier as number) : fallbackTier;
+        const tier = Math.max(1, Math.min(LEAGUE_TIERS.length, rawTier));
         const defaults = createWorld(migratedClub.name, { tier, difficulty: sourceWorld.difficulty as string | undefined, gameMode: migratedClub.gameMode });
         migratedWorld = { ...defaults, ...(sourceWorld as Partial<World>) };
     }
+    migratedWorld.playerTier = typeof migratedWorld.playerTier === 'number' && Number.isFinite(migratedWorld.playerTier)
+        ? Math.max(1, Math.min(LEAGUE_TIERS.length, Math.round(migratedWorld.playerTier)))
+        : fallbackTier;
     migratedWorld.playerClubId = clubId;
     migratedWorld.founderObjective = migratedClub.gameMode === GAME_MODES.FOUNDER
         ? { ...createFounderObjective(), ...(migratedWorld.founderObjective || {}) }
@@ -354,18 +362,36 @@ export function migrateGameState(
 
 const clamp = (value: number, min: number, max: number): number => Math.max(min, Math.min(max, value));
 
-function tickPlayerCondition(player: Player, moraleBonus = 0, fitnessRecovery = 0): Player {
-    let updated = player;
-    if (player.injury && player.injury.weeksOut > 0) {
-        const weeksOut = player.injury.weeksOut - 1;
-        updated = { ...updated, injury: weeksOut <= 0 ? null : { ...player.injury, weeksOut } };
-    }
+function tickPlayerCondition(player: Player, moraleBonus = 0, fitnessRecovery = 0, inPlace = false): Player {
     // Fitness recovers day by day in Session (Phase C); suspensions are served per match played.
     void fitnessRecovery;
-    if ((player.injuryRiskWeeks ?? 0) > 0) updated = { ...updated, injuryRiskWeeks: (player.injuryRiskWeeks ?? 0) - 1 };
-    const moraleDrift = (updated.morale ?? 75) < 50 ? randInt(0, 2) : randInt(-1, 1);
-    const morale = clamp((updated.morale ?? 75) + moraleDrift + moraleBonus, 5, 100);
-    updated = { ...updated, morale, happiness: morale };
+    const prevMorale = player.morale ?? 75;
+    const moraleDrift = prevMorale < 50 ? randInt(0, 2) : randInt(-1, 1);
+    const morale = clamp(prevMorale + moraleDrift + moraleBonus, 5, 100);
+    const hasInjury = Boolean(player.injury && player.injury.weeksOut > 0);
+    const hasRisk = (player.injuryRiskWeeks ?? 0) > 0;
+    if (inPlace) {
+        player.morale = morale;
+        player.happiness = morale;
+        if (hasInjury) {
+            const weeksOut = player.injury!.weeksOut - 1;
+            if (weeksOut <= 0) player.injury = null;
+            else player.injury!.weeksOut = weeksOut;
+        }
+        if (hasRisk) player.injuryRiskWeeks = (player.injuryRiskWeeks ?? 0) - 1;
+        return player;
+    }
+    if (!hasInjury && !hasRisk) {
+        return { ...player, morale, happiness: morale };
+    }
+    const updated: Player = { ...player, morale, happiness: morale };
+    if (hasInjury) {
+        const weeksOut = player.injury!.weeksOut - 1;
+        updated.injury = weeksOut <= 0 ? null : { ...player.injury!, weeksOut };
+    }
+    if (hasRisk) {
+        updated.injuryRiskWeeks = (player.injuryRiskWeeks ?? 0) - 1;
+    }
     return updated;
 }
 
@@ -417,13 +443,14 @@ export interface WeeklyReport {
 }
 
 // The full end-of-week tick. Pure-ish: takes state, returns new state + report.
-export function processWeeklyTick({ club, world, week, season, playerIdCounter }: {
+export function processWeeklyTick({ club, world, week, season, playerIdCounter, inPlace = false }: {
     club: Club;
     world: World;
     week: number;
     season: number;
     playerIdCounter: number;
     settings?: Partial<GameSettings>;
+    inPlace?: boolean;
 }): {
     club: Club;
     world: World;
@@ -432,8 +459,8 @@ export function processWeeklyTick({ club, world, week, season, playerIdCounter }
 } {
     const config = difficultyConfig(world);
     const inbox: InboxItem[] = [];
-    let nextClub: Club = { ...club };
-    let nextWorld: World = { ...world };
+    let nextClub: Club = inPlace ? club : { ...club };
+    let nextWorld: World = inPlace ? world : { ...world };
     let idCounter = playerIdCounter;
     let extraIncome = 0;
     const report: WeeklyReport = {
@@ -448,15 +475,39 @@ export function processWeeklyTick({ club, world, week, season, playerIdCounter }
     const coaching = coachingContext(nextClub);
     const fitnessCoachBonus = fitnessCoachRecovery(coaching);
     const moraleTraitBonus = Math.round(staffTraitBonus(nextClub, ['psychologist', 'mentor', 'coach'], 'morale') * 0.3);
-    nextClub.squad = nextClub.squad.map(p => {
-        let ticked = tickPlayerCondition(p, moraleTraitBonus, weeklyFitnessRecovery(nextClub, Boolean(p.injury)) + fitnessCoachBonus);
-        if (medicalBonus && ticked.injury && ticked.injury.weeksOut > 1 && chance(recoveryChance)) {
-            ticked = { ...ticked, injury: { ...ticked.injury, weeksOut: ticked.injury.weeksOut - 1 } };
+    const healthyRecovery = weeklyFitnessRecovery(nextClub, false) + fitnessCoachBonus;
+    const injuredRecovery = weeklyFitnessRecovery(nextClub, true) + fitnessCoachBonus;
+    const clubMedicalInjuryMult = medicalInjuryMultiplier(nextClub);
+    const clubFitnessInjuryMult = fitnessCoachInjuryMultiplier(coaching);
+    if (inPlace) {
+        const sq = nextClub.squad;
+        for (let i = 0; i < sq.length; i++) {
+            const p = sq[i];
+            const ticked = tickPlayerCondition(p, moraleTraitBonus, p.injury ? injuredRecovery : healthyRecovery, true);
+            if (medicalBonus && ticked.injury && ticked.injury.weeksOut > 1 && chance(recoveryChance)) {
+                ticked.injury.weeksOut -= 1;
+            }
+            if (ticked.injury) report.injuries.push(`${ticked.name}: ${ticked.injury.type} (${ticked.injury.weeksOut}w left)`);
         }
-        return ticked;
-    });
-    nextClub.academy = nextClub.academy.map(p => tickPlayerCondition(p, moraleTraitBonus, weeklyFitnessRecovery(nextClub, Boolean(p.injury)) + fitnessCoachBonus));
-    nextClub.squad.filter(p => Boolean(p.injury)).forEach(p => report.injuries.push(`${p.name}: ${p.injury!.type} (${p.injury!.weeksOut}w left)`));
+        const ac = nextClub.academy;
+        for (let i = 0; i < ac.length; i++) {
+            const p = ac[i];
+            tickPlayerCondition(p, moraleTraitBonus, p.injury ? injuredRecovery : healthyRecovery, true);
+        }
+    } else {
+        nextClub.squad = nextClub.squad.map(p => {
+            let ticked = tickPlayerCondition(p, moraleTraitBonus, p.injury ? injuredRecovery : healthyRecovery);
+            if (medicalBonus && ticked.injury && ticked.injury.weeksOut > 1 && chance(recoveryChance)) {
+                ticked = { ...ticked, injury: { ...ticked.injury, weeksOut: ticked.injury.weeksOut - 1 } };
+            }
+            return ticked;
+        });
+        nextClub.academy = nextClub.academy.map(p => tickPlayerCondition(p, moraleTraitBonus, p.injury ? injuredRecovery : healthyRecovery));
+        for (let i = 0; i < nextClub.squad.length; i++) {
+            const p = nextClub.squad[i];
+            if (p.injury) report.injuries.push(`${p.name}: ${p.injury.type} (${p.injury.weeksOut}w left)`);
+        }
+    }
 
     // 2. Training development + dynamic potential evolution.
     const facilityQuality = ((nextClub.facilities?.trainingGround || 1) + (nextClub.academyLevel || 1)) / 10;
@@ -466,30 +517,56 @@ export function processWeeklyTick({ club, world, week, season, playerIdCounter }
         + coachTrainingBonus(nextClub) + seniorGrowthTraitBonus, config);
     const academyGrowth = applyGrowthDifficulty(0.08 + (nextClub.dna?.academyFocus || 50) / 1000 + (nextClub.facilities?.youthCampus || 1) * 0.01
         + headOfYouthDevelopmentBonus(nextClub) + youthGrowthTraitBonus, config);
-    const beforeSkills = new Map([...nextClub.squad, ...nextClub.academy].map(p => [p.id, p.skill]));
     // Specialist coaches add growth for the players they work with.
-    nextClub.squad = nextClub.squad.map(p => evolvePotential(developPlayerAttributes(p, seniorGrowth + specialistGrowthBonus(coaching, p, 'senior')), { facilityQuality }));
+    const prevSquad = nextClub.squad;
+    const nextSquad = inPlace ? prevSquad : new Array<Player>(prevSquad.length);
+    for (let i = 0; i < prevSquad.length; i++) {
+        const p = prevSquad[i];
+        const beforeSkill = p.skill;
+        const evolved = evolvePotential(developPlayerAttributes(p, seniorGrowth + specialistGrowthBonus(coaching, p, 'senior'), {}, inPlace), { facilityQuality }, inPlace);
+        nextSquad[i] = evolved;
+        if (evolved.skill > beforeSkill) report.development.push(`${evolved.name} improved to ${evolved.skill} OVR`);
+    }
+    nextClub.squad = nextSquad;
     const academyDnaTypes = activeDnaTypes(nextClub.dna, nextClub.academyLevel);
-    nextClub.academy = nextClub.academy.map(p => {
-        if ((p.skipTrainingWeeks ?? 0) > 0) return { ...p, skipTrainingWeeks: (p.skipTrainingWeeks ?? 0) - 1 };
-        if (!p.injury && (p.injuryRiskWeeks ?? 0) > 0 && chance(0.18 * medicalInjuryMultiplier(nextClub) * fitnessCoachInjuryMultiplier(coaching))) {
-            return { ...p, injury: { type: 'Training strain', weeksOut: 2 }, fitness: clamp((p.fitness ?? 100) - 12, 20, 100) };
+    const prevAcademy = nextClub.academy;
+    const nextAcademy = inPlace ? prevAcademy : new Array<Player>(prevAcademy.length);
+    for (let i = 0; i < prevAcademy.length; i++) {
+        const p = prevAcademy[i];
+        const beforeSkill = p.skill;
+        let evolved: Player;
+        if ((p.skipTrainingWeeks ?? 0) > 0) {
+            if (inPlace) {
+                p.skipTrainingWeeks = (p.skipTrainingWeeks ?? 0) - 1;
+                evolved = p;
+            } else {
+                evolved = { ...p, skipTrainingWeeks: (p.skipTrainingWeeks ?? 0) - 1 };
+            }
+        } else if (!p.injury && (p.injuryRiskWeeks ?? 0) > 0 && chance(0.18 * clubMedicalInjuryMult * clubFitnessInjuryMult)) {
+            const nextFit = clamp((p.fitness ?? 100) - 12, 20, 100);
+            if (inPlace) {
+                p.injury = { type: 'Training strain', weeksOut: 2 };
+                p.fitness = nextFit;
+                evolved = p;
+            } else {
+                evolved = { ...p, injury: { type: 'Training strain', weeksOut: 2 }, fitness: nextFit };
+            }
+        } else {
+            const loanBoost = p.loanedTo ? (p.loanBoost ?? 1.4) : 1;
+            const mentorMultiplier = mentorDevelopmentMultiplier(nextClub, p);
+            evolved = evolvePotential(developPlayerAttributes(p, academyGrowth + specialistGrowthBonus(coaching, p, 'academy'), {
+                multiplier: loanBoost * mentorMultiplier,
+                dnaTypes: academyDnaTypes,
+                mentorBonus: p.mentorId && mentorMultiplier > 1 ? 0.01 : 0
+            }, inPlace), { facilityQuality }, inPlace);
         }
-        const loanBoost = p.loanedTo ? (p.loanBoost ?? 1.4) : 1;
-        const mentorMultiplier = mentorDevelopmentMultiplier(nextClub, p);
-        return evolvePotential(developPlayerAttributes(p, academyGrowth + specialistGrowthBonus(coaching, p, 'academy'), {
-            multiplier: loanBoost * mentorMultiplier,
-            dnaTypes: academyDnaTypes,
-            mentorBonus: p.mentorId && mentorMultiplier > 1 ? 0.01 : 0
-        }), { facilityQuality });
-    });
-    [...nextClub.squad, ...nextClub.academy].forEach(p => {
-        const before = beforeSkills.get(p.id);
-        if (before !== undefined && p.skill > before) report.development.push(`${p.name} improved to ${p.skill} OVR`);
-    });
+        nextAcademy[i] = evolved;
+        if (evolved.skill > beforeSkill) report.development.push(`${evolved.name} improved to ${evolved.skill} OVR`);
+    }
+    nextClub.academy = nextAcademy;
 
     // 3. Youth fixtures and youth cups.
-    const youthRound = playYouthRound(nextClub.academy, nextWorld.youth as YouthSeasonState, week, nextClub.name, nextClub.youthTactics, config.aiStrength);
+    const youthRound = playYouthRound(nextClub.academy, nextWorld.youth as YouthSeasonState, week, nextClub.name, nextClub.youthTactics, config.aiStrength, inPlace);
     nextClub.academy = youthRound.academy;
     nextWorld.youth = (youthRound.youth || {}) as Record<string, unknown>;
     report.youth.push(...youthRound.reports.map(r => r.text));
@@ -502,14 +579,14 @@ export function processWeeklyTick({ club, world, week, season, playerIdCounter }
     if (youthCupsResult.prestigeGain) nextClub.prestige = clamp((nextClub.prestige || 0) + youthCupsResult.prestigeGain, 0, 100);
 
     // 3b. Homegrown attachment drifts on its own, then promises keep/break.
-    nextClub.academy = accrueHomegrownAttachment(nextClub.academy);
+    nextClub.academy = accrueHomegrownAttachment(nextClub.academy, inPlace);
     const promiseTick = resolvePromises({ club: nextClub, season, week });
     nextClub = promiseTick.club;
     promiseTick.inbox.forEach(item => inbox.push(item));
     promiseTick.alerts.forEach(text => report.alerts.push(text));
 
     // 4. Rival poaching pressure on the academy.
-    const poaching = processPoachingThreats(nextClub.academy, nextClub, { poachingMultiplier: difficultyPoachingMultiplier(config) });
+    const poaching = processPoachingThreats(nextClub.academy, nextClub, { poachingMultiplier: difficultyPoachingMultiplier(config) }, inPlace);
     nextClub.academy = poaching.academy;
     extraIncome += poaching.compensationIncome;
     if (poaching.raids?.length) {
@@ -676,7 +753,7 @@ export function processWeeklyTick({ club, world, week, season, playerIdCounter }
     }
 
     // 11. Rest of the pyramid plays its round.
-    nextWorld = simulateOtherTiers(nextWorld, week);
+    nextWorld = simulateOtherTiers(nextWorld, week, inPlace);
 
     // 12. Construction projects.
     if (nextWorld.academyUpgrade) {
@@ -797,7 +874,7 @@ export function processSeasonEnd({ club, world, season, schedule, playerIdCounte
     nextClub.balance += prize;
     summary.position = outcome.playerPosition;
     summary.tier = nextWorld.playerTier;
-    summary.events.push(`Finished ${ordinal(outcome.playerPosition)} in the ${LEAGUE_TIERS[nextWorld.playerTier - 1].name} (+$${prize.toLocaleString()} prize money).`);
+    summary.events.push(`Finished ${ordinal(outcome.playerPosition)} in the ${getLeagueTier(nextWorld.playerTier).name} (+$${prize.toLocaleString()} prize money).`);
 
     // Sell-on clauses: a buying club may resell a player we sold, paying our cut.
     const sellOn = processSellOnClauses(nextWorld.sellOnClauses, season);
@@ -810,7 +887,7 @@ export function processSeasonEnd({ club, world, season, schedule, playerIdCounte
 
     const trophiesWon: string[] = [];
     if (outcome.playerPosition === 1) {
-        const leagueName = LEAGUE_TIERS[nextWorld.playerTier - 1].name;
+        const leagueName = getLeagueTier(nextWorld.playerTier).name;
         trophiesWon.push(leagueName);
         const legacy = nextWorld.legacy as LegacyState;
         nextWorld.legacy = { ...legacy, trophies: [...(legacy.trophies || []), { name: leagueName, season }] };

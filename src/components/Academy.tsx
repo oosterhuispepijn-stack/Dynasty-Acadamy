@@ -2,6 +2,7 @@ import React from 'react';
 import { splitAcademyByAgeGroup, promotionCheck } from '../logic/youth';
 import { toGrade } from '../logic/constants';
 import { visibilityForAge } from '../logic/player';
+import { canShowEliteBadge } from '../logic/playerVisibility';
 import Face from './Face';
 import Icon from './Icon';
 import { activateProps } from './a11y';
@@ -64,6 +65,11 @@ export interface AcademyProps {
 
 const Academy = ({ academy, week, onPlayerClick, onPromote, onDecideYouth, compareIds, onToggleCompare }: AcademyProps) => {
     const groups = splitAcademyByAgeGroup(academy);
+    const schoolAge = academy.filter(p => p.age <= 16);
+    const avgAcademics = schoolAge.length
+        ? Math.round(schoolAge.reduce((sum, p) => sum + (p.academics ?? 60), 0) / schoolAge.length)
+        : 0;
+    const atRiskStudents = schoolAge.filter(p => (p.academics ?? 60) < 55);
 
     return (
         <div>
@@ -74,6 +80,35 @@ const Academy = ({ academy, week, onPlayerClick, onPromote, onDecideYouth, compa
 
             <div style={{ display: 'grid', gap: '24px', marginBottom: '28px' }}>
                 <AcademyPipeline academy={academy} onSelectPlayer={onPlayerClick} width={1000} />
+                {schoolAge.length > 0 && (
+                    <div className="card">
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: atRiskStudents.length > 0 ? '12px' : 0 }}>
+                            <div>
+                                <h3 style={{ margin: 0 }}>Academic Welfare</h3>
+                                <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                                    {schoolAge.length} school-age prospect{schoolAge.length === 1 ? '' : 's'} (U13–U16) · Avg standing: <strong>{avgAcademics}/100</strong>
+                                </p>
+                            </div>
+                            <span className={`status-pill ${atRiskStudents.length > 0 ? 'status-warn' : 'status-up'}`}>
+                                {atRiskStudents.length > 0 ? `${atRiskStudents.length} at risk (<55)` : 'All on track'}
+                            </span>
+                        </div>
+                        {atRiskStudents.length > 0 && (
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                                {atRiskStudents.map(p => (
+                                    <button
+                                        key={p.id}
+                                        type="button"
+                                        className="table-action"
+                                        onClick={() => onPlayerClick(p)}
+                                    >
+                                        {p.name} ({p.age}y · {p.academics ?? 60})
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                )}
                 <RetainReleasePanel academy={academy} week={week || 1} onDecideYouth={onDecideYouth} />
             </div>
 
@@ -102,6 +137,7 @@ const Academy = ({ academy, week, onPlayerClick, onPromote, onDecideYouth, compa
                                         <td onClick={e => e.stopPropagation()}>
                                             <input
                                                 type="checkbox"
+                                                aria-label={`Compare ${p.name}`}
                                                 title="Add to comparison"
                                                 checked={compareIds?.includes(p.id) ?? false}
                                                 onChange={() => onToggleCompare(p.id)}
@@ -116,7 +152,7 @@ const Academy = ({ academy, week, onPlayerClick, onPromote, onDecideYouth, compa
                                                         {p.loanedTo && <span className="stat-badge" style={{ marginLeft: '8px', fontSize: '0.6rem' }}>ON LOAN</span>}
                                                         {p.injury && p.injury.weeksOut > 0 && <Icon name="injury" size={14} title="Injured" style={{ marginLeft: '8px', color: 'var(--down)', verticalAlign: 'middle' }} />}
                                                         {p.protection?.wonderkidStatus && <Icon name="shield" size={14} title="Wonderkid Protection" style={{ marginLeft: '6px', color: 'var(--up)', verticalAlign: 'middle' }} />}
-                                                        {p.potential >= 88 && <Icon name="star" size={14} title="Elite potential" style={{ marginLeft: '6px', color: 'var(--tier-good)', verticalAlign: 'middle' }} />}
+                                                        {canShowEliteBadge(p) && p.potential >= 88 && <Icon name="star" size={14} title="Elite potential" style={{ marginLeft: '6px', color: 'var(--tier-good)', verticalAlign: 'middle' }} />}
                                                     </div>
                                                     <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
                                                         {p.contract?.type === 'professional' ? 'Pro contract' : 'Scholarship'}

@@ -85,7 +85,7 @@ const Finances = ({ club, world, finances, week, season, onAcceptSponsor, onExpa
                 <CashComposition income={income} expenses={expenses} />
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '24px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(340px, 100%), 1fr))', gap: '24px' }}>
                 <div className="card">
                     <h3 style={{ marginBottom: '20px' }}>Weekly Income</h3>
                     {income ? (

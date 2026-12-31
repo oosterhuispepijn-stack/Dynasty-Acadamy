@@ -5,6 +5,8 @@ import type {
     GameModeId,
     GameSettings,
     MatchPrep,
+    MatchPrepContinental,
+    MatchPrepSuccess,
     Player,
     SaveData,
     ScheduleMatch,
@@ -250,6 +252,7 @@ export function fixtureMatch(f: CalendarFixture, club: Club): Record<string, unk
         opponent: f.opponent,
         home: home ? club.name : f.opponent,
         away: home ? f.opponent : club.name,
+        isHome: home,
         ...(home ? { homeClubId: club.id } : { awayClubId: club.id }),
         played: Boolean(f.played),
         homeGoals: f.homeGoals ?? null,
@@ -271,6 +274,8 @@ export class Session {
     scoutReports: Player[];
     transferTargets: Player[];
 
+    private _fastMutable = false;
+
     constructor(init: {
         week: number;
         season: number;
@@ -282,6 +287,7 @@ export class Session {
         settings: GameSettings;
         scoutReports?: Player[];
         transferTargets?: Player[];
+        fastMutable?: boolean;
     }) {
         this.week = init.week;
         this.season = init.season;
@@ -293,9 +299,10 @@ export class Session {
         this.settings = init.settings;
         this.scoutReports = init.scoutReports ?? [];
         this.transferTargets = init.transferTargets ?? [];
+        this._fastMutable = Boolean(init.fastMutable);
     }
 
-    static createNew(form: NewSaveForm = {}): Session {
+    static createNew(form: NewSaveForm & { fastMutable?: boolean } = {}): Session {
         const defaults = defaultNewSaveForm();
         const seed = Number.isFinite(form.seed) && form.seed !== 0 ? Number(form.seed) : 1;
         setSeed(seed);
@@ -406,7 +413,8 @@ export class Session {
             schedule: [],
             settings: defaultSettings(gameMode),
             scoutReports: [],
-            transferTargets: []
+            transferTargets: [],
+            fastMutable: form.fastMutable
         });
         session.syncRegistration();
         session.generateSchedule(1);
@@ -532,19 +540,87 @@ export class Session {
         return squadWages + staffWages;
     }
 
+    private _lastSyncClubId: string | undefined = undefined;
+    private _lastSyncClubName: string | undefined = undefined;
+    private _lastSyncLeagueName: string | undefined = undefined;
+    private _lastSyncCups: World['cups'] | undefined = undefined;
+    private _lastSyncCupDays: World['cupDays'] | undefined = undefined;
+    private _lastSyncContinental: World['continental'] | undefined = undefined;
+    private _lastSyncSchedule: ScheduleWeek[] | null = null;
+
     syncCalendar(): void {
-        const synced = syncCalendarState(this.club, this.world, this.schedule);
+        const club = this.club;
+        const world = this.world;
+        const schedule = this.schedule;
+        if (
+            this._lastSyncSchedule === schedule &&
+            this._lastSyncClubId === club.id &&
+            this._lastSyncClubName === club.name &&
+            this._lastSyncLeagueName === club.leagueName &&
+            this._lastSyncCups === world.cups &&
+            this._lastSyncCupDays === world.cupDays &&
+            this._lastSyncContinental === world.continental
+        ) {
+            return;
+        }
+        const synced = syncCalendarState(club, world, schedule);
         this.world = synced.world;
         this.schedule = synced.schedule;
+        this._lastSyncClubId = this.club.id;
+        this._lastSyncClubName = this.club.name;
+        this._lastSyncLeagueName = this.club.leagueName;
+        this._lastSyncCups = this.world.cups;
+        this._lastSyncCupDays = this.world.cupDays;
+        this._lastSyncContinental = this.world.continental;
+        this._lastSyncSchedule = this.schedule;
     }
 
+    private _fixturesCacheClubId: string | undefined = undefined;
+    private _fixturesCacheClubName: string | undefined = undefined;
+    private _fixturesCacheLeagueName: string | undefined = undefined;
+    private _fixturesCacheCups: World['cups'] | undefined = undefined;
+    private _fixturesCacheCupDays: World['cupDays'] | undefined = undefined;
+    private _fixturesCacheContinental: World['continental'] | undefined = undefined;
+    private _fixturesCacheSchedule: ScheduleWeek[] | null = null;
+    private _fixturesCacheValue: CalendarFixture[] | null = null;
+
     playerFixtures(): CalendarFixture[] {
-        return getPlayerFixtures(this.club, this.world, this.schedule);
+        const club = this.club;
+        const world = this.world;
+        const schedule = this.schedule;
+        if (
+            this._fixturesCacheValue &&
+            this._fixturesCacheSchedule === schedule &&
+            this._fixturesCacheClubId === club.id &&
+            this._fixturesCacheClubName === club.name &&
+            this._fixturesCacheLeagueName === club.leagueName &&
+            this._fixturesCacheCups === world.cups &&
+            this._fixturesCacheCupDays === world.cupDays &&
+            this._fixturesCacheContinental === world.continental
+        ) {
+            return this._fixturesCacheValue;
+        }
+        const value = getPlayerFixtures(club, world, schedule);
+        this._fixturesCacheClubId = club.id;
+        this._fixturesCacheClubName = club.name;
+        this._fixturesCacheLeagueName = club.leagueName;
+        this._fixturesCacheCups = world.cups;
+        this._fixturesCacheCupDays = world.cupDays;
+        this._fixturesCacheContinental = world.continental;
+        this._fixturesCacheSchedule = schedule;
+        this._fixturesCacheValue = value;
+        return value;
     }
 
     dueFixture(): CalendarFixture | null {
         const now = absDay(this.week, this.day);
-        return this.playerFixtures().find(f => !f.played && absDay(f.week, f.day) <= now) || null;
+        const list = this.playerFixtures();
+        for (let i = 0; i < list.length; i++) {
+            const f = list[i];
+            if ((f.week - 1) * 7 + (f.day - 1) > now) break;
+            if (!f.played) return f;
+        }
+        return null;
     }
 
     nextFixture(): CalendarFixture | null {
@@ -564,7 +640,7 @@ export class Session {
     }
 
     dailyRecovery(): void {
-        this.club = recoverClubDaily(this.club);
+        this.club = recoverClubDaily(this.club, this._fastMutable);
     }
 
     pendingYouthDecisions(): Player[] {
@@ -754,7 +830,8 @@ export class Session {
             week,
             season,
             playerIdCounter: this.playerIdCounter,
-            settings: this.settings
+            settings: this.settings,
+            inPlace: this._fastMutable
         }) as { club: Club; world: World; playerIdCounter: number; scoutMissionReports?: Player[] };
 
         this.club = tick.club;
@@ -1001,12 +1078,13 @@ export class Session {
     }
 
     static bestPlayer(squad: Player[], ratings: Record<string, number> | undefined): { name: string; rating: number } | null {
-        if (!ratings) return null;
+        if (!ratings || !squad) return null;
         let best: { name: string; rating: number } | null = null;
-        for (const [id, rawRating] of Object.entries(ratings)) {
-            const player = (squad || []).find(p => String(p.id) === id);
-            if (!player) continue;
-            const rating = Number(rawRating);
+        for (let i = 0; i < squad.length; i++) {
+            const player = squad[i];
+            const raw = ratings[player.id as unknown as string];
+            if (raw === undefined) continue;
+            const rating = Number(raw);
             if (!Number.isFinite(rating)) continue;
             if (!best || rating > best.rating) {
                 best = { name: player.name, rating };
@@ -1016,25 +1094,43 @@ export class Session {
     }
 
     private serveSuspensions(result: Record<string, unknown>): void {
+        const squad = this.club.squad || [];
+        let hasSuspended = false;
+        for (let i = 0; i < squad.length; i++) {
+            if ((squad[i].suspension ?? 0) > 0) { hasSuspended = true; break; }
+        }
+        if (!hasSuspended) return;
         const played = new Set(((result.playedPlayers as Array<number | string>) || []).map(String));
-        this.club = {
-            ...this.club,
-            squad: (this.club.squad || []).map(p => {
+        if (this._fastMutable) {
+            for (let i = 0; i < squad.length; i++) {
+                const p = squad[i];
                 const ban = p.suspension ?? 0;
-                if (ban > 0 && !played.has(String(p.id))) {
-                    return { ...p, suspension: ban - 1 };
-                }
-                return p;
-            })
-        };
+                if (ban > 0 && !played.has(String(p.id))) p.suspension = ban - 1;
+            }
+            return;
+        }
+        let nextSquad: Player[] | null = null;
+        for (let i = 0; i < squad.length; i++) {
+            const p = squad[i];
+            const ban = p.suspension ?? 0;
+            if (ban > 0 && !played.has(String(p.id))) {
+                if (!nextSquad) nextSquad = squad.slice();
+                nextSquad[i] = { ...p, suspension: ban - 1 };
+            }
+        }
+        if (nextSquad) this.club = { ...this.club, squad: nextSquad };
     }
 
-    completeContinental(result: Record<string, unknown>, prep: MatchPrep): { ok: boolean; message?: string; report?: Record<string, unknown> } {
-        const fixture = prep.fixture!;
+    completeContinental(result: Record<string, unknown>, prep: MatchPrepContinental): { ok: boolean; message?: string; report?: Record<string, unknown> } {
+        const fixture = prep.fixture;
         const index = fixture.index ?? 0;
-        const home = Boolean(prep.isPlayerHome);
-        const squadUpdate = applyResultToSquad(this.club.squad, result as unknown as MatchResult, home) as Player[];
-        this.club = { ...this.club, squad: squadUpdate };
+        const home = prep.isPlayerHome;
+        const squadUpdate = applyResultToSquad(this.club.squad, result as unknown as MatchResult, home, this._fastMutable) as Player[];
+        if (this._fastMutable) {
+            this.club.squad = squadUpdate;
+        } else {
+            this.club = { ...this.club, squad: squadUpdate };
+        }
 
         const hg = Number(result.homeGoals ?? 0);
         const ag = Number(result.awayGoals ?? 0);
@@ -1131,6 +1227,7 @@ export class Session {
             ...this.world,
             inbox: [...newInbox, ...(this.world.inbox || [])].slice(0, 120)
         };
+        this._fixturesCacheValue = null;
         this.syncCalendar();
 
         const left = home ? this.club.name : fixture.opponent;
@@ -1152,7 +1249,7 @@ export class Session {
         };
     }
 
-    completeMatch(result: Record<string, unknown>, prep: MatchPrep): { ok: boolean; message?: string; report?: Record<string, unknown> } {
+    completeMatch(result: Record<string, unknown>, prep: MatchPrepSuccess): { ok: boolean; message?: string; report?: Record<string, unknown> } {
         let applied: { ok: boolean; message?: string; report?: Record<string, unknown> };
 
         if (prep.type === 'continental') {
@@ -1164,7 +1261,8 @@ export class Session {
                 week: this.week,
                 season: this.season,
                 result: result as unknown as MatchResult,
-                prep
+                prep,
+                inPlace: this._fastMutable
             }) as {
                 ok: boolean;
                 message?: string;
@@ -1208,7 +1306,8 @@ export class Session {
                 schedule: this.schedule,
                 week: matchWeek,
                 result: result as unknown as MatchResult,
-                prep
+                prep,
+                inPlace: this._fastMutable
             }) as { club: Club; world: World; schedule: ScheduleWeek[]; playerMatch: ScheduleMatch };
             this.club = res.club;
             this.world = res.world;
@@ -1233,6 +1332,7 @@ export class Session {
         if (applied.ok) {
             this.serveSuspensions(result);
         }
+        this._fixturesCacheValue = null;
         this.syncCalendar();
         return applied;
     }
@@ -1304,6 +1404,9 @@ export class Session {
         if (accept) {
             const player = (this.club.squad || []).find(p => p.id === offer.playerId);
             if (!player) return '';
+            if (!offer.releaseClause && (this.club.squad || []).length <= 11) {
+                return 'You cannot sell below a minimum squad of 11 players.';
+            }
             this.club = {
                 ...this.club,
                 balance: this.club.balance + offer.amount,
@@ -1343,11 +1446,7 @@ export class Session {
         if ((this.club.squad || []).length <= 11) {
             return 'You cannot sell below a minimum squad of 11 players.';
         }
-        const valuation = (computeSaleValuation as unknown as (
-            player: Player,
-            sellOnPct: number,
-            world: World
-        ) => { fee: number; sellOnPct: number; buyer: string })(player, sellOnPct, this.world);
+        const valuation = computeSaleValuation(player, sellOnPct, this.world);
         this.club = {
             ...this.club,
             balance: this.club.balance + valuation.fee,
@@ -1405,11 +1504,18 @@ export class Session {
     bidOnTarget(id: number | string, amount: number): { signed: boolean; message: string } {
         const target = this.transferTargets.find(p => p.id === id);
         if (!target) return { signed: false, message: '' };
-        const comp = signingCompensation(target);
-        if (this.club.balance < amount + comp) return { signed: false, message: '' };
         if (!isTransferWindowOpen(this.week)) return { signed: false, message: 'The transfer window is closed.' };
         const block = this.spendingBlock('transfer', amount);
         if (block) return { signed: false, message: block };
+        const comp = signingCompensation(target);
+        if (this.club.balance < amount + comp) {
+            return {
+                signed: false,
+                message: comp > 0
+                    ? `Not enough funds (need ${money(amount + comp)} including ${money(comp)} training compensation).`
+                    : 'Not enough funds for this bid.'
+            };
+        }
 
         const verdict = evaluateBid(target, amount) as { verdict: string; counter: number };
         if (verdict.verdict === 'reject' || verdict.verdict === 'counter') {
@@ -1456,11 +1562,10 @@ export class Session {
         const offer = this.world.agentOffer as { askingPrice: number; player: Player } | null;
         if (!offer) return '';
         if (accept) {
+            if (!isTransferWindowOpen(this.week)) return 'The transfer window is closed.';
             const block = this.spendingBlock('transfer', offer.askingPrice);
             if (block) return block;
-        }
-        let message = '';
-        if (accept && this.club.balance >= offer.askingPrice && isTransferWindowOpen(this.week)) {
+            if (this.club.balance < offer.askingPrice) return 'Not enough funds to sign this player.';
             const morale = settlingInMorale(offer.player);
             const years = offer.player.contract?.years ?? 3;
             this.club = {
@@ -1471,10 +1576,11 @@ export class Session {
             this.recordTransferFee(offer.player.id, offer.askingPrice, years);
             this.syncRegistration();
             this.registerIfFree(offer.player.id);
-            message = `${offer.player.name} signed via his agent for ${money(offer.askingPrice)}.`;
+            this.world = { ...this.world, agentOffer: null };
+            return `${offer.player.name} signed via his agent for ${money(offer.askingPrice)}.`;
         }
         this.world = { ...this.world, agentOffer: null };
-        return message;
+        return `Declined agent offer for ${offer.player.name}.`;
     }
 
     offerContract(

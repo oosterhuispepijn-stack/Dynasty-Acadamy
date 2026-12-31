@@ -1,45 +1,48 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useCallback, useRef } from 'react';
 import Sidebar from './components/Sidebar';
 import Icon from './components/Icon';
 import Dashboard from './components/Dashboard';
-import Squad from './components/Squad';
-import Academy from './components/Academy';
-import League from './components/League';
-import PlayerModal from './components/PlayerModal';
-import PlayerCompareModal from './components/PlayerCompareModal';
-import Scouting from './components/Scouting';
-import Shortlist from './components/Shortlist';
-import Tactics from './components/Tactics';
-import Matchday from './components/Matchday';
-import LiveMatch from './components/LiveMatch';
-import Transfers from './components/Transfers';
-import Analytics from './components/Analytics';
-import Facilities from './components/Facilities';
-import Settings from './components/Settings';
-import Finances from './components/Finances';
-import Inbox from './components/Inbox';
-import Training from './components/Training';
-import Contracts from './components/Contracts';
-import StaffScreen from './components/StaffScreen';
-import CoachingScreen from './components/CoachingScreen';
-import Recruitment from './components/Recruitment';
-import YouthCompetitions from './components/YouthCompetitions';
-import Competitions from './components/Competitions';
-import Legacy from './components/Legacy';
-import Registration from './components/Registration';
-import CalendarModal from './components/CalendarModal';
-import NewSaveWizard from './components/NewSaveWizard';
 import Crest from './components/Crest';
 import { defaultSetupForm, normalizeManager } from './logic/clubCreation';
 import { COACHING_STYLES, LICENCES, nextLicence } from './logic/manager';
-import ManagerScreen from './components/ManagerScreen';
-import MapScreen from './components/MapScreen';
 import { originLabel } from './logic/geography';
 import { applyClubTheme } from './logic/clubTheme';
 import { MatchEngine } from './logic/match';
 import { applyInboxAction, difficultyConfig } from './logic/engine';
 import { Session, fixtureMatch } from './logic/session';
-import { LEAGUE_TIERS, ACADEMY_LEVELS, DIFFICULTIES, DNA_TYPES, DEFAULT_TACTICS, defaultYouthTactics, money } from './logic/constants';
+import { LEAGUE_TIERS, ACADEMY_LEVELS, DEFAULT_TACTICS, defaultYouthTactics, getLeagueTier, ownLookup, money } from './logic/constants';
+
+const Squad = lazy(() => import('./components/Squad'));
+const Academy = lazy(() => import('./components/Academy'));
+const League = lazy(() => import('./components/League'));
+const PlayerModal = lazy(() => import('./components/PlayerModal'));
+const PlayerCompareModal = lazy(() => import('./components/PlayerCompareModal'));
+const Scouting = lazy(() => import('./components/Scouting'));
+const Shortlist = lazy(() => import('./components/Shortlist'));
+const Tactics = lazy(() => import('./components/Tactics'));
+const Matchday = lazy(() => import('./components/Matchday'));
+const LiveMatch = lazy(() => import('./components/LiveMatch'));
+const Transfers = lazy(() => import('./components/Transfers'));
+const Analytics = lazy(() => import('./components/Analytics'));
+const Facilities = lazy(() => import('./components/Facilities'));
+const Settings = lazy(() => import('./components/Settings'));
+const Finances = lazy(() => import('./components/Finances'));
+const Inbox = lazy(() => import('./components/Inbox'));
+const Training = lazy(() => import('./components/Training'));
+const Contracts = lazy(() => import('./components/Contracts'));
+const StaffScreen = lazy(() => import('./components/StaffScreen'));
+const CoachingScreen = lazy(() => import('./components/CoachingScreen'));
+const Recruitment = lazy(() => import('./components/Recruitment'));
+const YouthCompetitions = lazy(() => import('./components/YouthCompetitions'));
+const Competitions = lazy(() => import('./components/Competitions'));
+const Legacy = lazy(() => import('./components/Legacy'));
+const Registration = lazy(() => import('./components/Registration'));
+const CalendarModal = lazy(() => import('./components/CalendarModal'));
+const QuickSearchModal = lazy(() => import('./components/QuickSearchModal'));
+const ModeGuideModal = lazy(() => import('./components/ModeGuideModal'));
+const NewSaveWizard = lazy(() => import('./components/NewSaveWizard'));
+const ManagerScreen = lazy(() => import('./components/ManagerScreen'));
+const MapScreen = lazy(() => import('./components/MapScreen'));
 import { canLoanOut, LOAN_ROLES } from './logic/transfers';
 import { createRecruitmentTarget, applyRecruitAction, applyProtectionAction, canRecruitExternally, wonderkidSlots, wonderkidCount } from './logic/recruitment';
 import { computeWeeklyFinances, stadiumExpansionCost, stadiumExpansionSeats } from './logic/economy';
@@ -47,6 +50,7 @@ import { scoutRevealLevel, hasStaff } from './logic/staff';
 import { createScoutMission, scoutCountryName, MIN_SCOUT_BUDGET } from './logic/scoutingMissions';
 import { lineupSize, remapLineupForFormation } from './logic/lineup';
 import { previewYouthFixture, splitAcademyByAgeGroup } from './logic/youth';
+import { sortTable, tableFromSchedule, teamsForTier } from './logic/league';
 import {
   SAVE_SCHEMA_VERSION, PLAYER_CLUB_ID, migrateSaveData, validateImportedSave,
   renamePlayerClub, isPlayerFixtureTeam, comparablePlayers,
@@ -61,7 +65,7 @@ import {
   facilityUpgradeWeeks, mentorActionMultiplier, opponentStrengthEstimate
 } from './logic/clubSystems';
 import type {
-  Club, GameModeId, GameSettings, MatchPrep, Player, SaveData, SaveRecord, ScheduleWeek, World
+  Club, GameModeId, GameSettings, MatchPrepSuccess, Player, SaveData, SaveRecord, ScheduleWeek, World
 } from './types/game';
 import './App.css';
 
@@ -79,7 +83,7 @@ type Snapshot = {
 
 interface LiveMatchSession {
   engineState: ReturnType<typeof MatchEngine.createLive>;
-  prep: MatchPrep;
+  prep: MatchPrepSuccess;
 }
 
 const LEGACY_SAVE_KEY = 'dynasty-academy-save';
@@ -266,6 +270,8 @@ function App() {
   const [showCompareModal, setShowCompareModal] = useState(false);
   const [playerIdCounter, setPlayerIdCounter] = useState(initialSession.playerIdCounter);
   const [showCalendarModal, setShowCalendarModal] = useState(false);
+  const [showQuickSearch, setShowQuickSearch] = useState(false);
+  const [showModeGuide, setShowModeGuide] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [scoutReports, setScoutReports] = useState<Player[]>(initialSession.scoutReports);
   const [transferTargets, setTransferTargets] = useState<Player[]>(initialSession.transferTargets);
@@ -277,6 +283,7 @@ function App() {
   const [contractMessage, setContractMessage] = useState('');
   const [recruitMessage, setRecruitMessage] = useState('');
   const [scoutMissionMessage, setScoutMissionMessage] = useState('');
+  const [inboxMessage, setInboxMessage] = useState('');
   const [settings, setSettings] = useState<GameSettings>(() => ({ ...initialSession.settings }));
   const [world, setWorld] = useState<World>(() => initialSession.world);
   const [club, setClub] = useState<Club>(() => initialSession.club);
@@ -290,6 +297,18 @@ function App() {
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
   }, []);
+
+  useEffect(() => {
+    if (!gameStarted || world.gameOver) return undefined;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setShowQuickSearch(prev => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [gameStarted, world.gameOver]);
 
   // A live match belongs to the save that started it; leaving that save must
   // drop it, or its result would later be applied to a different club.
@@ -390,6 +409,7 @@ function App() {
     setContractMessage('');
     setRecruitMessage('');
     setScoutMissionMessage('');
+    setInboxMessage('');
     setCompletedTaskIds(initialCompletedTaskIds(1, gameMode, 'dashboard'));
     commitSession(session, { resetSnapshot: true });
     setGameStarted(true);
@@ -424,16 +444,29 @@ function App() {
       managerName: club.managerName || 'Academy Director',
       savedAt: new Date().toISOString(),
       // Denormalized so the load screen can show it without parsing the full save.
-      summary: {
-        season,
-        week,
-        day,
-        mode: club.gameMode,
-        difficulty: world.difficulty,
-        tier: world.playerTier,
-        balance: club.balance,
-        academyLevel: club.academyLevel
-      },
+      summary: (() => {
+        let leaguePosition: number | undefined;
+        try {
+          const teams = teamsForTier(world.aiClubs || [], world.playerTier, club.name, world.playerTier);
+          const sorted = sortTable(tableFromSchedule(schedule || [], teams));
+          const posIdx = sorted.findIndex(row => row.name === club.name);
+          if (posIdx >= 0) leaguePosition = posIdx + 1;
+        } catch {
+          leaguePosition = undefined;
+        }
+        return {
+          season,
+          week,
+          day,
+          mode: club.gameMode,
+          difficulty: world.difficulty,
+          tier: world.playerTier,
+          balance: club.balance,
+          academyLevel: club.academyLevel,
+          ...(leaguePosition !== undefined ? { leaguePosition } : {}),
+          managerRep: world.managerRep ?? 40
+        };
+      })(),
       data: saveData
     };
 
@@ -503,6 +536,7 @@ function App() {
       setShowCalendarModal(false);
       setLastMatchReport(null);
       setCompletedTaskIds(new Set(migrated.completedTaskIds));
+      setInboxMessage('');
       commitSession(session);
       setGameStarted(true);
       setActiveSaveId(saveRecord.id);
@@ -604,6 +638,8 @@ function App() {
         // Accept a full exported record, or a bare save-data object, but only
         // persist it after structural validation and migration succeed.
         const data = validateImportedSave(parsed);
+        // Ensure the imported save can be instantiated by the live session loader.
+        Session.fromSave(data as unknown as Record<string, unknown>);
         // Record metadata comes from the file too, so it is normalized to plain
         // strings/numbers before it can reach the load screen.
         const record = normalizeSaveRecord({
@@ -704,6 +740,12 @@ function App() {
         savedSnapshotRef.current = null;
       }
       setCompletedTaskIds(initialCompletedTaskIds(session.day, session.club.gameMode, view));
+    } else {
+      setCompletedTaskIds(prev => {
+        const next = new Set(prev);
+        next.add('play-match');
+        return next;
+      });
     }
     commitSession(session);
     return outcome;
@@ -759,6 +801,7 @@ function App() {
     setTransferMessage('');
     setContractMessage('');
     setRecruitMessage('');
+    setInboxMessage('');
   };
 
   const returnHome = () => {
@@ -770,6 +813,7 @@ function App() {
     setGameStarted(false);
     setHomeMode('menu');
     setSaveMessage('');
+    setInboxMessage('');
   };
 
   const navigateToView = (targetView: string) => {
@@ -906,7 +950,7 @@ function App() {
         ? { ...p, loanedTo: offer.club, loanRole: offer.role, loanBoost: offer.boost, loanWageShare: offer.wageShare, hasBeenLoaned: true }
         : p)
     }));
-    const role = (LOAN_ROLES as Record<string, { label: string }>)[offer.role]?.label.toLowerCase() || 'squad player';
+    const role = ownLookup(LOAN_ROLES as Record<string, { label: string }>, offer.role)?.label.toLowerCase() || 'squad player';
     setTransferMessage(`${player.name} joins ${offer.club} on loan until the end of the season as a ${role}. They pay ${offer.wageShare}% of his wage.`);
   };
 
@@ -1016,6 +1060,7 @@ function App() {
     const outcome = applyInboxAction(club, world, item as unknown as Parameters<typeof applyInboxAction>[2], actionId);
     setClub(outcome.club);
     setWorld(outcome.world);
+    setInboxMessage(outcome.message || '');
   };
 
   // ---------- Finances / facilities ----------
@@ -1184,8 +1229,11 @@ function App() {
   // The Matchday "play-match" task is only truly complete once the due fixture
   // has actually been played, not merely by opening the screen.
   const matchdayBlocked = todaysTasks.some(t => t.id === 'play-match') && !!dueUnplayedFixture;
-  const allTodaysTasksComplete = todaysTasksVisited && !matchdayBlocked;
-  const unreadInbox = (world.inbox || []).filter(i => !i.read).length;
+  const allTodaysTasksComplete = (Boolean(settings.advisoryTasks) || todaysTasksVisited) && !matchdayBlocked;
+  const effectiveCompletedTaskIds = matchdayBlocked && completedTaskIds.has('play-match')
+    ? new Set([...completedTaskIds].filter(id => id !== 'play-match'))
+    : completedTaskIds;
+  const unreadInbox = (world.inbox || []).filter(i => !i.read || (Array.isArray(i.actions) && i.actions.length > 0 && !i.resolved)).length;
   const financesPreview = computeWeeklyFinances(club, world, { incomeMultiplier: difficultyIncomeMultiplier(difficultyConfig(world)) });
 
   const allComparablePlayers = comparablePlayers({ club, scoutReports, transferTargets, world });
@@ -1284,28 +1332,23 @@ function App() {
                 <p style={{ color: 'var(--text-secondary)', padding: '12px' }}>No saves yet. Start a new save or import one.</p>
               )}
               {savedGames.map(save => {
-                const summary = save.summary || {
-                  season: save.data?.season ?? 1,
-                  week: save.data?.week ?? 1,
-                  mode: save.data?.club?.gameMode,
-                  tier: save.data?.world?.playerTier,
-                  balance: save.data?.club?.balance,
-                  academyLevel: save.data?.club?.academyLevel
-                };
-                const leagueName = summary.tier ? LEAGUE_TIERS[summary.tier - 1]?.name : null;
+                const summary = save.summary || {};
+                const leagueName = typeof summary.tier === 'number' ? LEAGUE_TIERS[summary.tier - 1]?.name : null;
                 return (
                   <div key={save.id} className="save-slot">
                     <button className="save-slot-load" onClick={() => loadSavedGame(save.id)}>
                       <strong>{save.slotName}</strong>
                       <span>
-                        {save.clubName || save.data?.club?.name || 'Unknown Club'}
+                        {save.clubName || 'Unknown Club'}
                         {summary.mode ? ` • ${getModeLabel(summary.mode)}` : ''}
                       </span>
                       <small>
-                        Season {summary.season}, Week {summary.week}
+                        Season {summary.season ?? 1}, Week {summary.week ?? 1}
                         {leagueName ? ` • ${leagueName}` : ''}
+                        {typeof summary.leaguePosition === 'number' ? ` • Pos #${summary.leaguePosition}` : ''}
+                        {typeof summary.managerRep === 'number' ? ` • Rep ${summary.managerRep}` : ''}
                         {typeof summary.balance === 'number' ? ` • $${summary.balance.toLocaleString()}` : ''}
-                        {summary.academyLevel ? ` • Academy Lv ${summary.academyLevel}` : ''}
+                        {typeof summary.academyLevel === 'number' ? ` • Academy Lv ${summary.academyLevel}` : ''}
                       </small>
                       <small>{new Date(save.savedAt).toLocaleString()}</small>
                     </button>
@@ -1323,12 +1366,14 @@ function App() {
         )}
 
         {homeMode === 'new' && (
-          <NewSaveWizard
-            form={newSaveForm}
-            onChange={setNewSaveForm}
-            onCreate={startNewSave}
-            onBack={() => setHomeMode('menu')}
-          />
+          <Suspense fallback={<div className="home-panel" role="status" style={{ color: 'var(--text-secondary)' }}>Loading…</div>}>
+            <NewSaveWizard
+              form={newSaveForm}
+              onChange={setNewSaveForm}
+              onCreate={startNewSave}
+              onBack={() => setHomeMode('menu')}
+            />
+          </Suspense>
         )}
       </div>
     );
@@ -1358,6 +1403,8 @@ function App() {
         unreadCount={unreadInbox}
         onNavigate={navigateToView}
         onOpenCalendar={() => setShowCalendarModal(true)}
+        onOpenSearch={() => setShowQuickSearch(true)}
+        onOpenGuide={() => setShowModeGuide(true)}
         onReturnHome={returnHome}
         onSaveGame={() => saveGame()}
         mobileOpen={mobileSidebarOpen}
@@ -1384,26 +1431,39 @@ function App() {
           <div className="topbar-left">
             <div className="manager-profile">
                 <p style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '4px' }}>
-                  {getModeLabel(club.gameMode)} • {LEAGUE_TIERS[world.playerTier - 1].name} • Rep {world.managerRep ?? 40}
+                  {getModeLabel(club.gameMode)} • {getLeagueTier(world.playerTier).name} • Rep {world.managerRep ?? 40}
                 </p>
                 <p style={{ fontWeight: 800, fontSize: '1.25rem' }}>{club.managerName || 'Academy Director'}</p>
                 {club.manager && (
                   <p className="manager-meta">
-                    {COACHING_STYLES[club.manager.coachingStyle]?.name || 'Manager'} • {LICENCES[club.manager.licence]?.name || 'No licence'} • {club.manager.nationality} • Age {club.manager.age}
+                    {ownLookup(COACHING_STYLES, club.manager.coachingStyle)?.name || 'Manager'} • {ownLookup(LICENCES, club.manager.licence)?.name || 'No licence'} • {club.manager.nationality} • Age {club.manager.age}
                   </p>
                 )}
             </div>
           </div>
             <div className="topbar-actions">
                 {saveMessage && <p className="save-message">{saveMessage}</p>}
-                <button
-                  className="topbar-button accent"
-                  onClick={handleAdvanceDay}
-                  disabled={!allTodaysTasksComplete}
-                  title={allTodaysTasksComplete ? undefined : (matchdayBlocked ? `Play your fixture vs ${dueUnplayedFixture?.opponent} first` : `Complete today's tasks first (${todaysTasks.filter(t => !completedTaskIds.has(t.id)).length} remaining)`)}
-                >
-                  Advance Day
-                </button>
+                <div className="budget-badge date-badge">
+                  <span>Season {season}</span>
+                  <strong>W{week} • {currentDayPlan.name.slice(0, 3)}</strong>
+                </div>
+                <div className="topbar-advance-wrap">
+                  <button
+                    className="topbar-button accent"
+                    onClick={handleAdvanceDay}
+                    disabled={!allTodaysTasksComplete}
+                    title={allTodaysTasksComplete ? undefined : (matchdayBlocked ? `Play your fixture vs ${dueUnplayedFixture?.opponent} first` : `Complete today's tasks first (${todaysTasks.filter(t => !effectiveCompletedTaskIds.has(t.id)).length} remaining)`)}
+                  >
+                    Advance Day
+                  </button>
+                  {!allTodaysTasksComplete && (
+                    <span className="topbar-advance-hint">
+                      {matchdayBlocked
+                        ? `Play vs ${dueUnplayedFixture?.opponent} first`
+                        : `${todaysTasks.filter(t => !effectiveCompletedTaskIds.has(t.id)).length} task(s) left`}
+                    </span>
+                  )}
+                </div>
                 <div className="budget-badge">
                   <span>Budget</span>
                   <strong>${club.balance.toLocaleString()}</strong>
@@ -1411,8 +1471,9 @@ function App() {
             </div>
         </header>
 
-        {view === 'dashboard' && <Dashboard club={club} world={world} schedule={schedule} playerSchedule={playerSchedule as unknown as Parameters<typeof Dashboard>[0]['playerSchedule']} season={season} nextMatch={currentWeekMatch as unknown as Parameters<typeof Dashboard>[0]['nextMatch']} week={week} day={day} dayPlan={currentDayPlan} tasks={todaysTasks} completedTaskIds={completedTaskIds} recentForm={recentForm} scoutReportsCount={scoutReports.length} onNavigate={navigateToView} onPlayerClick={setSelectedPlayer} />}
-        {view === 'inbox' && <Inbox inbox={world.inbox as unknown as Parameters<typeof Inbox>[0]['inbox']} onAction={handleInboxAction} />}
+        <Suspense fallback={<div className="card" role="status" style={{ color: 'var(--text-secondary)' }}>Loading…</div>}>
+        {view === 'dashboard' && <Dashboard club={club} world={world} schedule={schedule} playerSchedule={playerSchedule as unknown as Parameters<typeof Dashboard>[0]['playerSchedule']} season={season} nextMatch={currentWeekMatch as unknown as Parameters<typeof Dashboard>[0]['nextMatch']} week={week} day={day} dayPlan={currentDayPlan} tasks={todaysTasks} completedTaskIds={effectiveCompletedTaskIds} advisoryTasks={Boolean(settings.advisoryTasks)} recentForm={recentForm} scoutReportsCount={scoutReports.length} onNavigate={navigateToView} onPlayerClick={setSelectedPlayer} />}
+        {view === 'inbox' && <Inbox inbox={world.inbox as unknown as Parameters<typeof Inbox>[0]['inbox']} onAction={handleInboxAction} message={inboxMessage} />}
         {view === 'squad' && <Squad squad={club.squad} onPlayerClick={setSelectedPlayer} compareIds={compareIds} onToggleCompare={toggleCompareSelection} />}
         {view === 'registration' && (
           <Registration
@@ -1451,7 +1512,7 @@ function App() {
             message={recruitMessage}
           />
         )}
-        {view === 'league' && <League schedule={schedule} clubName={club.name} currentWeek={week} leagueName={LEAGUE_TIERS[world.playerTier - 1].name} world={world} season={season} />}
+        {view === 'league' && <League schedule={schedule} clubName={club.name} currentWeek={week} leagueName={getLeagueTier(world.playerTier).name} world={world} season={season} />}
         {view === 'competitions' && <Competitions world={world} clubName={club.name} />}
         {view === 'scouting' && <Scouting reports={scoutReports as unknown as Parameters<typeof Scouting>[0]['reports']} onGenerateReports={generateScoutReports} onShortlist={addScoutTarget} onDismiss={dismissScoutedPlayer} transferTargets={transferTargets} recruitmentTargets={(world.recruitmentTargets || []) as unknown as Parameters<typeof Scouting>[0]['recruitmentTargets']} staffRevealLevel={scoutRevealLevel(club)} onPlayerClick={setSelectedPlayer} missions={(world.scoutMissions || []) as unknown as Parameters<typeof Scouting>[0]['missions']} onStartMission={startScoutMission} missionMessage={scoutMissionMessage} balance={club.balance} />}
         {view === 'shortlist' && <Shortlist targets={transferTargets as unknown as Parameters<typeof Shortlist>[0]['targets']} balance={club.balance} week={week} onBid={bidOnTarget} onDismiss={dismissScoutedPlayer} staffRevealLevel={scoutRevealLevel(club)} onPlayerClick={setSelectedPlayer} />}
@@ -1469,7 +1530,7 @@ function App() {
           liveMatchActive && liveMatchRef.current ? (
             <LiveMatch live={liveMatchRef.current as unknown as Parameters<typeof LiveMatch>[0]['live']} onFinish={finishLiveMatch} />
           ) : (
-            <Matchday club={club} nextMatch={currentWeekMatch as unknown as Parameters<typeof Matchday>[0]['nextMatch']} week={week} day={day} schedule={playerSchedule as unknown as Parameters<typeof Matchday>[0]['schedule']} onPlayMatch={startMatchday} autoAdvance={settings.autoAdvanceAfterMatch} lastReport={lastMatchReport as unknown as Parameters<typeof Matchday>[0]['lastReport']} />
+            <Matchday club={club} nextMatch={currentWeekMatch as unknown as Parameters<typeof Matchday>[0]['nextMatch']} week={week} day={day} season={season} schedule={playerSchedule as unknown as Parameters<typeof Matchday>[0]['schedule']} onPlayMatch={startMatchday} autoAdvance={settings.autoAdvanceAfterMatch} lastReport={lastMatchReport as unknown as Parameters<typeof Matchday>[0]['lastReport']} />
           )
         )}
         {view === 'transfers' && (
@@ -1513,10 +1574,11 @@ function App() {
             facilityUpgrade={world.facilityUpgrade}
           />
         )}
-        {view === 'legacy' && <Legacy world={world} club={club} />}
+        {view === 'legacy' && <Legacy world={world} club={club} onPlayerClick={setSelectedPlayer} />}
         {view === 'map' && <MapScreen club={club} world={world as unknown as Parameters<typeof MapScreen>[0]['world']} scoutReports={scoutReports} onNavigate={navigateToView} onPlayerClick={(p) => setSelectedPlayer(p as Player)} />}
         {view === 'manager' && <ManagerScreen club={club} season={season} managerRep={world.managerRep ?? 40} onEnrol={enrolLicenceCourse} message={managerMessage} />}
         {view === 'settings' && <Settings clubName={club.name} gameMode={club.gameMode} difficulty={world.difficulty} settings={settings} onClubNameChange={updateClubName} onSettingsChange={setSettings} />}
+        </Suspense>
       </main>
 
       {compareIds.length > 0 && !showCompareModal && (
@@ -1538,30 +1600,66 @@ function App() {
         </div>
       )}
 
-      <PlayerModal
-        player={selectedPlayer}
-        origin={gameStarted ? originLabel(selectedPlayer, club, world) : null}
-        onClose={() => setSelectedPlayer(null)}
-        isInCompare={selectedPlayer ? compareIds.includes(selectedPlayer.id) : false}
-        onToggleCompare={toggleCompareSelection}
-      />
-      {showCompareModal && (
-        <PlayerCompareModal
-          players={comparePlayers}
-          onClose={() => setShowCompareModal(false)}
-          onRemove={removeFromCompare}
-        />
-      )}
-      <CalendarModal
-        show={showCalendarModal}
-        onClose={() => setShowCalendarModal(false)}
-        schedule={schedule}
-        fixtures={allPlayerFixtures}
-        clubName={club.name}
-        clubId={club.id}
-        currentWeek={week}
-        currentDay={day}
-      />
+      <Suspense fallback={null}>
+        {selectedPlayer && (
+          <PlayerModal
+            player={selectedPlayer}
+            origin={gameStarted ? originLabel(selectedPlayer, club, world) : null}
+            onClose={() => setSelectedPlayer(null)}
+            isInCompare={compareIds.includes(selectedPlayer.id)}
+            onToggleCompare={toggleCompareSelection}
+          />
+        )}
+        {showCompareModal && (
+          <PlayerCompareModal
+            players={comparePlayers}
+            onClose={() => setShowCompareModal(false)}
+            onRemove={removeFromCompare}
+          />
+        )}
+        {showCalendarModal && (
+          <CalendarModal
+            show={showCalendarModal}
+            onClose={() => setShowCalendarModal(false)}
+            schedule={schedule}
+            fixtures={allPlayerFixtures}
+            deadlines={[
+              ...(world.academyUpgrade ? [{ week: week + world.academyUpgrade.weeksLeft, day: 7, label: `Academy Lv ${world.academyUpgrade.targetLevel}`, kind: 'upgrade' as const }] : []),
+              ...(world.facilityUpgrade ? [{ week: week + world.facilityUpgrade.weeksLeft, day: 7, label: `Facility upgrade done`, kind: 'upgrade' as const }] : []),
+              ...(world.stadiumUpgrade ? [{ week: week + world.stadiumUpgrade.weeksLeft, day: 7, label: `Stadium +${world.stadiumUpgrade.seats}`, kind: 'upgrade' as const }] : []),
+              ...((world.scoutMissions || []) as Array<{ country?: string; weeksRemaining?: number }>).map(m => ({
+                week: week + (m.weeksRemaining ?? 1),
+                day: 7,
+                label: `Scout report: ${m.country ? scoutCountryName(m.country) : 'Abroad'}`,
+                kind: 'scouting' as const
+              }))
+            ]}
+            clubName={club.name}
+            clubId={club.id}
+            currentWeek={week}
+            currentDay={day}
+            season={season}
+          />
+        )}
+        {showQuickSearch && (
+          <QuickSearchModal
+            club={club}
+            availableViews={getAvailableViews(club.gameMode)}
+            scoutReports={scoutReports}
+            transferTargets={transferTargets}
+            staffRevealLevel={scoutRevealLevel(club)}
+            onNavigate={navigateToView}
+            onSelectPlayer={setSelectedPlayer}
+            onClose={() => setShowQuickSearch(false)}
+          />
+        )}
+        {showModeGuide && (
+          <ModeGuideModal
+            gameMode={club.gameMode}
+            onClose={() => setShowModeGuide(false)}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

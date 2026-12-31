@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { displayPositionForAge, positions as ALL_POSITIONS } from '../logic/player';
 import { scoutAccuracy, accuracyTier, scoutedEstimate, recruitmentEstimate } from '../logic/scouting';
+import { maskScoutedTarget } from '../logic/playerVisibility';
 import { SCOUT_COUNTRIES, scoutMissionQuote, scoutCountryName, MISSION_DURATION_WEEKS, MIN_SCOUT_BUDGET } from '../logic/scoutingMissions';
 import { money } from '../logic/constants';
 import Face from './Face';
@@ -209,7 +210,7 @@ const Scouting = ({
                             const grade = scoutedEstimate(player.scoutGrade ?? player.skill, accuracy);
                             const potential = scoutedEstimate(player.potential, accuracy);
                             return (
-                                <tr key={player.id} {...activateProps(() => onPlayerClick?.(player))} style={{ cursor: 'pointer' }}>
+                                <tr key={player.id} {...activateProps(() => onPlayerClick?.(maskScoutedTarget(player, staffRevealLevel)))} style={{ cursor: 'pointer' }}>
                                     <td><div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}><Face seed={`${player.id}-${player.name}`} age={player.age} size={28} title={player.name} /><strong>{player.name}</strong></div></td>
                                     <td><span className="stat-badge">{displayPositionForAge(player.position, player.age)}</span></td>
                                     <td>{player.age}</td>
