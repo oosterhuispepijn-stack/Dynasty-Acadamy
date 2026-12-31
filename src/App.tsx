@@ -39,6 +39,7 @@ const Legacy = lazy(() => import('./components/Legacy'));
 const Registration = lazy(() => import('./components/Registration'));
 const CalendarModal = lazy(() => import('./components/CalendarModal'));
 const QuickSearchModal = lazy(() => import('./components/QuickSearchModal'));
+const ModeGuideModal = lazy(() => import('./components/ModeGuideModal'));
 const NewSaveWizard = lazy(() => import('./components/NewSaveWizard'));
 const ManagerScreen = lazy(() => import('./components/ManagerScreen'));
 const MapScreen = lazy(() => import('./components/MapScreen'));
@@ -270,6 +271,7 @@ function App() {
   const [playerIdCounter, setPlayerIdCounter] = useState(initialSession.playerIdCounter);
   const [showCalendarModal, setShowCalendarModal] = useState(false);
   const [showQuickSearch, setShowQuickSearch] = useState(false);
+  const [showModeGuide, setShowModeGuide] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [scoutReports, setScoutReports] = useState<Player[]>(initialSession.scoutReports);
   const [transferTargets, setTransferTargets] = useState<Player[]>(initialSession.transferTargets);
@@ -1402,6 +1404,7 @@ function App() {
         onNavigate={navigateToView}
         onOpenCalendar={() => setShowCalendarModal(true)}
         onOpenSearch={() => setShowQuickSearch(true)}
+        onOpenGuide={() => setShowModeGuide(true)}
         onReturnHome={returnHome}
         onSaveGame={() => saveGame()}
         mobileOpen={mobileSidebarOpen}
@@ -1571,7 +1574,7 @@ function App() {
             facilityUpgrade={world.facilityUpgrade}
           />
         )}
-        {view === 'legacy' && <Legacy world={world} club={club} />}
+        {view === 'legacy' && <Legacy world={world} club={club} onPlayerClick={setSelectedPlayer} />}
         {view === 'map' && <MapScreen club={club} world={world as unknown as Parameters<typeof MapScreen>[0]['world']} scoutReports={scoutReports} onNavigate={navigateToView} onPlayerClick={(p) => setSelectedPlayer(p as Player)} />}
         {view === 'manager' && <ManagerScreen club={club} season={season} managerRep={world.managerRep ?? 40} onEnrol={enrolLicenceCourse} message={managerMessage} />}
         {view === 'settings' && <Settings clubName={club.name} gameMode={club.gameMode} difficulty={world.difficulty} settings={settings} onClubNameChange={updateClubName} onSettingsChange={setSettings} />}
@@ -1648,6 +1651,12 @@ function App() {
             onNavigate={navigateToView}
             onSelectPlayer={setSelectedPlayer}
             onClose={() => setShowQuickSearch(false)}
+          />
+        )}
+        {showModeGuide && (
+          <ModeGuideModal
+            gameMode={club.gameMode}
+            onClose={() => setShowModeGuide(false)}
           />
         )}
       </Suspense>

@@ -6,7 +6,7 @@ Full audit of every doc in `docs/` against the current `src/` implementation. Ev
 
 ## Core Gameplay
 
-- **Mode-specific tutorials** — no onboarding/tutorial flow for any of the four game modes; "Tutorial-friendly" is only a description string on Youth Coach difficulty.
+- **Mode-specific tutorials** — **now implemented** (interactive mode-specific Guide modal in `src/components/ModeGuideModal.tsx`, accessible anytime from the sidebar `Guide` button, covering mode objective, weekly cadence, fog-of-war, and keyboard shortcuts).
 - **Development Ceiling hidden attribute** — GDD lists it alongside Work Rate/Big Match Mentality/Injury Susceptibility/Team Chemistry; only those four exist. No dedicated hard-cap stat, only implicit capping via `dynamicPotential`.
 - **Custom formation editor** — `Tactics.jsx` only renders a text string ("Custom formations unlock at Manager Level 5+"); there is no actual editor (no placing players, no shape validation, no saving named formations).
 - **Player role assignments** — no advanced-forward/poacher/false-nine/etc. roles, only raw `position`.
@@ -36,8 +36,8 @@ Full audit of every doc in `docs/` against the current `src/` implementation. Ev
 
 ## Legacy & Endgame
 
-- **Club Museum** — no interactive archive of milestone matches, transfers, or events.
-- **Manager Legacies section** — no dedicated view of manager-reputation history or personal trophy records (Legacy screen only shows prestige milestones and trophy history).
+- **Club Museum** — **now implemented** (`Club Museum` tab in `src/components/Legacy.tsx`: Prestige Milestones, active Academy DNA identity, clickable Milestone Watch, and tracked sell-on departures).
+- **Manager Legacies section** — **now implemented** (`Manager Career` tab in `src/components/Legacy.tsx` with `LegacyTimeline` reputation SVG chart, titles, promotions, peak reputation, and manager profile).
 - **Career milestone memories** — no recording of first debut/goal/cap/100th appearance anywhere.
 
 ## Loans & Squad Depth
@@ -52,7 +52,7 @@ Full audit of every doc in `docs/` against the current `src/` implementation. Ev
 
 - Player friendship/rivalry/mentor-bond network.
 - Family relationship model (only a generic `familySupport` flag and one family-dispute event exist).
-- School performance dashboard (an `academics` field and event exist, but no dedicated screen surfacing at-risk players).
+- School performance dashboard — **now implemented** (`Academic Welfare` monitor card in `src/components/Academy.tsx` highlighting U13–U16 average standing and clickable at-risk students `<55`).
 - Agent relationship history (agents have per-player aggression/fee, but no persistent cross-client relationship score).
 - Negotiation tension meter.
 - Recruitment map/visual reach view.

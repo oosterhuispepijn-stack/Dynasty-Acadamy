@@ -312,4 +312,41 @@ test.describe('hardening regressions', () => {
         await expect(calendar.getByText('Summer closes')).toBeVisible();
         await expect(calendar.getByText(/Windows & Club Deadlines/)).toBeVisible();
     });
+
+    test('legacy screen shows Club Museum and Manager Career tabs', async ({ page }) => {
+        await freshStart(page);
+        await startNewSave(page);
+
+        await page.locator('#sidebar').getByRole('button', { name: 'Legacy & History', exact: true }).click();
+        await expect(page.getByRole('heading', { name: 'Legacy & History' })).toBeVisible();
+
+        await page.getByRole('tab', { name: 'Club Museum' }).click();
+        await expect(page.getByRole('heading', { name: 'Prestige Milestones' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Academy DNA Identity' })).toBeVisible();
+
+        await page.getByRole('tab', { name: 'Manager Career' }).click();
+        await expect(page.getByRole('heading', { name: 'Seasons Completed' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Reputation timeline' })).toBeVisible();
+    });
+
+    test('mode guide modal opens from sidebar and closes on Escape', async ({ page }) => {
+        await freshStart(page);
+        await startNewSave(page);
+
+        await page.locator('#sidebar').getByRole('button', { name: 'Guide', exact: true }).click();
+        const guide = page.getByRole('dialog', { name: "Manager's Guide" });
+        await expect(guide).toBeVisible();
+        await expect(guide.getByText(/Ctrl\+K/)).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(guide).toHaveCount(0);
+    });
+
+    test('academy view renders Academic Welfare monitor', async ({ page }) => {
+        await freshStart(page);
+        await startNewSave(page);
+
+        await page.locator('#sidebar').getByRole('button', { name: 'Academy', exact: true }).click();
+        await expect(page.getByRole('heading', { name: 'Youth Academy' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Academic Welfare' })).toBeVisible();
+    });
 });

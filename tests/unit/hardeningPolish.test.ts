@@ -18,6 +18,7 @@ import {
     maskScoutedTarget,
     scoutLevelFromAccuracy
 } from '../../src/logic/playerVisibility';
+import { createLegacy, legacyScore, updateRecords } from '../../src/logic/legacy';
 import type { Player, World } from '../../src/types/game';
 
 function newSave(seed: number): Session {
@@ -321,5 +322,24 @@ describe('player visibility and fog-of-war helper', () => {
         expect(formatPlayerPotential(u17).numeric).toBe(90);
         expect(canShowEliteBadge(u17)).toBe(true);
         expect(canShowWorkRate(u17)).toBe(true);
+    });
+});
+
+describe('legacy museum and record helpers', () => {
+    it('computes consistent legacyScore and updates all-time records cleanly', () => {
+        const s = newSave(70);
+        const fresh = createLegacy();
+        expect(legacyScore(fresh, { prestige: 20 })).toBe(100);
+
+        const star: Player = {
+            ...s.club.squad[0],
+            name: 'Legend Striker',
+            careerStats: { appearances: 120, goals: 55, assists: 22, cleanSheets: 0 }
+        };
+        const updated = updateRecords(fresh, [star]);
+        expect(updated.records.topScorer).toEqual({ name: 'Legend Striker', value: 55 });
+        expect(updated.records.mostAppearances).toEqual({ name: 'Legend Striker', value: 120 });
+        expect(updated.records.mostAssists).toEqual({ name: 'Legend Striker', value: 22 });
+        expect(updated.records.mostCleanSheets).toBeNull();
     });
 });
