@@ -170,7 +170,7 @@ const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare, origin }: 
                 onClick={e => e.stopPropagation()}
             >
                 {/* Header: badge, name/tags, headline ratings, and the compare/close actions */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '20px', marginBottom: '14px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '20px', marginBottom: '10px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '16px', minWidth: 0 }}>
                         <Face seed={`${player.id}-${player.name}`} age={player.age} size={56} title={player.name} />
                         <div style={{ minWidth: 0 }}>
@@ -218,7 +218,7 @@ const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare, origin }: 
                 </div>
 
                 {/* Key facts strip */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '8px', marginBottom: '16px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '8px', marginBottom: '12px' }}>
                     <KeyFact label="Value" value={externalMasked ? 'Unknown' : money(marketValue(player))} accent />
                     <KeyFact label={player.contract?.type === 'youth-scholarship' ? 'Scholarship' : 'Wage/wk'} value={player.contract?.type === 'youth-scholarship' ? '—' : money(player.contract?.wage || 0)} />
                     <KeyFact label="Contract" value={`${player.contract?.years ?? 0}y`} />
@@ -229,7 +229,7 @@ const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare, origin }: 
                 </div>
 
                 {/* Attributes: dense FM-style columns */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr) 1.1fr 1fr', gap: '16px', marginBottom: '16px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr) 1.1fr 1fr', gap: '16px', marginBottom: '12px' }}>
                     {columnGroups.map(([group, attrNames]) => (
                         <div key={group}>
                             <SectionLabel>{GROUP_LABELS[group]}</SectionLabel>
@@ -304,7 +304,7 @@ const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare, origin }: 
                         ))}
                     </div>
 
-                    <div style={{ padding: '12px 16px', background: 'rgba(255,255,255,0.02)', borderRadius: '16px', border: '1px solid rgba(255,255,255,0.05)' }}>
+                    <div style={{ padding: '10px 14px', background: 'rgba(255,255,255,0.02)', borderRadius: '16px', border: '1px solid rgba(255,255,255,0.05)' }}>
                         <SectionLabel>Pros &amp; Cons</SectionLabel>
                         {prosConsNote ? (
                             <p style={{ margin: 0, fontSize: '0.74rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>{prosConsNote}</p>
@@ -323,7 +323,7 @@ const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare, origin }: 
                         )}
                     </div>
 
-                    <div style={{ padding: '12px 16px', background: 'rgba(255,255,255,0.02)', borderRadius: '16px', border: '1px solid rgba(255,255,255,0.05)' }}>
+                    <div style={{ padding: '10px 14px', background: 'rgba(255,255,255,0.02)', borderRadius: '16px', border: '1px solid rgba(255,255,255,0.05)' }}>
                         <SectionLabel>Personal Story</SectionLabel>
                         <p style={{ margin: 0, fontStyle: 'italic', lineHeight: 1.35, fontSize: '0.72rem' }}>"{player.story}"</p>
                         {(player.storyLog || []).slice(-2).map((entry, i) => (

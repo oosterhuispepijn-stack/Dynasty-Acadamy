@@ -89,6 +89,7 @@ test.describe('hardening regressions', () => {
         // Advance until the week's fixture can be kicked off.
         for (let i = 0; i < 8; i++) {
             await matchdayNav.click();
+            await expect(page.getByRole('heading', { name: 'Matchday' })).toBeVisible();
             if ((await matchButton.innerText()) === 'Play Match') break;
             await dashboardNav.click();
             const openTask = page.locator('.task-item button:not(:has-text("Done"))').first();
@@ -104,6 +105,7 @@ test.describe('hardening regressions', () => {
         await page.getByRole('button', { name: 'Home', exact: true }).click();
         await startNewSave(page);
         await matchdayNav.click();
+        await expect(page.getByRole('heading', { name: 'Matchday' })).toBeVisible();
         await expect(page.getByRole('button', { name: /Instant Result/ })).toHaveCount(0);
     });
 
