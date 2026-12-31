@@ -606,7 +606,8 @@ export interface GameSettings {
     youthFocus: boolean;
     compactTables: boolean;
     hardcoreRules: boolean;
-    [key: string]: boolean;
+    advisoryTasks?: boolean;
+    [key: string]: boolean | undefined;
 }
 
 export interface SaveData {
@@ -632,6 +633,8 @@ export interface SaveSummary {
     tier?: number;
     balance?: number;
     academyLevel?: number;
+    leaguePosition?: number;
+    managerRep?: number;
     mode?: string;
     difficulty?: string;
 }
@@ -647,16 +650,43 @@ export interface SaveRecord {
     data: SaveData;
 }
 
-export interface MatchPrep {
-    ok: boolean;
-    message?: string;
-    type?: 'league' | 'cup' | 'continental';
-    fixture?: CalendarFixture;
-    playerMatch?: ScheduleMatch;
-    currentWeekSchedule?: ScheduleWeek;
-    cupMatch?: Record<string, unknown>;
-    isPlayerHome?: boolean;
-    homeTeam?: Record<string, unknown>;
-    awayTeam?: Record<string, unknown>;
-    options?: Record<string, unknown>;
+export interface MatchPrepFailure {
+    ok: false;
+    message: string;
 }
+
+export interface MatchPrepLeague {
+    ok: true;
+    type: 'league';
+    fixture: CalendarFixture;
+    playerMatch: ScheduleMatch;
+    currentWeekSchedule: ScheduleWeek;
+    isPlayerHome: boolean;
+    homeTeam: Record<string, unknown>;
+    awayTeam: Record<string, unknown>;
+    options: Record<string, unknown>;
+}
+
+export interface MatchPrepCup {
+    ok: true;
+    type: 'cup';
+    fixture: CalendarFixture;
+    cupMatch: Record<string, unknown>;
+    isPlayerHome: boolean;
+    homeTeam: Record<string, unknown>;
+    awayTeam: Record<string, unknown>;
+    options: Record<string, unknown>;
+}
+
+export interface MatchPrepContinental {
+    ok: true;
+    type: 'continental';
+    fixture: CalendarFixture;
+    isPlayerHome: boolean;
+    homeTeam: Record<string, unknown>;
+    awayTeam: Record<string, unknown>;
+    options: Record<string, unknown>;
+}
+
+export type MatchPrepSuccess = MatchPrepLeague | MatchPrepCup | MatchPrepContinental;
+export type MatchPrep = MatchPrepSuccess | MatchPrepFailure;

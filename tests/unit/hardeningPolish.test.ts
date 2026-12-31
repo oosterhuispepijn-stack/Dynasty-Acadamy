@@ -212,3 +212,56 @@ describe('multi-season calendar dates', () => {
         expect([7, 8]).toContain(s3.getMonth());
     });
 });
+
+describe('wave 2 summary, MatchPrep union, and advisory checklist regressions', () => {
+    it('sanitizes leaguePosition and managerRep in SaveSummary', () => {
+        const clean = normalizeSaveRecord({
+            id: 'sum-ok',
+            summary: { season: 2, week: 10, tier: 1, leaguePosition: 3, managerRep: 64 },
+            data: { club: { name: 'Top FC' } }
+        });
+        expect(clean!.summary).toEqual({
+            season: 2, week: 10, tier: 1, leaguePosition: 3, managerRep: 64
+        });
+
+        const hostile = normalizeSaveRecord({
+            id: 'sum-bad',
+            summary: { season: 2, leaguePosition: -1, managerRep: 250 },
+            data: { club: { name: 'Bad FC' } }
+        });
+        expect(hostile!.summary).toEqual({ season: 2 });
+
+        const fallback = normalizeSaveRecord({
+            id: 'sum-fallback',
+            data: { club: { name: 'Legacy FC' }, world: { managerRep: 55, playerTier: 2 } }
+        });
+        expect(fallback!.summary).toEqual({ tier: 2, managerRep: 55 });
+    });
+
+    it('MatchPrep discriminated union narrows cleanly on ok and type', () => {
+        const s = newSave(61);
+        const earlyPrep = s.prepareMatch();
+        expect(earlyPrep.ok).toBe(false);
+        if (!earlyPrep.ok) {
+            expect(earlyPrep.message.length).toBeGreaterThan(0);
+        }
+
+        s.day = 6;
+        const duePrep = s.prepareMatch();
+        expect(duePrep.ok).toBe(true);
+        if (duePrep.ok) {
+            expect(['league', 'cup', 'continental']).toContain(duePrep.type);
+            if (duePrep.type === 'league') {
+                expect(duePrep.playerMatch).toBeDefined();
+                expect(duePrep.currentWeekSchedule).toBeDefined();
+            }
+        }
+    });
+
+    it('preserves advisoryTasks setting across save/load round-trip', () => {
+        const s = newSave(62);
+        s.settings = { ...s.settings, advisoryTasks: true };
+        const roundTripped = Session.fromSave(JSON.parse(JSON.stringify(s.toSave())) as Record<string, unknown>);
+        expect(roundTripped.settings.advisoryTasks).toBe(true);
+    });
+});

@@ -37,6 +37,11 @@ function sanitizeSaveSummary(summary: unknown, rawData?: Record<string, unknown>
         tier: boundedIntOrUndefined(s.tier, 1, LEAGUE_TIERS.length) ?? (!hasSummaryObj ? boundedIntOrUndefined(dWorld?.playerTier, 1, LEAGUE_TIERS.length) : undefined),
         balance: finiteOrUndefined(s.balance) ?? (!hasSummaryObj ? finiteOrUndefined(dClub?.balance) : undefined),
         academyLevel: positiveIntOrUndefined(s.academyLevel) ?? (!hasSummaryObj ? positiveIntOrUndefined(dClub?.academyLevel) : undefined),
+        leaguePosition: positiveIntOrUndefined(s.leaguePosition),
+        managerRep: (() => {
+            const rawRep = finiteOrUndefined(s.managerRep) ?? (!hasSummaryObj ? finiteOrUndefined(dWorld?.managerRep) : undefined);
+            return rawRep !== undefined && rawRep >= 0 && rawRep <= 100 ? Math.round(rawRep) : undefined;
+        })(),
         mode: typeof s.mode === 'string' ? s.mode : (!hasSummaryObj && typeof dClub?.gameMode === 'string' ? dClub.gameMode : undefined),
         difficulty: typeof s.difficulty === 'string' ? s.difficulty : (!hasSummaryObj && typeof dWorld?.difficulty === 'string' ? dWorld.difficulty : undefined)
     };

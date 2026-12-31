@@ -137,7 +137,7 @@ const Tactics = ({ club, dna, squad, tactics, opponent, onChange, onDnaChange, a
                 )}
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(260px, 380px) 1fr', gap: '24px', marginBottom: '24px', alignItems: 'start' }}>
+            <div className="tactics-split">
                 <div className="card" style={{ padding: '16px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '12px' }}>
                         <h3 style={{ margin: 0 }}>{tactics.formation} on the Pitch</h3>
@@ -197,7 +197,7 @@ const Tactics = ({ club, dna, squad, tactics, opponent, onChange, onDnaChange, a
                 </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '24px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(340px, 100%), 1fr))', gap: '24px' }}>
                 <div className="card">
                     <h3 style={{ marginBottom: '20px' }}>Tactical Instructions</h3>
                     {SLIDERS.map(slider => (

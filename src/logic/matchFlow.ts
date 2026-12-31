@@ -8,7 +8,7 @@ import { boardConfidenceDelta } from './economy';
 import { applyTableDeduction, matchConfidenceDelta } from './board';
 import { makeInboxItem } from './events';
 import { isPlayerFixtureTeam } from './saveCompatibility';
-import type { Club, MatchPrep, Player, ScheduleMatch, ScheduleWeek, World } from '../types/game';
+import type { Club, MatchPrepCup, MatchPrepLeague, Player, ScheduleMatch, ScheduleWeek, World } from '../types/game';
 
 const clamp = (value: number, min: number, max: number): number => Math.max(min, Math.min(max, value));
 
@@ -164,7 +164,7 @@ export function applyLeagueResult({ club, world, schedule, week, result, prep, i
     schedule: ScheduleWeek[];
     week: number;
     result: MatchResult;
-    prep: MatchPrep;
+    prep: { ok: true } & Pick<MatchPrepLeague, 'playerMatch' | 'currentWeekSchedule' | 'isPlayerHome'> & Partial<Pick<MatchPrepLeague, 'homeTeam' | 'awayTeam'>>;
     inPlace?: boolean;
 }): {
     ok: true;
@@ -175,9 +175,9 @@ export function applyLeagueResult({ club, world, schedule, week, result, prep, i
     isPlayerHome: boolean;
     position: number;
 } {
-    const playerMatch = prep.playerMatch!;
-    const currentWeekSchedule = prep.currentWeekSchedule!;
-    const isPlayerHome = Boolean(prep.isPlayerHome);
+    const playerMatch = prep.playerMatch;
+    const currentWeekSchedule = prep.currentWeekSchedule;
+    const isPlayerHome = prep.isPlayerHome;
 
     const strengthMap = new Map<string, number>();
     const aiClubs = world.aiClubs;
@@ -239,7 +239,7 @@ export function applyCupResult({ club, world, week, season, result, prep, inPlac
     week: number;
     season: number;
     result: MatchResult;
-    prep: MatchPrep;
+    prep: { ok: true } & Pick<MatchPrepCup, 'cupMatch' | 'isPlayerHome'>;
     inPlace?: boolean;
 }): {
     ok: false;

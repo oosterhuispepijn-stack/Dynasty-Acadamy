@@ -81,7 +81,7 @@ const Analytics = ({ club, schedule, weeklyWageBill, report, onPlayerClick }: An
             {report ? (
                 <>
                     <h3 style={{ marginBottom: '16px' }}>Weekly Report — Season {report.season}, Week {report.week}</h3>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px', marginBottom: '32px' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))', gap: '20px', marginBottom: '32px' }}>
                         <ReportList title="Development" items={report.development} empty="No attribute gains this week." />
                         <ReportList title="Youth Matches" items={report.youth} empty="No youth fixtures this week." />
                         <ReportList title="Transfer Activity" items={report.transfers} empty="No transfer movement." />
@@ -106,7 +106,7 @@ const Analytics = ({ club, schedule, weeklyWageBill, report, onPlayerClick }: An
                 </div>
             )}
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+            <div className="two-col-grid">
                 <div className="card">
                     <h3>Top Potential Prospects</h3>
                     {[...club.academy].sort((a, b) => (b.dynamicPotential || b.potential) - (a.dynamicPotential || a.potential)).slice(0, 5).map(player => (

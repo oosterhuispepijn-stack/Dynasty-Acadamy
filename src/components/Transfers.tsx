@@ -243,6 +243,7 @@ const Transfers = ({
     const sellOns = sellOnClauses || [];
     const otherClauses = (world?.transferClauses || []).length + (world?.disciplinary || []).length;
     const [sellOnPct, setSellOnPct] = useState(0);
+    const [confirmSellId, setConfirmSellId] = useState<number | string | null>(null);
     const canSell = club.squad.length > 11;
     const findById = (id: number | string) => club.squad.find(p => p.id === id) || club.academy.find(p => p.id === id);
     const loanRolesMap = LOAN_ROLES as Record<string, { label: string; note: string }>;
@@ -435,15 +436,35 @@ const Transfers = ({
                                             </button>
                                         </td>
                                         <td className="cell-action">
-                                            <button
-                                                type="button"
-                                                className="table-action ghost"
-                                                disabled={!win.open || !canSell}
-                                                title={!win.open ? 'Transfer window closed' : !canSell ? 'You must keep at least 11 players' : `Sell to ${valuation.buyer}`}
-                                                onClick={() => onSellPlayer?.(p.id, sellOnPct)}
-                                            >
-                                                Sell for {money(valuation.fee)}
-                                            </button>
+                                            {confirmSellId === p.id ? (
+                                                <span className="inline-confirm-group">
+                                                    <button
+                                                        type="button"
+                                                        className="table-action primary"
+                                                        disabled={!win.open || !canSell}
+                                                        onClick={() => { onSellPlayer?.(p.id, sellOnPct); setConfirmSellId(null); }}
+                                                    >
+                                                        Confirm sale
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className="table-action ghost"
+                                                        onClick={() => setConfirmSellId(null)}
+                                                    >
+                                                        Cancel
+                                                    </button>
+                                                </span>
+                                            ) : (
+                                                <button
+                                                    type="button"
+                                                    className="table-action ghost"
+                                                    disabled={!win.open || !canSell}
+                                                    title={!win.open ? 'Transfer window closed' : !canSell ? 'You must keep at least 11 players' : `Sell to ${valuation.buyer}`}
+                                                    onClick={() => setConfirmSellId(p.id)}
+                                                >
+                                                    Sell for {money(valuation.fee)}
+                                                </button>
+                                            )}
                                         </td>
                                     </tr>
                                 );

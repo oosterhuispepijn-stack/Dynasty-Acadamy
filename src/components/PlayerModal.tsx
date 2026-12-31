@@ -218,7 +218,7 @@ const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare, origin }: 
                 </div>
 
                 {/* Key facts strip */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '8px', marginBottom: '12px' }}>
+                <div className="player-facts-grid">
                     <KeyFact label="Value" value={externalMasked ? 'Unknown' : money(marketValue(player))} accent />
                     <KeyFact label={player.contract?.type === 'youth-scholarship' ? 'Scholarship' : 'Wage/wk'} value={player.contract?.type === 'youth-scholarship' ? '—' : money(player.contract?.wage || 0)} />
                     <KeyFact label="Contract" value={`${player.contract?.years ?? 0}y`} />
@@ -229,7 +229,7 @@ const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare, origin }: 
                 </div>
 
                 {/* Attributes: dense FM-style columns */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr) 1.1fr 1fr', gap: '16px', marginBottom: '12px' }}>
+                <div className="player-attrs-grid">
                     {columnGroups.map(([group, attrNames]) => (
                         <div key={group}>
                             <SectionLabel>{GROUP_LABELS[group]}</SectionLabel>
@@ -250,7 +250,7 @@ const PlayerModal = ({ player, onClose, isInCompare, onToggleCompare, origin }: 
                 </div>
 
                 {/* Hidden attributes + pros/cons + season stats + story footer */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.2fr 0.9fr', gap: '18px' }}>
+                <div className="player-footer-grid">
                     <div>
                         <SectionLabel>Hidden {scoutLevel < 3 ? `(scouting ${scoutLevel}/3)` : ''}</SectionLabel>
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', padding: '2px 0' }}>

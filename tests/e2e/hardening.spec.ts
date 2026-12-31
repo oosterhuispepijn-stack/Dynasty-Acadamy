@@ -196,4 +196,64 @@ test.describe('hardening regressions', () => {
         await slot.locator('.save-slot-load').click();
         await expect(page.locator('#app')).toBeVisible();
     });
+
+    test('uses self-hosted fonts with CSP and zero external Google Fonts links', async ({ page }) => {
+        await freshStart(page);
+        const googleFontLinks = await page.evaluate(() => document.querySelectorAll('link[href*="fonts.googleapis.com"]').length);
+        expect(googleFontLinks).toBe(0);
+        const csp = await page.evaluate(() => document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content') || '');
+        expect(csp).toContain("font-src 'self'");
+    });
+
+    test('squad filters, sorting, and accessible compare checkboxes work', async ({ page }) => {
+        await freshStart(page);
+        await startNewSave(page);
+        await page.locator('#sidebar').getByRole('button', { name: 'Squad', exact: true }).click();
+        await expect(page.getByRole('heading', { name: 'First Team Squad' })).toBeVisible();
+
+        const firstCompare = page.locator('table tbody input[type="checkbox"]').first();
+        await expect(firstCompare).toHaveAttribute('aria-label', /^Compare /);
+
+        const allCount = await page.locator('table tbody tr').count();
+        await page.getByRole('group', { name: 'Filter squad by position' }).getByRole('button', { name: 'GK' }).click();
+        const gkCount = await page.locator('table tbody tr').count();
+        expect(gkCount).toBeGreaterThan(0);
+        expect(gkCount).toBeLessThan(allCount);
+
+        await page.getByLabel('Sort squad players').selectOption('skill');
+        await page.getByRole('group', { name: 'Filter squad by position' }).getByRole('button', { name: /^All / }).click();
+        expect(await page.locator('table tbody tr').count()).toBe(allCount);
+    });
+
+    test('phone layout has zero horizontal overflow on Tactics, Squad, Finances, Competitions, and PlayerModal', async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await freshStart(page);
+        await startNewSave(page);
+
+        const checkNoOverflow = async (label: string) => {
+            const overflow = await page.evaluate(() => ({
+                scrollWidth: document.documentElement.scrollWidth,
+                innerWidth: window.innerWidth
+            }));
+            expect(overflow.scrollWidth, `${label} overflowed`).toBeLessThanOrEqual(overflow.innerWidth + 1);
+        };
+
+        for (const [navName, heading] of [
+            ['Tactics', 'Tactics'],
+            ['Squad', 'First Team Squad'],
+            ['Finances', 'Finances'],
+            ['Cups & Europe', 'Competitions']
+        ] as const) {
+            await page.getByRole('button', { name: /Menu/ }).click();
+            await page.locator('#sidebar').getByRole('button', { name: navName, exact: true }).click();
+            await expect(page.getByRole('heading', { name: heading })).toBeVisible();
+            await checkNoOverflow(navName);
+        }
+
+        await page.getByRole('button', { name: /Menu/ }).click();
+        await page.locator('#sidebar').getByRole('button', { name: 'Squad', exact: true }).click();
+        await page.locator('table tbody tr').first().click();
+        await expect(page.locator('.player-modal-content')).toBeVisible();
+        await checkNoOverflow('PlayerModal');
+    });
 });

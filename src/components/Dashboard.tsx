@@ -26,6 +26,10 @@ export interface DashboardNextMatch {
     matchDay: number;
     opponent: string;
     played?: boolean;
+    competition?: string | null;
+    roundName?: string | null;
+    isCup?: boolean;
+    isHome?: boolean;
     [key: string]: unknown;
 }
 
@@ -41,6 +45,7 @@ export interface DashboardProps {
     dayPlan?: DashboardDayPlan | null;
     tasks?: DashboardTask[];
     completedTaskIds?: Set<string>;
+    advisoryTasks?: boolean;
     recentForm?: string[];
     scoutReportsCount?: number;
     onNavigate: (view: string) => void;
@@ -59,6 +64,7 @@ const Dashboard = ({
     dayPlan,
     tasks,
     completedTaskIds,
+    advisoryTasks,
     recentForm,
     scoutReportsCount,
     onNavigate,
@@ -93,7 +99,7 @@ const Dashboard = ({
             <div className="dash-top">
                 <div className="hero-card fixture-ticket">
                     <div className="ticket-main">
-                        <h3>League Match - Matchweek {week}</h3>
+                        <h3>{nextMatch?.roundName || nextMatch?.competition || 'League Match'} - Matchweek {week}</h3>
                         <h2 className="hero-match-teams">
                             <span>{club.name}</span>
                             <span className="ticket-v">vs</span>
@@ -101,7 +107,7 @@ const Dashboard = ({
                         </h2>
                         <div className="hero-meta" style={{ display: 'flex', flexWrap: 'wrap', fontSize: '0.875rem', fontWeight: 700, color: 'var(--paper-dim)' }}>
                             <p>{matchDateStr}</p>
-                            <p>{kickoffTime} &bull; {club.stadium.name}</p>
+                            <p>{kickoffTime} &bull; {nextMatch?.isHome === false ? 'Away' : club.stadium.name}</p>
                         </div>
                         <div className="ticket-actions">
                             <button
@@ -145,7 +151,11 @@ const Dashboard = ({
                     </div>
                     <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', lineHeight: 1.5, margin: '0 0 12px' }}>{dayPlan?.summary}</p>
                     <p style={{ color: allDone ? 'var(--up)' : 'var(--text-secondary)', fontSize: '0.78rem', fontWeight: 700, margin: '0 0 16px' }}>
-                        {allDone ? "Today's tasks are complete — you can advance the day." : "Mandatory: complete today's tasks before you can advance the day."}
+                        {allDone
+                            ? "Today's tasks are complete — you can advance the day."
+                            : advisoryTasks
+                                ? "Advisory checklist — you can advance the day anytime from the top bar."
+                                : "Mandatory: complete today's tasks before you can advance the day."}
                     </p>
                     {todaysTasks.map(task => {
                         const isDone = completedTaskIds?.has(task.id);

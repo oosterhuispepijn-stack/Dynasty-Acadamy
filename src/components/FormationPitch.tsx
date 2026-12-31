@@ -3,6 +3,7 @@ import { getFormationSlots, type FormationSlot } from '../logic/formationLayouts
 import { resolveLineupEntries, type LineupId } from '../logic/lineup';
 import type { ElevenSlot } from '../logic/match';
 import { displayPositionForAge } from '../logic/player';
+import { activateProps } from './a11y';
 import type { Player } from '../types/game';
 
 // Light role fills that stay distinct for colour-blind players and against the
@@ -31,8 +32,9 @@ const PlayerToken = ({ slot, entry, onAssignClick, onNameClick }: PlayerTokenPro
         return (
             <div className="formation-token" style={{ position: 'absolute', left: `${slot.x}%`, top: `${slot.y}%`, transform: 'translate(-50%, -50%)', textAlign: 'center', width: '72px' }}>
                 <div
+                    role="button"
                     className="formation-token-avatar"
-                    onClick={onAssignClick}
+                    {...activateProps(onAssignClick, `Assign a player to ${slot.role}`)}
                     title="Assign a player to this slot"
                     style={{
                         width: '32px', height: '32px', borderRadius: '50%', margin: '0 auto', cursor: 'pointer',
@@ -50,8 +52,9 @@ const PlayerToken = ({ slot, entry, onAssignClick, onNameClick }: PlayerTokenPro
     return (
         <div className="formation-token" style={{ position: 'absolute', left: `${slot.x}%`, top: `${slot.y}%`, transform: 'translate(-50%, -50%)', textAlign: 'center', width: '72px' }}>
             <div
+                role="button"
                 className="formation-token-avatar"
-                onClick={onAssignClick}
+                {...activateProps(onAssignClick, `${player.name} (${displayPositionForAge(player.position, player.age)}) — change ${slot.role}`)}
                 title={`${player.name} (${displayPositionForAge(player.position, player.age)}) - ${player.skill} OVR${!naturalFit ? ' - out of position' : ''}. Click to change.`}
                 style={{
                     width: '34px', height: '34px', borderRadius: '50%', margin: '0 auto', cursor: 'pointer',
@@ -66,8 +69,8 @@ const PlayerToken = ({ slot, entry, onAssignClick, onNameClick }: PlayerTokenPro
                 {player.skill}
             </div>
             <div
+                {...(onNameClick ? { role: 'button', ...activateProps(() => onNameClick(player), `View ${player.name} profile`) } : {})}
                 className="formation-token-name"
-                onClick={() => onNameClick?.(player)}
                 title="View profile"
                 style={{
                     marginTop: '3px', fontSize: '0.7rem', fontWeight: 800, color: 'white', cursor: onNameClick ? 'pointer' : 'default',

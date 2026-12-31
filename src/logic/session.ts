@@ -5,6 +5,8 @@ import type {
     GameModeId,
     GameSettings,
     MatchPrep,
+    MatchPrepContinental,
+    MatchPrepSuccess,
     Player,
     SaveData,
     ScheduleMatch,
@@ -250,6 +252,7 @@ export function fixtureMatch(f: CalendarFixture, club: Club): Record<string, unk
         opponent: f.opponent,
         home: home ? club.name : f.opponent,
         away: home ? f.opponent : club.name,
+        isHome: home,
         ...(home ? { homeClubId: club.id } : { awayClubId: club.id }),
         played: Boolean(f.played),
         homeGoals: f.homeGoals ?? null,
@@ -1118,10 +1121,10 @@ export class Session {
         if (nextSquad) this.club = { ...this.club, squad: nextSquad };
     }
 
-    completeContinental(result: Record<string, unknown>, prep: MatchPrep): { ok: boolean; message?: string; report?: Record<string, unknown> } {
-        const fixture = prep.fixture!;
+    completeContinental(result: Record<string, unknown>, prep: MatchPrepContinental): { ok: boolean; message?: string; report?: Record<string, unknown> } {
+        const fixture = prep.fixture;
         const index = fixture.index ?? 0;
-        const home = Boolean(prep.isPlayerHome);
+        const home = prep.isPlayerHome;
         const squadUpdate = applyResultToSquad(this.club.squad, result as unknown as MatchResult, home, this._fastMutable) as Player[];
         if (this._fastMutable) {
             this.club.squad = squadUpdate;
@@ -1246,7 +1249,7 @@ export class Session {
         };
     }
 
-    completeMatch(result: Record<string, unknown>, prep: MatchPrep): { ok: boolean; message?: string; report?: Record<string, unknown> } {
+    completeMatch(result: Record<string, unknown>, prep: MatchPrepSuccess): { ok: boolean; message?: string; report?: Record<string, unknown> } {
         let applied: { ok: boolean; message?: string; report?: Record<string, unknown> };
 
         if (prep.type === 'continental') {
@@ -1443,11 +1446,7 @@ export class Session {
         if ((this.club.squad || []).length <= 11) {
             return 'You cannot sell below a minimum squad of 11 players.';
         }
-        const valuation = (computeSaleValuation as unknown as (
-            player: Player,
-            sellOnPct: number,
-            world: World
-        ) => { fee: number; sellOnPct: number; buyer: string })(player, sellOnPct, this.world);
+        const valuation = computeSaleValuation(player, sellOnPct, this.world);
         this.club = {
             ...this.club,
             balance: this.club.balance + valuation.fee,

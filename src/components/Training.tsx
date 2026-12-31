@@ -78,6 +78,7 @@ const Training = ({ club, onSetFocus, onSetMentor, onPlayerClick, mentors }: Tra
                             <td>
                                 <select
                                     className="text-input"
+                                    aria-label={`Individual focus for ${p.name}`}
                                     style={{ padding: '6px 10px', maxWidth: '160px' }}
                                     value={(p.trainingFocus as string | undefined) || ''}
                                     onChange={e => onSetFocus(p.id, e.target.value || null)}
@@ -90,6 +91,7 @@ const Training = ({ club, onSetFocus, onSetMentor, onPlayerClick, mentors }: Tra
                             <td>
                                 <select
                                     className="text-input"
+                                    aria-label={`Mentor for ${p.name}`}
                                     style={{ padding: '6px 10px', maxWidth: '200px' }}
                                     value={p.mentorId || ''}
                                     onChange={e => onSetMentor(p.id, e.target.value || null)}

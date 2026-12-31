@@ -63,6 +63,9 @@ const Inbox = ({ inbox, onAction, message }: InboxProps) => {
                     <option value="media">Media</option>
                     <option value="board">Board</option>
                     <option value="award">Awards</option>
+                    <option value="story">Player stories</option>
+                    <option value="promise">Promises</option>
+                    <option value="scouting">Scouting reports</option>
                 </select>
             </div>
 

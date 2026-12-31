@@ -96,6 +96,10 @@ const Settings = ({ clubName, gameMode, difficulty, settings, onClubNameChange, 
                     <span>Compact data tables</span>
                     <input type="checkbox" checked={settings.compactTables} onChange={() => toggle('compactTables')} />
                 </label>
+                <label className="toggle-row">
+                    <span>Advisory daily checklist (advance without visiting every screen)</span>
+                    <input type="checkbox" checked={Boolean(settings.advisoryTasks)} onChange={() => toggle('advisoryTasks')} />
+                </label>
             </div>
         </div>
     );

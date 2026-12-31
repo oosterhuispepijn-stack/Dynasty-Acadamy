@@ -48,6 +48,7 @@ import { scoutRevealLevel, hasStaff } from './logic/staff';
 import { createScoutMission, scoutCountryName, MIN_SCOUT_BUDGET } from './logic/scoutingMissions';
 import { lineupSize, remapLineupForFormation } from './logic/lineup';
 import { previewYouthFixture, splitAcademyByAgeGroup } from './logic/youth';
+import { sortTable, tableFromSchedule, teamsForTier } from './logic/league';
 import {
   SAVE_SCHEMA_VERSION, PLAYER_CLUB_ID, migrateSaveData, validateImportedSave,
   renamePlayerClub, isPlayerFixtureTeam, comparablePlayers,
@@ -62,7 +63,7 @@ import {
   facilityUpgradeWeeks, mentorActionMultiplier, opponentStrengthEstimate
 } from './logic/clubSystems';
 import type {
-  Club, GameModeId, GameSettings, MatchPrep, Player, SaveData, SaveRecord, ScheduleWeek, World
+  Club, GameModeId, GameSettings, MatchPrepSuccess, Player, SaveData, SaveRecord, ScheduleWeek, World
 } from './types/game';
 import './App.css';
 
@@ -80,7 +81,7 @@ type Snapshot = {
 
 interface LiveMatchSession {
   engineState: ReturnType<typeof MatchEngine.createLive>;
-  prep: MatchPrep;
+  prep: MatchPrepSuccess;
 }
 
 const LEGACY_SAVE_KEY = 'dynasty-academy-save';
@@ -427,16 +428,29 @@ function App() {
       managerName: club.managerName || 'Academy Director',
       savedAt: new Date().toISOString(),
       // Denormalized so the load screen can show it without parsing the full save.
-      summary: {
-        season,
-        week,
-        day,
-        mode: club.gameMode,
-        difficulty: world.difficulty,
-        tier: world.playerTier,
-        balance: club.balance,
-        academyLevel: club.academyLevel
-      },
+      summary: (() => {
+        let leaguePosition: number | undefined;
+        try {
+          const teams = teamsForTier(world.aiClubs || [], world.playerTier, club.name, world.playerTier);
+          const sorted = sortTable(tableFromSchedule(schedule || [], teams));
+          const posIdx = sorted.findIndex(row => row.name === club.name);
+          if (posIdx >= 0) leaguePosition = posIdx + 1;
+        } catch {
+          leaguePosition = undefined;
+        }
+        return {
+          season,
+          week,
+          day,
+          mode: club.gameMode,
+          difficulty: world.difficulty,
+          tier: world.playerTier,
+          balance: club.balance,
+          academyLevel: club.academyLevel,
+          ...(leaguePosition !== undefined ? { leaguePosition } : {}),
+          managerRep: world.managerRep ?? 40
+        };
+      })(),
       data: saveData
     };
 
@@ -1199,11 +1213,11 @@ function App() {
   // The Matchday "play-match" task is only truly complete once the due fixture
   // has actually been played, not merely by opening the screen.
   const matchdayBlocked = todaysTasks.some(t => t.id === 'play-match') && !!dueUnplayedFixture;
-  const allTodaysTasksComplete = todaysTasksVisited && !matchdayBlocked;
+  const allTodaysTasksComplete = (Boolean(settings.advisoryTasks) || todaysTasksVisited) && !matchdayBlocked;
   const effectiveCompletedTaskIds = matchdayBlocked && completedTaskIds.has('play-match')
     ? new Set([...completedTaskIds].filter(id => id !== 'play-match'))
     : completedTaskIds;
-  const unreadInbox = (world.inbox || []).filter(i => !i.read).length;
+  const unreadInbox = (world.inbox || []).filter(i => !i.read || (Array.isArray(i.actions) && i.actions.length > 0 && !i.resolved)).length;
   const financesPreview = computeWeeklyFinances(club, world, { incomeMultiplier: difficultyIncomeMultiplier(difficultyConfig(world)) });
 
   const allComparablePlayers = comparablePlayers({ club, scoutReports, transferTargets, world });
@@ -1315,6 +1329,8 @@ function App() {
                       <small>
                         Season {summary.season ?? 1}, Week {summary.week ?? 1}
                         {leagueName ? ` • ${leagueName}` : ''}
+                        {typeof summary.leaguePosition === 'number' ? ` • Pos #${summary.leaguePosition}` : ''}
+                        {typeof summary.managerRep === 'number' ? ` • Rep ${summary.managerRep}` : ''}
                         {typeof summary.balance === 'number' ? ` • $${summary.balance.toLocaleString()}` : ''}
                         {typeof summary.academyLevel === 'number' ? ` • Academy Lv ${summary.academyLevel}` : ''}
                       </small>
@@ -1413,14 +1429,23 @@ function App() {
                   <span>Season {season}</span>
                   <strong>W{week} • {currentDayPlan.name.slice(0, 3)}</strong>
                 </div>
-                <button
-                  className="topbar-button accent"
-                  onClick={handleAdvanceDay}
-                  disabled={!allTodaysTasksComplete}
-                  title={allTodaysTasksComplete ? undefined : (matchdayBlocked ? `Play your fixture vs ${dueUnplayedFixture?.opponent} first` : `Complete today's tasks first (${todaysTasks.filter(t => !effectiveCompletedTaskIds.has(t.id)).length} remaining)`)}
-                >
-                  Advance Day
-                </button>
+                <div className="topbar-advance-wrap">
+                  <button
+                    className="topbar-button accent"
+                    onClick={handleAdvanceDay}
+                    disabled={!allTodaysTasksComplete}
+                    title={allTodaysTasksComplete ? undefined : (matchdayBlocked ? `Play your fixture vs ${dueUnplayedFixture?.opponent} first` : `Complete today's tasks first (${todaysTasks.filter(t => !effectiveCompletedTaskIds.has(t.id)).length} remaining)`)}
+                  >
+                    Advance Day
+                  </button>
+                  {!allTodaysTasksComplete && (
+                    <span className="topbar-advance-hint">
+                      {matchdayBlocked
+                        ? `Play vs ${dueUnplayedFixture?.opponent} first`
+                        : `${todaysTasks.filter(t => !effectiveCompletedTaskIds.has(t.id)).length} task(s) left`}
+                    </span>
+                  )}
+                </div>
                 <div className="budget-badge">
                   <span>Budget</span>
                   <strong>${club.balance.toLocaleString()}</strong>
@@ -1429,7 +1454,7 @@ function App() {
         </header>
 
         <Suspense fallback={<div className="card" role="status" style={{ color: 'var(--text-secondary)' }}>Loading…</div>}>
-        {view === 'dashboard' && <Dashboard club={club} world={world} schedule={schedule} playerSchedule={playerSchedule as unknown as Parameters<typeof Dashboard>[0]['playerSchedule']} season={season} nextMatch={currentWeekMatch as unknown as Parameters<typeof Dashboard>[0]['nextMatch']} week={week} day={day} dayPlan={currentDayPlan} tasks={todaysTasks} completedTaskIds={effectiveCompletedTaskIds} recentForm={recentForm} scoutReportsCount={scoutReports.length} onNavigate={navigateToView} onPlayerClick={setSelectedPlayer} />}
+        {view === 'dashboard' && <Dashboard club={club} world={world} schedule={schedule} playerSchedule={playerSchedule as unknown as Parameters<typeof Dashboard>[0]['playerSchedule']} season={season} nextMatch={currentWeekMatch as unknown as Parameters<typeof Dashboard>[0]['nextMatch']} week={week} day={day} dayPlan={currentDayPlan} tasks={todaysTasks} completedTaskIds={effectiveCompletedTaskIds} advisoryTasks={Boolean(settings.advisoryTasks)} recentForm={recentForm} scoutReportsCount={scoutReports.length} onNavigate={navigateToView} onPlayerClick={setSelectedPlayer} />}
         {view === 'inbox' && <Inbox inbox={world.inbox as unknown as Parameters<typeof Inbox>[0]['inbox']} onAction={handleInboxAction} message={inboxMessage} />}
         {view === 'squad' && <Squad squad={club.squad} onPlayerClick={setSelectedPlayer} compareIds={compareIds} onToggleCompare={toggleCompareSelection} />}
         {view === 'registration' && (

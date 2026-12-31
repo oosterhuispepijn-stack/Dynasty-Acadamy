@@ -199,7 +199,16 @@ export const AcademyPipeline: React.FC<{
                                         key={String(d.player.id)}
                                         className="chart-dot"
                                         style={{ cursor: onSelectPlayer ? 'pointer' : 'default' }}
+                                        role={onSelectPlayer ? 'button' : undefined}
+                                        tabIndex={onSelectPlayer ? 0 : undefined}
+                                        aria-label={onSelectPlayer ? d.title : undefined}
                                         onClick={() => onSelectPlayer?.(d.player)}
+                                        onKeyDown={onSelectPlayer ? (event) => {
+                                            if (event.key === 'Enter' || event.key === ' ') {
+                                                event.preventDefault();
+                                                onSelectPlayer(d.player);
+                                            }
+                                        } : undefined}
                                     >
                                         <title>{d.title}</title>
                                         <rect x={left} y={y - rowH / 2} width={right - left} height={rowH} fill="transparent" />

@@ -102,6 +102,7 @@ const Academy = ({ academy, week, onPlayerClick, onPromote, onDecideYouth, compa
                                         <td onClick={e => e.stopPropagation()}>
                                             <input
                                                 type="checkbox"
+                                                aria-label={`Compare ${p.name}`}
                                                 title="Add to comparison"
                                                 checked={compareIds?.includes(p.id) ?? false}
                                                 onChange={() => onToggleCompare(p.id)}
