@@ -36,11 +36,11 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
 // Modal behaviour for a dialog element: moves focus into it, keeps Tab inside
 // it, closes on Escape, and gives focus back to whatever opened it.
 // Escape is stopped here so screens behind the dialog never see it.
-export function useDialog(
+export function useDialog<T extends HTMLElement = HTMLDivElement>(
     onClose: (() => void) | undefined,
     open = true
-): React.RefObject<HTMLDivElement> {
-    const dialogRef = useRef<HTMLDivElement>(null);
+): React.RefObject<T> {
+    const dialogRef = useRef<T>(null);
     const onCloseRef = useRef(onClose);
     onCloseRef.current = onClose;
 

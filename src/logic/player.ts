@@ -1,5 +1,5 @@
 import { rand, randInt, chance, pick } from './rng';
-import { DNA_TYPES, STORY_ARCHETYPES, CAREER_GOALS, DECISION_PROFILES, ageGroupMaxAge, ageGroupMinAge } from './constants';
+import { DNA_TYPES, STORY_ARCHETYPES, CAREER_GOALS, DECISION_PROFILES, ageGroupMaxAge, ageGroupMinAge, ownLookup } from './constants';
 import type {
     PlayerAttributes,
     PlayerContract,
@@ -350,7 +350,7 @@ export function withExtendedAttributes(attributes: Record<string, number>): Play
 }
 
 export function generatePersonality(archetypeId?: string | null): PlayerPersonality {
-    const archetype = archetypeId ? STORY_ARCHETYPES[archetypeId] : undefined;
+    const archetype = archetypeId ? ownLookup(STORY_ARCHETYPES, archetypeId) : undefined;
     return {
         professionalism: randInt(4, 18),
         ambition: clamp01(randInt(4, 18) + (archetype?.ambition || 0), 20),
@@ -368,7 +368,7 @@ export function generatePersonality(archetypeId?: string | null): PlayerPersonal
 }
 
 export function generateHiddenAttributes(archetypeId?: string | null): PlayerHidden {
-    const archetype = archetypeId ? STORY_ARCHETYPES[archetypeId] : undefined;
+    const archetype = archetypeId ? ownLookup(STORY_ARCHETYPES, archetypeId) : undefined;
     return {
         workRate: randInt(20, 95),
         bigMatchMentality: clampRating(randInt(20, 95) / (archetype?.pressure || 1)),
@@ -509,7 +509,7 @@ export class Player {
         };
         this.careerStats = { appearances: 0, goals: 0, assists: 0, cleanSheets: 0 };
         this.development = { lastMatchRating: null, tacticalGrade: 'C', mentalGrade: 'C', trend: [] };
-        this.story = this.archetype ? STORY_ARCHETYPES[this.archetype].story : pick(GENERIC_STORIES);
+        this.story = (this.archetype && ownLookup(STORY_ARCHETYPES, this.archetype)?.story) || pick(GENERIC_STORIES);
         this.storyLog = [];
     }
 }
@@ -685,7 +685,7 @@ export function evolvePotential<T extends {
 
     if (chance(0.05 * facilityQuality + 0.03 * professionalism)) delta += randInt(1, 3);
     if (chance(0.04 * (1 - facilityQuality) + ((player.morale ?? 75) < 40 ? 0.05 : 0))) delta -= randInt(1, 3);
-    if (player.archetype && STORY_ARCHETYPES[player.archetype]?.lateSpike && player.age >= 18 && chance(0.04)) {
+    if (player.archetype && ownLookup(STORY_ARCHETYPES, player.archetype)?.lateSpike && player.age >= 18 && chance(0.04)) {
         delta += randInt(4, 8);
     }
     if (delta === 0) return player;

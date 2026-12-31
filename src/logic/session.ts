@@ -1401,6 +1401,9 @@ export class Session {
         if (accept) {
             const player = (this.club.squad || []).find(p => p.id === offer.playerId);
             if (!player) return '';
+            if (!offer.releaseClause && (this.club.squad || []).length <= 11) {
+                return 'You cannot sell below a minimum squad of 11 players.';
+            }
             this.club = {
                 ...this.club,
                 balance: this.club.balance + offer.amount,
@@ -1502,11 +1505,18 @@ export class Session {
     bidOnTarget(id: number | string, amount: number): { signed: boolean; message: string } {
         const target = this.transferTargets.find(p => p.id === id);
         if (!target) return { signed: false, message: '' };
-        const comp = signingCompensation(target);
-        if (this.club.balance < amount + comp) return { signed: false, message: '' };
         if (!isTransferWindowOpen(this.week)) return { signed: false, message: 'The transfer window is closed.' };
         const block = this.spendingBlock('transfer', amount);
         if (block) return { signed: false, message: block };
+        const comp = signingCompensation(target);
+        if (this.club.balance < amount + comp) {
+            return {
+                signed: false,
+                message: comp > 0
+                    ? `Not enough funds (need ${money(amount + comp)} including ${money(comp)} training compensation).`
+                    : 'Not enough funds for this bid.'
+            };
+        }
 
         const verdict = evaluateBid(target, amount) as { verdict: string; counter: number };
         if (verdict.verdict === 'reject' || verdict.verdict === 'counter') {
@@ -1553,11 +1563,10 @@ export class Session {
         const offer = this.world.agentOffer as { askingPrice: number; player: Player } | null;
         if (!offer) return '';
         if (accept) {
+            if (!isTransferWindowOpen(this.week)) return 'The transfer window is closed.';
             const block = this.spendingBlock('transfer', offer.askingPrice);
             if (block) return block;
-        }
-        let message = '';
-        if (accept && this.club.balance >= offer.askingPrice && isTransferWindowOpen(this.week)) {
+            if (this.club.balance < offer.askingPrice) return 'Not enough funds to sign this player.';
             const morale = settlingInMorale(offer.player);
             const years = offer.player.contract?.years ?? 3;
             this.club = {
@@ -1568,10 +1577,11 @@ export class Session {
             this.recordTransferFee(offer.player.id, offer.askingPrice, years);
             this.syncRegistration();
             this.registerIfFree(offer.player.id);
-            message = `${offer.player.name} signed via his agent for ${money(offer.askingPrice)}.`;
+            this.world = { ...this.world, agentOffer: null };
+            return `${offer.player.name} signed via his agent for ${money(offer.askingPrice)}.`;
         }
         this.world = { ...this.world, agentOffer: null };
-        return message;
+        return `Declined agent offer for ${offer.player.name}.`;
     }
 
     offerContract(

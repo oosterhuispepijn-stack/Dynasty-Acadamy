@@ -73,7 +73,7 @@ const Dashboard = ({
     const doneCount = todaysTasks.filter(task => completedTaskIds?.has(task.id)).length;
     const allDone = todaysTasks.length > 0 && doneCount === todaysTasks.length;
 
-    const matchDate = getDateForWeekAndDay(week, matchDay);
+    const matchDate = getDateForWeekAndDay(week, matchDay, season);
     const matchDateStr = matchDate.toLocaleDateString('en-US', {
         weekday: 'long',
         month: 'long',

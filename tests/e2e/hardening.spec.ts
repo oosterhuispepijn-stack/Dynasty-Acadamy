@@ -162,4 +162,36 @@ test.describe('hardening regressions', () => {
         }
         await expect(page.getByRole('button', { name: 'Close calendar' })).toBeInViewport();
     });
+
+    test('mobile sidebar drawer closes on Escape and returns focus to Menu', async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await freshStart(page);
+        await startNewSave(page);
+
+        const menuButton = page.getByRole('button', { name: /Menu/ });
+        await menuButton.click();
+        const drawer = page.getByRole('dialog', { name: 'Navigation menu' });
+        await expect(drawer).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(drawer).toHaveCount(0);
+        await expect(menuButton).toBeFocused();
+    });
+
+    test('imported save with omitted summary and hostile data fields renders and loads safely', async ({ page }) => {
+        await freshStart(page);
+        await page.getByRole('button', { name: 'Load Save' }).click();
+        const hostile = JSON.stringify({
+            data: {
+                club: { name: 'Resilient FC', academyLevel: { evil: 1 }, squad: [], academy: [] },
+                world: { playerTier: 999 }
+            }
+        });
+        await page.locator('input[type="file"]').setInputFiles({
+            name: 'hostile-no-summary.dynasty.json', mimeType: 'application/json', buffer: Buffer.from(hostile)
+        });
+        const slot = page.locator('.save-slot').filter({ hasText: 'Resilient FC' }).first();
+        await expect(slot).toBeVisible();
+        await slot.locator('.save-slot-load').click();
+        await expect(page.locator('#app')).toBeVisible();
+    });
 });

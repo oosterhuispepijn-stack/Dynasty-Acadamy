@@ -1,5 +1,5 @@
 import React from 'react';
-import { CONTINENTAL, CUPS, LEAGUE_TIERS, money } from '../logic/constants';
+import { CONTINENTAL, CUPS, LEAGUE_TIERS, getLeagueTier, ownLookup, money } from '../logic/constants';
 import type { World } from '../types/game';
 
 interface CupTieResult {
@@ -62,7 +62,7 @@ const LeagueUniverseCard = ({ playerTier }: { playerTier: number }) => (
 
 const RulesCard = () => (
     <div className="card" style={{ gridColumn: '1 / -1' }}>
-        <h3 style={{ marginTop: 0 }}>Implemented Competition Rules</h3>
+        <h3 style={{ marginTop: 0 }}>Competition Rules</h3>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
             <div>
                 <strong>Domestic Cups</strong>
@@ -91,20 +91,13 @@ const RulesCard = () => (
                     <li>Season history records position, tier, trophies, and reputation.</li>
                 </ul>
             </div>
-            <div>
-                <strong>Still Missing</strong>
-                <ul style={{ color: 'var(--text-secondary)', margin: '8px 0 0', paddingLeft: '18px', lineHeight: 1.6 }}>
-                    <li>Two-legged cup ties.</li>
-                    <li>Neutral venue selection.</li>
-                    <li>Expanded cup draws and replays.</li>
-                </ul>
-            </div>
         </div>
     </div>
 );
 
 const CupCard = ({ cup, clubName }: { cup: CupState; clubName: string }) => {
-    const config = (CUPS as Record<string, { weeks: number[]; prize: number[] }>)[cup.id];
+    const config = ownLookup(CUPS, cup.id);
+    if (!config) return null;
     return (
         <div className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
@@ -140,7 +133,7 @@ const Competitions = ({ world, clubName }: CompetitionsProps) => {
         <div>
             <h2 style={{ marginBottom: '8px' }}>Competitions</h2>
             <p style={{ color: 'var(--text-secondary)', marginBottom: '24px' }}>
-                You compete in the {LEAGUE_TIERS[world.playerTier - 1].name} (Tier {world.playerTier}). Top 3 go up, bottom 3 go down.
+                You compete in the {getLeagueTier(world.playerTier).name} (Tier {world.playerTier}). Top 3 go up, bottom 3 go down.
                 {world.playerTier === 1 && ' A top-5 finish qualifies for Europe.'}
             </p>
 

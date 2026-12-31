@@ -1,5 +1,5 @@
 import { chance, pick, rand } from './rng';
-import { DNA_TYPES, STORY_ARCHETYPES } from './constants';
+import { DNA_TYPES, STORY_ARCHETYPES, ownLookup } from './constants';
 import type { Player } from '../types/game';
 
 let inboxCounter = 1;
@@ -76,7 +76,7 @@ const PRIVATE_LIFE_EVENTS: PrivateLifeEventDef[] = [
         id: 'homesick',
         title: 'Homesickness',
         body: (p) => `${p.name} is struggling being away from home. His focus in training has dipped.`,
-        weight: (p) => ((p.archetype && STORY_ARCHETYPES[p.archetype]?.homesick) || 1) * (p.age <= 16 ? 2 : 1),
+        weight: (p) => ((p.archetype && ownLookup(STORY_ARCHETYPES, p.archetype)?.homesick) || 1) * (p.age <= 16 ? 2 : 1),
         actions: [
             { id: 'psychologist', label: 'Club psychologist sessions', effect: { morale: 12, needsPsychologist: true } },
             { id: 'family-contact', label: 'Arrange family visits', effect: { morale: 8, attachment: 5 } },
@@ -216,9 +216,11 @@ export function maybeGenerateStoryEvent(
     if (candidates.length === 0 || !chance(0.25)) return null;
     const player = pick(candidates);
     const archetype = player.archetype!;
+    const archetypeDef = ownLookup(STORY_ARCHETYPES, archetype);
+    if (!archetypeDef) return null;
     const event = pick(STORY_EVENTS[archetype]);
     return {
-        item: makeInboxItem(week, season, 'story', `${STORY_ARCHETYPES[archetype].name}: ${player.name}`, event.text),
+        item: makeInboxItem(week, season, 'story', `${archetypeDef.name}: ${player.name}`, event.text),
         playerId: player.id,
         effect: event
     };

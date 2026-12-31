@@ -2761,3 +2761,31 @@ tr.row-listed td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
 .table-action.fit { align-self: flex-start; }
 .table-action.primary { background: var(--spot); border-color: var(--spot); color: var(--plate-ink); font-weight: 600; }
 .table-action.primary:hover:not(:disabled) { background: var(--spot-bright); border-color: var(--spot-bright); }
+
+.matchday-report-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 24px;
+  margin-bottom: 24px;
+}
+
+@media (max-width: 860px) {
+  .matchday-report-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.date-badge {
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .topbar-actions .date-badge {
+    width: auto;
+    order: 0;
+  }
+  .topbar-actions .budget-badge:not(.date-badge) {
+    width: auto;
+    order: 0;
+  }
+}

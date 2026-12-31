@@ -1,5 +1,5 @@
 import { chance } from './rng';
-import { LEAGUE_TIERS } from './constants';
+import { getLeagueTier } from './constants';
 import { FACILITY_UPKEEP_BY_TIER } from './rules';
 import type { Club, World } from '../types/game';
 
@@ -40,7 +40,7 @@ export function computeWeeklyFinances(
 ): WeeklyFinancesBreakdown {
     const incomeMultiplier = options.incomeMultiplier ?? 1;
     const tier = world?.playerTier || 2;
-    const tierConfig = LEAGUE_TIERS[tier - 1];
+    const tierConfig = getLeagueTier(tier);
     const hardcore = club.hardcoreRules;
 
     const attendanceRate = 0.5 + (club.reputation || 50) / 200; // 0.5 - 1.0

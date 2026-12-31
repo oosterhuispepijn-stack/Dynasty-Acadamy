@@ -1,6 +1,7 @@
 import React from 'react';
 import Icon from './Icon';
 import Crest from './Crest';
+import { useDialog } from './a11y';
 import type { ClubIdentity } from '../logic/clubCreation';
 
 interface NavSection {
@@ -77,6 +78,7 @@ export interface SidebarProps {
 }
 
 const Sidebar = ({ activeView, clubName, clubIdentity, gameMode, availableViews, unreadCount, onNavigate, onOpenCalendar, onReturnHome, onSaveGame, mobileOpen, onCloseMobile }: SidebarProps) => {
+    const drawerRef = useDialog<HTMLElement>(onCloseMobile, mobileOpen);
     const modeLabels: Record<string, string> = {
         coach: 'Coach Mode',
         founder: 'Founder Mode',
@@ -91,7 +93,15 @@ const Sidebar = ({ activeView, clubName, clubIdentity, gameMode, availableViews,
     return (
         <>
             {mobileOpen && <div className="sidebar-backdrop" onClick={onCloseMobile} />}
-            <aside id="sidebar" className={mobileOpen ? 'mobile-open' : ''}>
+            <aside
+                id="sidebar"
+                ref={drawerRef}
+                tabIndex={mobileOpen ? -1 : undefined}
+                role={mobileOpen ? 'dialog' : undefined}
+                aria-modal={mobileOpen ? true : undefined}
+                aria-label={mobileOpen ? 'Navigation menu' : undefined}
+                className={mobileOpen ? 'mobile-open' : ''}
+            >
                 <div className="sidebar-brand">
                     {clubIdentity
                         ? <Crest identity={clubIdentity} clubName={clubName || 'Club'} size={34} className="brand-crest" />

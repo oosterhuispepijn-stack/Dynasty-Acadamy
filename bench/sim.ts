@@ -6,17 +6,27 @@ import os from 'node:os';
 import { Worker } from 'node:worker_threads';
 import { pct, runSim, type SimRunConfig, type SimRunStats, type SimSeasonStats } from '../src/logic/sim.ts';
 
+const MAX_SEEDS = 1000;
+
 function parseSeeds(spec: string): number[] {
     if (spec.includes('-')) {
         const [a, b] = spec.split('-', 2).map(Number);
-        if (Number.isFinite(a) && Number.isFinite(b) && b >= a) {
-            return Array.from({ length: b - a + 1 }, (_, i) => a + i);
+        if (Number.isInteger(a) && Number.isInteger(b) && a > 0 && b >= a) {
+            const count = b - a + 1;
+            if (count > MAX_SEEDS) {
+                throw new Error(`Seed range exceeds maximum of ${MAX_SEEDS} seeds (got ${count}).`);
+            }
+            return Array.from({ length: count }, (_, i) => a + i);
         }
     }
-    return spec
+    const parsed = spec
         .split(',')
         .map((n) => Number(n.trim()))
         .filter((n) => Number.isFinite(n) && n > 0);
+    if (parsed.length > MAX_SEEDS) {
+        throw new Error(`Seed list exceeds maximum of ${MAX_SEEDS} seeds (got ${parsed.length}).`);
+    }
+    return parsed;
 }
 
 function parseArgs(argv: string[]) {

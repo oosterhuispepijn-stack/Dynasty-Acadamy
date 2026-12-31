@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FORMATIONS, PLAYING_STYLES, TEAM_TALKS, DNA_TYPES, activeDnaTypes, maxDnaStrands } from '../logic/constants';
+import { FORMATIONS, PLAYING_STYLES, TEAM_TALKS, DNA_TYPES, activeDnaTypes, maxDnaStrands, ownLookup } from '../logic/constants';
 import FormationPitch from './FormationPitch';
 import LineupPickerModal from './LineupPickerModal';
 import { buildAutoLineup, lineupSize, roleForSlotIndex, assignSlot, clearSlot } from '../logic/lineup';
@@ -42,13 +42,13 @@ export interface TacticsProps {
 const Tactics = ({ club, dna, squad, tactics, opponent, onChange, onDnaChange, allowDnaManagement = false, onPlayerClick }: TacticsProps) => {
     const [editingSlot, setEditingSlot] = useState<number | null>(null);
     const bestEleven = [...squad].sort((a, b) => b.skill - a.skill).slice(0, 11);
-    const formation = FORMATIONS[tactics.formation] || FORMATIONS['4-3-3'];
-    const style = tactics.style ? PLAYING_STYLES[tactics.style] : undefined;
+    const formation = ownLookup(FORMATIONS, tactics.formation) || FORMATIONS['4-3-3'];
+    const style = tactics.style ? ownLookup(PLAYING_STYLES, tactics.style) : undefined;
     const activeStrands = activeDnaTypes(dna, club?.academyLevel || 1);
     const maxStrands = maxDnaStrands(club?.academyLevel || 1);
     const dnaFitsFormation = formation.dnaFit?.some(type => activeStrands.includes(type));
     const styleFitsDna = Boolean(style?.requires && activeStrands.includes(style.requires));
-    const opponentStyle = opponent?.tacticalProfile ? PLAYING_STYLES[opponent.tacticalProfile] : null;
+    const opponentStyle = opponent?.tacticalProfile ? ownLookup(PLAYING_STYLES, opponent.tacticalProfile) || null : null;
 
     const currentLineup = Array.isArray(tactics.lineup) && tactics.lineup.length === lineupSize(tactics.formation)
         ? tactics.lineup

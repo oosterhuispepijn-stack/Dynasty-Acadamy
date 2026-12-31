@@ -456,3 +456,14 @@ export const toGrade = (value: number): string => {
 };
 
 export const money = (value: number): string => `$${Math.round(value).toLocaleString()}`;
+
+export function ownLookup<T>(table: Record<string, T>, key: string | null | undefined): T | undefined {
+    return typeof key === 'string' && Object.prototype.hasOwnProperty.call(table, key) ? table[key] : undefined;
+}
+
+export function getLeagueTier(tier: number | null | undefined): LeagueTierDef {
+    const index = typeof tier === 'number' && Number.isFinite(tier)
+        ? Math.max(0, Math.min(LEAGUE_TIERS.length - 1, Math.round(tier) - 1))
+        : 0;
+    return LEAGUE_TIERS[index];
+}

@@ -1,6 +1,6 @@
 import { rand, randInt, chance, pick, shuffle } from './rng';
 import {
-    YOUTH_COMPETITIONS, YOUTH_CUPS, YOUTH_REGIONS, FORMATIONS, toGrade,
+    YOUTH_COMPETITIONS, YOUTH_CUPS, YOUTH_REGIONS, FORMATIONS, ownLookup, toGrade,
     getAgeGroup, AGE_GROUPS, ageGroupMinAge
 } from './constants';
 import { MatchEngine, type MatchResult } from './match';
@@ -145,7 +145,7 @@ function groupStrength(players: Player[] | null | undefined): number {
 }
 
 function youthMatchTactics(tactics: { formation?: string; lineup?: Array<number | string | null> } | undefined) {
-    const formation = tactics?.formation && FORMATIONS[tactics.formation] ? tactics.formation : '4-3-3';
+    const formation = tactics?.formation && ownLookup(FORMATIONS, tactics.formation) ? tactics.formation : '4-3-3';
     return { formation, lineup: tactics?.lineup };
 }
 

@@ -1,5 +1,5 @@
 import { randInt, chance, pick } from './rng';
-import { LEAGUE_TIERS, ACADEMY_LEVELS, YOUTH_REGIONS, defaultYouthTactics, activeDnaTypes, maxDnaStrands, defaultFacilities, defaultStadium, type DifficultyConfig } from './constants';
+import { LEAGUE_TIERS, ACADEMY_LEVELS, YOUTH_REGIONS, defaultYouthTactics, activeDnaTypes, maxDnaStrands, defaultFacilities, defaultStadium, getLeagueTier, type DifficultyConfig } from './constants';
 import { developPlayerAttributes, evolvePotential, migratePlayer, generateRandomPlayer } from './player';
 import { applyDeduction } from './finance';
 import { normalizeIdentity, normalizeManager } from './clubCreation';
@@ -133,6 +133,10 @@ export function migrateGameState(
         id: clubId
     };
 
+    migratedClub.balance = typeof migratedClub.balance === 'number' && Number.isFinite(migratedClub.balance) ? migratedClub.balance : 0;
+    migratedClub.academyLevel = typeof migratedClub.academyLevel === 'number' && Number.isInteger(migratedClub.academyLevel)
+        ? Math.max(1, Math.min(ACADEMY_LEVELS.length, migratedClub.academyLevel))
+        : 1;
     migratedClub.squad = ((sourceClub.squad as Array<Record<string, unknown>> | undefined) || []).map(p => migratePlayer(p) as unknown as Player);
     migratedClub.academy = ((sourceClub.academy as Array<Record<string, unknown>> | undefined) || []).map(player => {
         const migrated = migratePlayer(player) as unknown as Player;
@@ -197,10 +201,14 @@ export function migrateGameState(
         const defaults = createWorld(migratedClub.name, { tier: fallbackTier, difficulty: sourceWorld.difficulty as string | undefined, gameMode: migratedClub.gameMode });
         migratedWorld = { ...defaults, ...(sourceWorld as Partial<World>), aiClubs: defaults.aiClubs };
     } else {
-        const tier = Number.isInteger(sourceWorld.playerTier) ? (sourceWorld.playerTier as number) : fallbackTier;
+        const rawTier = Number.isInteger(sourceWorld.playerTier) ? (sourceWorld.playerTier as number) : fallbackTier;
+        const tier = Math.max(1, Math.min(LEAGUE_TIERS.length, rawTier));
         const defaults = createWorld(migratedClub.name, { tier, difficulty: sourceWorld.difficulty as string | undefined, gameMode: migratedClub.gameMode });
         migratedWorld = { ...defaults, ...(sourceWorld as Partial<World>) };
     }
+    migratedWorld.playerTier = typeof migratedWorld.playerTier === 'number' && Number.isFinite(migratedWorld.playerTier)
+        ? Math.max(1, Math.min(LEAGUE_TIERS.length, Math.round(migratedWorld.playerTier)))
+        : fallbackTier;
     migratedWorld.playerClubId = clubId;
     migratedWorld.founderObjective = migratedClub.gameMode === GAME_MODES.FOUNDER
         ? { ...createFounderObjective(), ...(migratedWorld.founderObjective || {}) }
@@ -866,7 +874,7 @@ export function processSeasonEnd({ club, world, season, schedule, playerIdCounte
     nextClub.balance += prize;
     summary.position = outcome.playerPosition;
     summary.tier = nextWorld.playerTier;
-    summary.events.push(`Finished ${ordinal(outcome.playerPosition)} in the ${LEAGUE_TIERS[nextWorld.playerTier - 1].name} (+$${prize.toLocaleString()} prize money).`);
+    summary.events.push(`Finished ${ordinal(outcome.playerPosition)} in the ${getLeagueTier(nextWorld.playerTier).name} (+$${prize.toLocaleString()} prize money).`);
 
     // Sell-on clauses: a buying club may resell a player we sold, paying our cut.
     const sellOn = processSellOnClauses(nextWorld.sellOnClauses, season);
@@ -879,7 +887,7 @@ export function processSeasonEnd({ club, world, season, schedule, playerIdCounte
 
     const trophiesWon: string[] = [];
     if (outcome.playerPosition === 1) {
-        const leagueName = LEAGUE_TIERS[nextWorld.playerTier - 1].name;
+        const leagueName = getLeagueTier(nextWorld.playerTier).name;
         trophiesWon.push(leagueName);
         const legacy = nextWorld.legacy as LegacyState;
         nextWorld.legacy = { ...legacy, trophies: [...(legacy.trophies || []), { name: leagueName, season }] };

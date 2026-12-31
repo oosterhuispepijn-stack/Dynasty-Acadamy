@@ -1,4 +1,5 @@
 import { migrateGameState } from './engine';
+import { LEAGUE_TIERS } from './constants';
 import type { Club, Player, SaveData, SaveRecord, SaveSummary, ScheduleMatch, ScheduleWeek, World } from '../types/game';
 
 export const SAVE_SCHEMA_VERSION = 5;
@@ -17,20 +18,31 @@ const cleanText = (value: unknown, fallback: string): string => {
 };
 const finiteOrUndefined = (value: unknown): number | undefined =>
     typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+const positiveIntOrUndefined = (value: unknown): number | undefined =>
+    finitePositiveInteger(value) ? value : undefined;
+const boundedIntOrUndefined = (value: unknown, min: number, max: number): number | undefined =>
+    typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max ? value : undefined;
 
-function sanitizeSaveSummary(summary: unknown): SaveSummary | undefined {
-    if (!isObject(summary)) return undefined;
+function sanitizeSaveSummary(summary: unknown, rawData?: Record<string, unknown>): SaveSummary | undefined {
+    const hasSummaryObj = isObject(summary);
+    const s = hasSummaryObj ? summary : {};
+    const d = isObject(rawData) ? rawData : undefined;
+    const dClub = d && isObject(d.club) ? d.club : undefined;
+    const dWorld = d && isObject(d.world) ? d.world : undefined;
+
     const clean: SaveSummary = {
-        season: finiteOrUndefined(summary.season),
-        week: finiteOrUndefined(summary.week),
-        day: finiteOrUndefined(summary.day),
-        tier: finiteOrUndefined(summary.tier),
-        balance: finiteOrUndefined(summary.balance),
-        academyLevel: finiteOrUndefined(summary.academyLevel),
-        mode: typeof summary.mode === 'string' ? summary.mode : undefined,
-        difficulty: typeof summary.difficulty === 'string' ? summary.difficulty : undefined
+        season: positiveIntOrUndefined(s.season) ?? (!hasSummaryObj ? positiveIntOrUndefined(d?.season) : undefined),
+        week: positiveIntOrUndefined(s.week) ?? (!hasSummaryObj ? positiveIntOrUndefined(d?.week) : undefined),
+        day: boundedIntOrUndefined(s.day, 1, 7) ?? (!hasSummaryObj ? boundedIntOrUndefined(d?.day, 1, 7) : undefined),
+        tier: boundedIntOrUndefined(s.tier, 1, LEAGUE_TIERS.length) ?? (!hasSummaryObj ? boundedIntOrUndefined(dWorld?.playerTier, 1, LEAGUE_TIERS.length) : undefined),
+        balance: finiteOrUndefined(s.balance) ?? (!hasSummaryObj ? finiteOrUndefined(dClub?.balance) : undefined),
+        academyLevel: positiveIntOrUndefined(s.academyLevel) ?? (!hasSummaryObj ? positiveIntOrUndefined(dClub?.academyLevel) : undefined),
+        mode: typeof s.mode === 'string' ? s.mode : (!hasSummaryObj && typeof dClub?.gameMode === 'string' ? dClub.gameMode : undefined),
+        difficulty: typeof s.difficulty === 'string' ? s.difficulty : (!hasSummaryObj && typeof dWorld?.difficulty === 'string' ? dWorld.difficulty : undefined)
     };
-    return Object.fromEntries(Object.entries(clean).filter(([, value]) => value !== undefined)) as SaveSummary;
+    const entries = Object.entries(clean).filter(([, value]) => value !== undefined);
+    if (!hasSummaryObj && entries.length === 0) return undefined;
+    return Object.fromEntries(entries) as SaveSummary;
 }
 
 export function normalizeSaveRecord(record: unknown): SaveRecord | null {
@@ -49,7 +61,7 @@ export function normalizeSaveRecord(record: unknown): SaveRecord | null {
         clubName,
         managerName: cleanText(record.managerName, 'Academy Director'),
         savedAt,
-        summary: sanitizeSaveSummary(record.summary)
+        summary: sanitizeSaveSummary(record.summary, record.data)
     };
 }
 
@@ -132,13 +144,26 @@ export function validateImportedSave(parsed: unknown): SaveData {
 
 const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-// Replaces the old club name inside free text, but never inside another club's
-// name: renaming "United" must not turn "Steelworks United" into "Steelworks Rovers".
+const SKIP_RENAME_KEYS = new Set([
+    'id', 'clubId', 'playerId', 'homeClubId', 'awayClubId', 'homeId', 'awayId', 'playerClubId', 'mentorId',
+    'position', 'positions', 'role', 'type', 'kind', 'status', 'stage', 'competition', 'category', 'severity',
+    'gameMode', 'mode', 'difficulty', 'formation', 'style', 'tacticalProfile', 'teamTalk', 'archetype', 'dna',
+    'careerGoal', 'trainingFocus', 'loanRole', 'licence', 'coachingStyle', 'region', 'academyRegion', 'country',
+    'nationality', 'key', 'facilityKey', 'view', 'action', 'chosen', 'color', 'primary', 'secondary', 'pattern',
+    'crest', 'icon', 'tactics', 'youthTactics', 'facilities', 'identity', 'hardcoreRules', 'attributes',
+    'personality', 'aiClubs', 'registration', 'contract', 'promises', 'finance', 'disciplinary'
+]);
+
+// Replaces the old club name inside display text, never inside another club's
+// name or as a substring of an unrelated word (e.g. "ST" inside "FIRST").
 function makeNameReplacer(oldName: string, newName: string, protectedNames: string[]): (value: unknown) => unknown {
     const guards = [...new Set(protectedNames)]
         .filter(name => typeof name === 'string' && name.includes(oldName) && name !== oldName)
         .sort((a, b) => b.length - a.length);
-    const pattern = new RegExp([...guards, oldName].map(escapeRegExp).join('|'), 'g');
+    const startsWithWord = /^[A-Za-z0-9]/.test(oldName);
+    const endsWithWord = /[A-Za-z0-9]$/.test(oldName);
+    const oldPattern = `${startsWithWord ? '(?<![A-Za-z0-9])' : ''}${escapeRegExp(oldName)}${endsWithWord ? '(?![A-Za-z0-9])' : ''}`;
+    const pattern = new RegExp([...guards.map(escapeRegExp), oldPattern].join('|'), 'g');
     return value => {
         if (typeof value !== 'string' || !value.includes(oldName)) return value;
         return value.replace(pattern, match => (match === oldName ? newName : match));
@@ -148,7 +173,11 @@ function makeNameReplacer(oldName: string, newName: string, protectedNames: stri
 function renameNestedReferences<T>(value: T, replace: (value: unknown) => unknown): T {
     if (Array.isArray(value)) return value.map(item => renameNestedReferences(item, replace)) as unknown as T;
     if (!isObject(value)) return replace(value) as T;
-    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, renameNestedReferences(item, replace)])) as T;
+    return Object.fromEntries(
+        Object.entries(value).map(([key, item]) => (
+            SKIP_RENAME_KEYS.has(key) ? [key, item] : [key, renameNestedReferences(item, replace)]
+        ))
+    ) as T;
 }
 
 export function renamePlayerClub(

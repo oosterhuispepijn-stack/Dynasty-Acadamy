@@ -48,6 +48,7 @@ interface MatchdayProps {
     nextMatch?: MatchFixtureSummary | null;
     week: number;
     day: number;
+    season?: number;
     schedule: MatchFixtureSummary[];
     onPlayMatch: () => { message?: string } | undefined;
     autoAdvance?: boolean;
@@ -71,7 +72,7 @@ const StatBar = ({ label, home, away, suffix = '' }: { label: string; home: numb
     );
 };
 
-const Matchday = ({ club, nextMatch, week, day, schedule, onPlayMatch, autoAdvance, lastReport }: MatchdayProps) => {
+const Matchday = ({ club, nextMatch, week, day, season = 1, schedule, onPlayMatch, autoAdvance, lastReport }: MatchdayProps) => {
     const [message, setMessage] = useState('');
     const played = schedule.filter(m => m.played).slice(-5).reverse();
     const matchAlreadyPlayed = nextMatch?.played;
@@ -82,7 +83,7 @@ const Matchday = ({ club, nextMatch, week, day, schedule, onPlayMatch, autoAdvan
 
     const dayNames = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
     const matchDayName = dayNames[matchDay - 1];
-    const matchDate = getDateForWeekAndDay(week, matchDay);
+    const matchDate = getDateForWeekAndDay(week, matchDay, season);
     const matchDateStr = matchDate.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 
     const handlePlay = () => {
@@ -112,9 +113,8 @@ const Matchday = ({ club, nextMatch, week, day, schedule, onPlayMatch, autoAdvan
                         : `Formation ${club.tactics?.formation || '4-3-3'} • ${autoAdvance ? 'Auto advance is on.' : 'Set your tactics, then play.'}`}
                 </p>
                 <button
+                    className="hero-card-button primary"
                     style={{
-                        padding: '12px 24px', borderRadius: '14px', border: 'none', background: '#0a0e17',
-                        color: 'white', fontWeight: 800,
                         cursor: (!isMatchReady || matchAlreadyPlayed) ? 'not-allowed' : 'pointer',
                         opacity: (!isMatchReady || matchAlreadyPlayed) ? 0.55 : 1
                     }}
@@ -127,7 +127,7 @@ const Matchday = ({ club, nextMatch, week, day, schedule, onPlayMatch, autoAdvan
             </div>
 
             {report && (
-                <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr', gap: '24px', marginBottom: '24px' }}>
+                <div className="matchday-report-grid">
                     <div className="card">
                         <h3 style={{ marginBottom: '4px' }}>{report.homeName} {report.homeGoals} - {report.awayGoals} {report.awayName}</h3>
                         <p style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', marginBottom: '16px' }}>Match events</p>

@@ -1,5 +1,5 @@
 import { randInt, chance, pick, shuffle } from './rng';
-import { LEAGUE_TIERS, CUPS, CONTINENTAL, PLAYING_STYLES, FORMATIONS } from './constants';
+import { LEAGUE_TIERS, CUPS, CONTINENTAL, PLAYING_STYLES, FORMATIONS, getLeagueTier, ownLookup } from './constants';
 import { AI_SQUAD_SIZE_RANGE } from './rules';
 import { MatchEngine, type MatchResult } from './match';
 import { generateRandomPlayer } from './player';
@@ -406,7 +406,7 @@ export function tableFromSchedule(schedule: ScheduleWeek[], teams: string[]): Ta
 }
 
 export function leaguePrizeMoney(tier: number, position: number): number {
-    const config = LEAGUE_TIERS[tier - 1];
+    const config = getLeagueTier(tier);
     return Math.max(0, config.prizeBase - (position - 1) * config.prizeStep);
 }
 
@@ -462,7 +462,10 @@ export function processPromotionRelegation(world: World, playerTable: TableRow[]
 // ---------- Cups (GDD #3) ----------
 
 export function createCup(cupId: string, world: Pick<World, 'aiClubs'>, playerClubName: string, playerClubId = 'player-club'): CupState {
-    const config = CUPS[cupId];
+    const config = ownLookup(CUPS, cupId);
+    if (!config) {
+        throw new Error(`Unknown cup id: ${cupId}`);
+    }
     const entrants = shuffle(world.aiClubs.map(c => c.name));
     const size = cupId === 'nationalCup' ? 32 : 16;
     const field = [playerClubName, ...entrants.slice(0, size - 1)];
@@ -515,7 +518,7 @@ export function playerCupTie(cup: CupState | Record<string, unknown> | null | un
                 cupId: c.id,
                 cupName: c.name,
                 roundIndex: c.roundIndex,
-                roundName: CUPS[c.id]?.rounds[c.roundIndex] || 'Cup Tie',
+                roundName: ownLookup(CUPS, c.id)?.rounds[c.roundIndex] || 'Cup Tie',
                 home: home === identityName,
                 opponent: home === identityName ? away : home,
                 matchDay: 6
@@ -552,8 +555,8 @@ export function simulateCupRound(
     _buildOpponent: unknown,
     simulatePlayerTie: (opponentName: string, isPlayerHome: boolean) => Pick<MatchResult, 'homeGoals' | 'awayGoals'>
 ): { cup: CupState; playerTie: CupPlayerTieResult | null; prize: number; roundName?: string } {
-    const config = CUPS[cup.id];
-    if (cup.winner || cup.roundIndex >= config.rounds.length) return { cup, playerTie: null, prize: 0 };
+    const config = ownLookup(CUPS, cup.id);
+    if (!config || cup.winner || cup.roundIndex >= config.rounds.length) return { cup, playerTie: null, prize: 0 };
     const roundName = config.rounds[cup.roundIndex];
     const prize = config.prize[cup.roundIndex];
     const alive = cup.alive;

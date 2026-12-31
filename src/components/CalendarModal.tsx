@@ -44,10 +44,12 @@ export interface CalendarModalProps {
     clubId?: string;
     currentWeek: number;
     currentDay: number;
+    season?: number;
 }
 
-const CalendarModal = ({ show, onClose, schedule, fixtures, clubName, clubId, currentWeek, currentDay }: CalendarModalProps) => {
-    const currentDate = getDateForWeekAndDay(currentWeek, currentDay);
+const CalendarModal = ({ show, onClose, schedule, fixtures, clubName, clubId, currentWeek, currentDay, season = 1 }: CalendarModalProps) => {
+    const baseYear = 2026 + Math.max(0, Math.floor(season) - 1);
+    const currentDate = getDateForWeekAndDay(currentWeek, currentDay, season);
 
     // Default to the current month in the game
     const [selectedMonthIdx, setSelectedMonthIdx] = useState(currentDate.getMonth());
@@ -61,7 +63,7 @@ const CalendarModal = ({ show, onClose, schedule, fixtures, clubName, clubId, cu
 
     if (!show) return null;
 
-    const year = selectedMonthIdx >= 8 ? 2026 : 2027;
+    const year = selectedMonthIdx >= 8 ? baseYear : baseYear + 1;
 
     // Calendar math
     const firstDay = new Date(year, selectedMonthIdx, 1).getDay(); // 0 is Sun, 1 is Mon...
@@ -87,7 +89,7 @@ const CalendarModal = ({ show, onClose, schedule, fixtures, clubName, clubId, cu
     const getMatchForDate = (date: Date): CalendarMatchData | null => {
         if (Array.isArray(fixtures) && fixtures.length > 0) {
             for (const f of fixtures) {
-                const matchDate = getDateForWeekAndDay(f.week, f.day);
+                const matchDate = getDateForWeekAndDay(f.week, f.day, season);
                 if (
                     matchDate.getFullYear() === date.getFullYear() &&
                     matchDate.getMonth() === date.getMonth() &&
@@ -115,7 +117,7 @@ const CalendarModal = ({ show, onClose, schedule, fixtures, clubName, clubId, cu
                 m.home === clubName || m.away === clubName
             );
             if (playerMatch) {
-                const matchDate = getDateForWeekAndDay(w.week, playerMatch.matchDay);
+                const matchDate = getDateForWeekAndDay(w.week, playerMatch.matchDay, season);
                 if (
                     matchDate.getFullYear() === date.getFullYear() &&
                     matchDate.getMonth() === date.getMonth() &&

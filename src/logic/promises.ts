@@ -1,4 +1,5 @@
 import { makeInboxItem, type InboxItem } from './events';
+import { ownLookup } from './constants';
 import { rand } from './rng';
 import type { Club, Player } from '../types/game';
 
@@ -77,7 +78,7 @@ export const PROMISE_TYPES: Record<string, PromiseTypeConfig> = {
 
 export const DEFAULT_PROMISE_DEADLINE_WEEK = 30;
 
-export const promiseLabel = (type: string): string => PROMISE_TYPES[type]?.label || 'Promise';
+export const promiseLabel = (type: string): string => ownLookup(PROMISE_TYPES, type)?.label || 'Promise';
 
 const seniorAppsTotal = (player: Player | null | undefined): number =>
     (player?.careerStats?.appearances || 0) + (player?.stats?.appearances || 0);
@@ -87,7 +88,7 @@ const seniorAppsTotal = (player: Player | null | undefined): number =>
 export function normalizePromise(promise: Record<string, unknown>, { currentSeason = 1 }: { currentSeason?: number } = {}): PlayerPromise {
     if (!promise || typeof promise !== 'object') return promise as unknown as PlayerPromise;
     const type = (typeof promise.type === 'string' && promise.type) || 'first-team-pathway';
-    const config = PROMISE_TYPES[type];
+    const config = ownLookup(PROMISE_TYPES, type);
     const madeSeason = Number.isInteger(promise.madeSeason) ? (promise.madeSeason as number) : currentSeason;
     const madeWeek = Number.isInteger(promise.madeWeek) ? (promise.madeWeek as number) : 1;
     const deadlineWeek = Number.isInteger(promise.deadlineWeek)
@@ -123,7 +124,7 @@ export function createPromise(
         overrides?: Partial<PlayerPromise>;
     } = {}
 ): PlayerPromise {
-    const config = PROMISE_TYPES[type];
+    const config = ownLookup(PROMISE_TYPES, type);
     const deadlineWeek = overrides.deadlineWeek ?? config?.deadlineWeek ?? DEFAULT_PROMISE_DEADLINE_WEEK;
     // If the promise is made after this season's deadline week, it rolls into
     // next season so the club still has a fair window to honour it.
@@ -149,7 +150,7 @@ const weeksUntilDeadline = (promise: PlayerPromise, season: number, week: number
     (promise.deadlineSeason - season) * 34 + (promise.deadlineWeek - week);
 
 function conditionMet(promise: PlayerPromise, player: Player): boolean {
-    const config = PROMISE_TYPES[promise.type];
+    const config = ownLookup(PROMISE_TYPES, promise.type);
     if (!config) return false;
     switch (config.metric) {
         case 'seniorApps':

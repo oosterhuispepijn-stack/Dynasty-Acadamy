@@ -1,5 +1,5 @@
 import { rand, randInt, chance, pick } from './rng';
-import { FORMATIONS, PLAYING_STYLES, TEAM_TALKS, DEFAULT_TACTICS, MATCH_PRESETS, activeDnaTypes, type ClubDna, type TacticsConfig } from './constants';
+import { FORMATIONS, PLAYING_STYLES, TEAM_TALKS, DEFAULT_TACTICS, MATCH_PRESETS, activeDnaTypes, ownLookup, type ClubDna, type TacticsConfig } from './constants';
 import { getFormationSlots, FORMATION_LAYOUTS, type FormationSlot } from './formationLayouts';
 import { positionFitScore } from './player';
 import {
@@ -209,8 +209,8 @@ export function dnaTacticalBonus(
 ): { formation: boolean; style: boolean; attack: number; control: number } {
     if (!dna) return { formation: false, style: false, attack: 0, control: 0 };
     const strands = activeDnaTypes(dna, academyLevel);
-    const formation = FORMATIONS[tactics?.formation || DEFAULT_TACTICS.formation];
-    const style = PLAYING_STYLES[tactics?.style || DEFAULT_TACTICS.style];
+    const formation = ownLookup(FORMATIONS, tactics?.formation || DEFAULT_TACTICS.formation);
+    const style = ownLookup(PLAYING_STYLES, tactics?.style || DEFAULT_TACTICS.style);
     const formationFit = Boolean(formation?.dnaFit?.some(type => strands.includes(type)));
     const styleFit = Boolean(style?.requires && strands.includes(style.requires));
     return {
@@ -371,7 +371,7 @@ export const MatchEngine = {
         manager: ManagerMatchProfile | null = null
     ): TacticalModifiersResult {
         const t: TacticsConfig = { ...DEFAULT_TACTICS, ...(tactics || {}) };
-        const style = PLAYING_STYLES[t.style] || PLAYING_STYLES['possession'];
+        const style = ownLookup(PLAYING_STYLES, t.style) || PLAYING_STYLES['possession'];
         let attack = style.attack;
         let defense = style.defense;
         let control = style.control;
@@ -383,7 +383,7 @@ export const MatchEngine = {
         defense -= ((t.pressingHeight - 50) / 100) * 0.06;
 
         // Formation counter bonus.
-        const formation = FORMATIONS[t.formation] || FORMATIONS['4-3-3'];
+        const formation = ownLookup(FORMATIONS, t.formation) || FORMATIONS['4-3-3'];
         const opponentFormation = (opponentTactics && opponentTactics.formation) || '4-3-3';
         if (formation.counters?.includes(opponentFormation)) {
             attack += 0.08;
@@ -580,7 +580,7 @@ export const MatchEngine = {
         state.away.mods = this.tacticalModifiers(effective(state.away.tactics), state.home.tactics, state.away.dna, state.away.academyLevel, state.away.manager);
         const cacheSide = (side: LiveSideState) => {
             const t = side.tactics;
-            const style = PLAYING_STYLES[t.style];
+            const style = ownLookup(PLAYING_STYLES, t.style);
             const tempoFactor = 1 + ((t.tempo ?? 50) - 50) / 100 * 0.6;
             const pressFactor = 1 + ((t.pressingHeight ?? 50) - 50) / 100 * 0.6;
             const styleFactor = style?.fatigue ?? 1;
@@ -723,7 +723,7 @@ export const MatchEngine = {
         for (let si = 0; si < 2; si++) {
             const side = si === 0 ? state.home : state.away;
             const t = side.tactics;
-            const style = PLAYING_STYLES[t.style];
+            const style = ownLookup(PLAYING_STYLES, t.style);
             const tempoFactor = 1 + ((t.tempo ?? 50) - 50) / 100 * 0.6;
             const pressFactor = 1 + ((t.pressingHeight ?? 50) - 50) / 100 * 0.6;
             const styleFactor = style?.fatigue ?? 1;
@@ -986,7 +986,7 @@ export const MatchEngine = {
         const side = state[sideKey];
         if (field === 'style') {
             const styleVal = String(value);
-            if (!PLAYING_STYLES[styleVal]) return { ok: false, message: 'Unknown playing style.' };
+            if (!ownLookup(PLAYING_STYLES, styleVal)) return { ok: false, message: 'Unknown playing style.' };
             side.tactics = { ...side.tactics, style: styleVal };
             side.baseTactics = { ...side.baseTactics, style: styleVal };
         } else if ((LIVE_SLIDER_FIELDS as readonly string[]).includes(field)) {

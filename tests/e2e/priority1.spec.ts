@@ -52,10 +52,11 @@ test.describe('Priority 1 features and Match Night UI', () => {
         await expect(page.getByRole('heading', { name: 'Youth Academy' })).toBeVisible();
         await expect(page.locator('.chart-panel svg').first()).toBeVisible();
 
-        // Transfers (sale table + loans + Priority 1 sections)
+        // Transfers (tabbed hub: Offers, Sell & list, Free agents, Loans, Clauses)
         await page.locator('#sidebar li', { hasText: 'Transfers' }).first().click();
         await expect(page.getByRole('heading', { name: 'Transfers' })).toBeVisible();
-        await expect(page.getByRole('heading', { name: 'Loans (17+ academy players)' })).toBeVisible();
+        await page.getByRole('tab', { name: /Loans/ }).click();
+        await expect(page.getByRole('tabpanel', { name: 'Loans' })).toBeVisible();
 
         // Finances (FinancialRegsCard + CashComposition)
         await page.locator('#sidebar li', { hasText: 'Finances' }).first().click();
